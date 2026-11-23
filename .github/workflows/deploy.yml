@@ -61,7 +61,8 @@ jobs:
       - name: Start and health check
         env:
           LLM_GATEWAY_KEY: ${{ secrets.LLM_GATEWAY_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: |
-          # The key travels on stdin, so it never shows in the server's process list or shell history.
-          printf '%s' "$LLM_GATEWAY_KEY" | ssh -i ~/.ssh/id_deploy "${{ secrets.OCI_USER }}@${{ secrets.OCI_HOST }}" \
-            "IFS= read -r LLM_GATEWAY_KEY || true; export LLM_GATEWAY_KEY; PORT=$PORT bash /opt/apps/scout/production/src/deploy/deploy.sh"
+          # The keys travel on stdin, one per line, so they never show in the server's process list or shell history.
+          printf '%s\n%s\n' "$LLM_GATEWAY_KEY" "$GEMINI_API_KEY" | ssh -i ~/.ssh/id_deploy "${{ secrets.OCI_USER }}@${{ secrets.OCI_HOST }}" \
+            "IFS= read -r LLM_GATEWAY_KEY || true; IFS= read -r GEMINI_API_KEY || true; export LLM_GATEWAY_KEY GEMINI_API_KEY; PORT=$PORT bash /opt/apps/scout/production/src/deploy/deploy.sh"

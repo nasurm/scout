@@ -1,120 +1,385 @@
 <!doctype html>
-<html lang="ar" dir="rtl">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>رف الاكتشافات</title>
-<meta name="description" content="Every hour, the newest well-liked GitHub repos that could help our projects, in short plain English.">
-<meta name="color-scheme" content="light">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='4' y='6' width='5' height='20' fill='%23C9A24A'/%3E%3Crect x='10' y='4' width='5' height='22' fill='%233F6E8C'/%3E%3Crect x='16' y='7' width='5' height='19' fill='%232F6B4F'/%3E%3Crect x='22' y='5' width='5' height='21' fill='%238C3B2E'/%3E%3Crect x='2' y='26' width='28' height='3' fill='%235A3A22'/%3E%3C/svg%3E">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600&amp;family=Aref+Ruqaa:wght@700&amp;display=swap" rel="stylesheet">
+<title>Scout · GitHub, explained</title>
+<meta name="description" content="Every hour, the open-source projects on GitHub worth knowing about, in plain English: what each does, its business and technical gates, a verdict, and a command to try it.">
+<meta property="og:title" content="Scout · GitHub, explained">
+<meta property="og:description" content="The open-source projects worth knowing, every hour, in plain English, with a verdict and a command to try each one.">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='4' y='6' width='5' height='20' rx='1' fill='%23C9A24A'/%3E%3Crect x='10' y='4' width='5' height='22' rx='1' fill='%233F6E8C'/%3E%3Crect x='16' y='7' width='5' height='19' rx='1' fill='%232F6B4F'/%3E%3Crect x='22' y='5' width='5' height='21' rx='1' fill='%238C3B2E'/%3E%3Crect x='2' y='26' width='28' height='3' rx='1' fill='%235A3A22'/%3E%3C/svg%3E">
 <style>
 :root {
-  --paper: #F4ECDC; --card: #FFFDF7; --ink: #2B1C0E; --ink2: #3B2A16; --muted: #7A6248; --line: rgb(43 28 14 / .16);
-  --gold: #8A6A1E; --blue: #1F4C84; --red: #B5482F; --wood: #5A3A22;
+  --bg: #FBFAF7; --card: #FFFFFF; --line: #E6E2DA; --ink: #1B1A17; --muted: #6B6860; --soft: #F3F0EA;
+  --accent: #1B5E46; --accent-soft: #E7F1EC;
+  --worth: #1B6B45; --worth-bg: #E5F3EA; --maybe: #8A5A00; --maybe-bg: #FBF1DD; --not: #A23B2C; --not-bg: #FBE9E5;
+  --code: #F5F3EE; --radius: 10px;
+}
+:root:not([data-theme="light"]) { }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #111312; --card: #191C1A; --line: #2B2F2C; --ink: #E9E9E4; --muted: #9A9A93; --soft: #1E2220;
+    --accent: #5FBF94; --accent-soft: #1B2B24;
+    --worth: #6FD3A0; --worth-bg: #16291F; --maybe: #E0B062; --maybe-bg: #2A2112; --not: #F08A78; --not-bg: #2E1915;
+    --code: #141716;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #111312; --card: #191C1A; --line: #2B2F2C; --ink: #E9E9E4; --muted: #9A9A93; --soft: #1E2220;
+  --accent: #5FBF94; --accent-soft: #1B2B24;
+  --worth: #6FD3A0; --worth-bg: #16291F; --maybe: #E0B062; --maybe-bg: #2A2112; --not: #F08A78; --not-bg: #2E1915;
+  --code: #141716;
 }
 * { box-sizing: border-box; }
-html { background: var(--paper); }
-body { margin: 0; min-height: 100vh; background: var(--paper) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3'/%3E%3CfeColorMatrix values='0 0 0 0 .42 0 0 0 0 .3 0 0 0 0 .16 0 0 0 .22 -.04'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23p)'/%3E%3C/svg%3E");
-  color: var(--ink); font: 16px/1.7 'IBM Plex Sans Arabic', system-ui, sans-serif; }
-.wrap { max-width: 1120px; margin: 0 auto; padding: 28px 16px 60px; }
-header.top { display: grid; gap: 6px; margin-bottom: 18px; }
-.brand { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-h1 { margin: 0; font: 700 clamp(34px, 6vw, 48px)/1.2 'Aref Ruqaa', serif; }
-.back { color: var(--ink2); font-size: 14px; text-decoration: none; border: 1px solid var(--line); border-radius: 999px; padding: 6px 14px; background: rgb(255 253 247 / .6); }
-.back:hover { background: var(--card); }
-.lead { margin: 0; color: var(--ink2); max-width: 62ch; }
-.when { margin: 0; color: var(--muted); font-size: 13.5px; }
-/* the shelf: one run of books per topic, the chosen one pulled out a little */
-.shelf { display: flex; align-items: flex-end; gap: 4px; padding: 14px 12px 0; margin: 8px 0 18px; border-bottom: 10px solid var(--wood); border-radius: 2px; overflow-x: auto; scrollbar-width: thin; }
-.topic { flex: none; display: grid; justify-items: center; gap: 6px; background: none; border: 0; padding: 0 4px; cursor: pointer; color: var(--ink2); font: 600 12.5px/1.25 system-ui, sans-serif; }
-.topic .books { display: flex; align-items: flex-end; gap: 2px; transition: transform .2s; }
-.topic .books i { display: block; width: 13px; background: var(--c); border-radius: 2px 2px 0 0; box-shadow: inset 0 6px 0 -3px rgb(217 184 102 / .9), inset -2px 0 0 rgb(0 0 0 / .15); }
-.topic .books i:nth-child(1) { height: 52px; filter: brightness(.92); } .topic .books i:nth-child(2) { height: 60px; } .topic .books i:nth-child(3) { height: 48px; filter: brightness(1.08); }
-.topic span { max-width: 96px; text-align: center; }
-.topic b { font-size: 10.5px; color: #fff; background: var(--red); border-radius: 999px; padding: 1px 6px; }
-.topic[aria-selected="true"] .books { transform: translateY(-8px); }
-.topic[aria-selected="true"] span { color: var(--ink); text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 2px; }
-.topic:focus-visible { outline: 2px solid var(--red); outline-offset: 2px; border-radius: 4px; }
-h2 { margin: 0 0 4px; font: 700 26px/1.3 'Aref Ruqaa', serif; display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
-h2 small { font: 500 14px system-ui, sans-serif; color: var(--muted); }
-.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 14px; margin-top: 12px; }
-.card { display: grid; gap: 8px; align-content: start; padding: 14px 16px; background: var(--card); border-inline-start: 5px solid var(--c); border-radius: 4px; box-shadow: 0 2px 8px rgb(40 24 10 / .13); font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; text-align: left; }
-.card header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; }
-.card header a { font-weight: 700; font-size: 15.5px; color: var(--ink); text-decoration: none; overflow-wrap: anywhere; }
-.card header a:hover { text-decoration: underline; }
-.card header small { color: var(--muted); font-size: 12.5px; margin-inline-start: auto; }
-.new { font-size: 10.5px; font-weight: 700; letter-spacing: .06em; color: #fff; background: var(--red); border-radius: 3px; padding: 2px 5px; }
-.card p { margin: 0; font-size: 14.5px; line-height: 1.5; color: var(--ink2); }
-.gate { display: grid; grid-template-columns: 78px 1fr; gap: 8px; }
-.gate b { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; padding-top: 3px; }
-.biz b { color: var(--gold); } .tech b { color: var(--blue); }
-.for { font-size: 12.5px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-.for span { background: rgb(43 28 14 / .08); border-radius: 3px; padding: 2px 7px; color: var(--ink2); }
-.empty { color: var(--muted); padding: 30px 0; }
-footer { margin-top: 30px; color: var(--muted); font-size: 13px; }
-@media (prefers-reduced-motion: reduce) { .topic .books { transition: none; } }
+html { -webkit-text-size-adjust: 100%; background: var(--bg); }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.6 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+a { color: inherit; }
+button { font: inherit; cursor: pointer; color: inherit; }
+.wrap { max-width: 1080px; margin: 0 auto; padding: 28px 16px 64px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* header */
+header.top { display: grid; gap: 14px; margin-bottom: 22px; }
+.brand { display: flex; gap: 12px; align-items: center; }
+.mark { width: 40px; height: 40px; flex: none; border-radius: 10px; background: var(--accent-soft); display: grid; place-items: center; }
+h1 { font-size: 22px; line-height: 1.2; margin: 0; letter-spacing: -.01em; }
+.sub { margin: 2px 0 0; color: var(--muted); font-size: 13.5px; }
+.statusbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; border: 1px solid var(--line); background: var(--card); border-radius: var(--radius); padding: 8px 12px; font-size: 12.5px; color: var(--muted); }
+.status { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: #2F9E6B; }
+.dot.warn { background: #C98A12; } .dot.busy { background: var(--accent); animation: pulse 1.2s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: .3; } }
+.legend { display: flex; gap: 10px; flex-wrap: wrap; }
+.legend span { display: inline-flex; align-items: center; gap: 5px; }
+
+/* controls */
+.controls { display: grid; gap: 10px; margin-bottom: 20px; background: var(--bg); padding: 10px 0 8px; }
+@media (min-width: 760px) { .controls { position: sticky; top: 0; z-index: 5; } }
+.search { position: relative; }
+.search svg { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); width: 16px; height: 16px; color: var(--muted); }
+.search input { width: 100%; height: 40px; padding: 0 12px 0 36px; font: inherit; font-size: 14.5px; color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); }
+.search input:focus { outline: 2px solid var(--accent-soft); outline-offset: 1px; border-color: var(--accent); }
+.row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.seg { display: inline-flex; gap: 3px; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 3px; }
+.seg button { border: 0; background: transparent; color: var(--muted); font-size: 13px; padding: 5px 10px; border-radius: 7px; min-height: 32px; }
+.seg button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.chips { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }
+.chips::-webkit-scrollbar { display: none; }
+.chip { flex: none; display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); background: var(--card); color: var(--muted); font-size: 12.5px; padding: 5px 11px; border-radius: 999px; white-space: nowrap; min-height: 32px; }
+.chip i { width: 9px; height: 9px; border-radius: 2px; background: var(--c, var(--muted)); }
+.chip:hover { border-color: var(--accent); color: var(--accent); }
+.chip[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* sections and cards */
+section { margin-bottom: 34px; scroll-margin-top: 150px; }
+.sec-head { margin-bottom: 12px; }
+.lane-tag { display: inline-block; font-size: 10.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-bottom: 2px; }
+h2 { font-size: 18px; margin: 0 0 2px; letter-spacing: -.01em; display: flex; align-items: center; gap: 8px; }
+h2 i { width: 11px; height: 11px; border-radius: 3px; background: var(--c); }
+.blurb { margin: 0; font-size: 13.5px; color: var(--muted); }
+.blurb b { color: var(--ink); font-weight: 600; }
+.grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); }
+.card { display: grid; gap: 10px; align-content: start; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 15px; }
+.card-top { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.name { font-size: 14.5px; font-weight: 650; text-decoration: none; word-break: break-word; line-height: 1.35; }
+.name:hover { color: var(--accent); text-decoration: underline; }
+.stars { flex: none; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; text-align: right; }
+.stars b { color: var(--worth); font-weight: 600; }
+.verdict { display: grid; gap: 2px; border-radius: 8px; padding: 8px 10px; font-size: 13px; line-height: 1.45; }
+.verdict strong { font-size: 11px; letter-spacing: .07em; text-transform: uppercase; }
+.verdict.worth { background: var(--worth-bg); color: var(--worth); }
+.verdict.maybe { background: var(--maybe-bg); color: var(--maybe); }
+.verdict.not { background: var(--not-bg); color: var(--not); }
+.verdict span { color: var(--ink); opacity: .88; }
+.what { margin: 0; font-size: 14px; line-height: 1.55; }
+.who { color: var(--muted); font-size: 12.5px; }
+.gates { display: grid; gap: 6px; margin: 0; }
+.gate { display: grid; grid-template-columns: 78px 1fr; gap: 8px; font-size: 13px; line-height: 1.5; }
+.gate dt { font-size: 10.5px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); padding-top: 2px; }
+.gate dd { margin: 0; }
+.meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 11.5px; color: var(--muted); }
+.badge { border: 1px solid var(--line); border-radius: 999px; padding: 1px 7px; font-size: 11px; line-height: 16px; white-space: nowrap; }
+.badge.new { background: var(--not); border-color: var(--not); color: #fff; font-weight: 700; letter-spacing: .04em; }
+.badge.rising { border-color: var(--accent); color: var(--accent); }
+.badge.easy { color: var(--worth); border-color: currentColor; } .badge.medium { color: var(--maybe); border-color: currentColor; } .badge.hard { color: var(--not); border-color: currentColor; }
+.badge.lic-none, .badge.lic-copyleft { color: var(--maybe); border-color: currentColor; }
+.run { border: 1px solid var(--line); border-radius: 8px; background: var(--code); overflow: hidden; }
+.run-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 5px 6px 5px 10px; border-bottom: 1px solid var(--line); font-size: 11.5px; color: var(--muted); }
+.run pre { margin: 0; padding: 9px 10px; overflow-x: auto; font: 12px/1.55 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre; }
+.run.none { padding: 8px 10px; font-size: 12.5px; color: var(--muted); }
+.mini { border: 1px solid var(--line); background: var(--card); color: var(--ink); font-size: 12px; padding: 3px 9px; border-radius: 6px; min-height: 28px; }
+.mini:hover { border-color: var(--accent); color: var(--accent); }
+.actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.ask { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--accent); background: var(--accent-soft); color: var(--accent); font-size: 12.5px; font-weight: 600; padding: 5px 11px; border-radius: 7px; min-height: 32px; }
+.ask svg { width: 14px; height: 14px; }
+.empty { text-align: center; color: var(--muted); font-size: 14px; padding: 48px 0; }
+
+/* the "ask an AI" dialog */
+dialog { width: min(680px, calc(100vw - 32px)); border: 1px solid var(--line); border-radius: 14px; background: var(--card); color: var(--ink); padding: 0; }
+dialog::backdrop { background: rgb(0 0 0 / .45); }
+.dlg { display: grid; gap: 12px; padding: 18px; }
+.dlg h3 { margin: 0; font-size: 17px; }
+.dlg p { margin: 0; font-size: 13px; color: var(--muted); }
+.dlg label { font-size: 12.5px; font-weight: 600; display: grid; gap: 5px; }
+.dlg textarea { width: 100%; font: 13px/1.5 inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 9px 10px; resize: vertical; }
+#myproject { min-height: 70px; } #prompt { min-height: 230px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; }
+.dlg .row { justify-content: flex-end; }
+.go { display: inline-flex; align-items: center; gap: 6px; border: 0; background: var(--accent); color: #fff; font-size: 13px; font-weight: 600; padding: 8px 14px; border-radius: 8px; text-decoration: none; min-height: 36px; }
+.go.ghost { background: transparent; color: var(--ink); border: 1px solid var(--line); }
+:root[data-theme="dark"] .go:not(.ghost) { color: #0d1512; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .go:not(.ghost) { color: #0d1512; } }
+
+footer { border-top: 1px solid var(--line); padding-top: 16px; margin-top: 10px; font-size: 12.5px; color: var(--muted); line-height: 1.7; display: grid; gap: 6px; }
+footer code { font-size: 12px; background: var(--code); padding: 1px 5px; border-radius: 4px; }
+.toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%) translateY(20px); background: var(--ink); color: var(--bg); font-size: 13px; padding: 8px 14px; border-radius: 8px; opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; z-index: 20; }
+.toast.on { opacity: 1; transform: translateX(-50%); }
+@media (prefers-reduced-motion: reduce) { .toast, .dot.busy { transition: none; animation: none; } }
+@media print {
+  .controls, .actions, .statusbar { display: none !important; }
+  .card { break-inside: avoid; }
+}
 </style>
 </head>
 <body>
 <div class="wrap">
   <header class="top">
-    <div class="brand"><h1>رف الاكتشافات</h1><a class="back" href="https://nassirmajed.sa/">↩ المكتب</a></div>
-    <p class="lead">كل ساعة يدوّر في GitHub على أحدث المشاريع المفتوحة اللي عليها إقبال، ويختار اللي ممكن تفيد مشاريعنا. كل كتاب على الرف موضوع.</p>
-    <p class="when" id="when" role="status">أجيب آخر الاكتشافات…</p>
+    <div class="brand">
+      <div class="mark" aria-hidden="true">
+        <svg viewBox="0 0 32 32" width="24" height="24"><rect x="4" y="6" width="5" height="20" rx="1" fill="#C9A24A"/><rect x="10" y="4" width="5" height="22" rx="1" fill="#3F6E8C"/><rect x="16" y="7" width="5" height="19" rx="1" fill="#2F6B4F"/><rect x="22" y="5" width="5" height="21" rx="1" fill="#8C3B2E"/><rect x="2" y="26" width="28" height="3" rx="1" fill="#5A3A22"/></svg>
+      </div>
+      <div>
+        <h1>Scout</h1>
+        <p class="sub">GitHub, explained. The open-source projects worth knowing, every hour, in plain English.</p>
+      </div>
+    </div>
+    <div class="statusbar">
+      <span class="status"><span class="dot busy" id="dot"></span><span id="status" role="status">Reading the shelf…</span></span>
+      <span class="legend" aria-label="Verdicts"><span><span class="badge" style="color:var(--worth);border-color:currentColor">Worth it</span></span><span><span class="badge" style="color:var(--maybe);border-color:currentColor">Maybe</span></span><span><span class="badge" style="color:var(--not);border-color:currentColor">Not worth it</span></span></span>
+    </div>
   </header>
-  <nav class="shelf" id="shelf" role="tablist" aria-label="المواضيع"></nav>
-  <main id="main"></main>
-  <footer>البطاقات بالإنجليزي: وش يسوي، وش ممكن يفيد الشغل (Business)، وكيف يناسبنا تقنيًا (Technical).</footer>
+
+  <div class="controls">
+    <div class="search">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <label class="sr" for="q">Search</label>
+      <input id="q" type="search" placeholder="Search a tool, a need, a language…" autocomplete="off">
+    </div>
+    <div class="row">
+      <div class="seg" role="group" aria-label="Gate" id="lanes">
+        <button data-v="all" aria-pressed="true">Everything</button>
+        <button data-v="business" aria-pressed="false">Business</button>
+        <button data-v="technical" aria-pressed="false">Technical</button>
+      </div>
+      <div class="seg" role="group" aria-label="Kind" id="kinds">
+        <button data-v="all" aria-pressed="true">All</button>
+        <button data-v="rising" aria-pressed="false">Rising</button>
+        <button data-v="proven" aria-pressed="false">Proven</button>
+      </div>
+      <div class="seg" role="group" aria-label="Verdict" id="verdicts">
+        <button data-v="all" aria-pressed="true">Any verdict</button>
+        <button data-v="worth" aria-pressed="false">Worth it</button>
+        <button data-v="maybe" aria-pressed="false">Maybe</button>
+        <button data-v="not" aria-pressed="false">Not worth it</button>
+      </div>
+    </div>
+    <div class="chips" id="chips" role="group" aria-label="Topics"></div>
+  </div>
+
+  <main id="sections"></main>
+
+  <footer>
+    <span id="count"></span>
+    <span>How it works: every hour Scout asks GitHub for the newest rising projects and the proven, active ones in twelve topics. It reads each README and the files that say how it runs, then an AI model writes the plain lines and the verdict for a small team. Commands come from the project's own README or its setup files, never made up. Always read the code before you run it.</span>
+    <span>Open data: <a href="scout.json">scout.json</a>. Made by <a href="https://nassirmajed.sa/">Nassir Majed</a>.</span>
+  </footer>
 </div>
+
+<dialog id="dlg" aria-labelledby="dlg-title">
+  <form method="dialog" class="dlg" id="dlg-form">
+    <h3 id="dlg-title">Ask an AI about <span id="dlg-name"></span></h3>
+    <p>Describe your project once (it stays in this browser). The prompt asks for a business and technical review and a clear verdict for you.</p>
+    <label>Your project
+      <textarea id="myproject" placeholder="e.g. A Next.js marketplace for used phones, 2 developers, hosted on one small server, Arabic and English users."></textarea>
+    </label>
+    <label>The prompt
+      <textarea id="prompt" spellcheck="false"></textarea>
+    </label>
+    <div class="row">
+      <button type="button" class="go ghost" id="copy-prompt">Copy</button>
+      <a class="go ghost" id="open-chatgpt" target="_blank" rel="noopener noreferrer" href="#">Open in ChatGPT</a>
+      <a class="go" id="open-claude" target="_blank" rel="noopener noreferrer" href="#">Open in Claude</a>
+      <button class="go ghost" value="close">Close</button>
+    </div>
+  </form>
+</dialog>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
 <script>
 (function () {
-  var shelf = document.getElementById("shelf"), main = document.getElementById("main"), when = document.getElementById("when");
-  var topic = null, data = null;
-  try { topic = localStorage.getItem("scout-topic"); } catch (e) {}
-  function esc(t) { var d = document.createElement("div"); d.textContent = t == null ? "" : String(t); return d.innerHTML; }
+  "use strict";
+  var data = null, current = null;
+  var state = { lane: "all", kind: "all", verdict: "all", topic: "all", q: "" };
+  var VERDICT = { worth: "Worth it", maybe: "Maybe", not: "Not worth it" };
+  var LANE = { business: "Business gate", technical: "Technical gate", both: "Both gates" };
+  function $(id) { return document.getElementById(id); }
+  function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } }
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function k(n) { return n >= 1000 ? (n / 1000).toFixed(n >= 10000 ? 0 : 1) + "k" : String(n); }
   function ago(iso) {
     var m = Math.max(0, (Date.now() - Date.parse(iso)) / 60000);
-    return m < 2 ? "قبل لحظات" : m < 60 ? "قبل " + Math.round(m) + " دقيقة" : m < 1440 ? "قبل " + Math.round(m / 60) + " ساعة" : "قبل " + Math.round(m / 1440) + " يوم";
+    return m < 2 ? "just now" : m < 60 ? Math.round(m) + " min ago" : m < 1440 ? Math.round(m / 60) + " h ago" : Math.round(m / 1440) + " d ago";
   }
-  function k(n) { return n >= 1000 ? (n / 1000).toFixed(n >= 10000 ? 0 : 1) + "k" : String(n); }
+  function days(d) { if (!d) return ""; var n = Math.floor((Date.now() - Date.parse(d)) / 864e5); return n <= 0 ? "today" : n === 1 ? "yesterday" : n + " days ago"; }
+  function toast(t) { var el = $("toast"); el.textContent = t; el.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(function () { el.classList.remove("on"); }, 1600); }
+  function copy(text) {
+    (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(function () { toast("Copied"); }, function () {
+      var t = document.createElement("textarea"); t.value = text; document.body.appendChild(t); t.select();
+      try { document.execCommand("copy"); toast("Copied"); } catch (e) { toast("Select and copy it by hand"); } t.remove();
+    });
+  }
+
+  // ---------- filters ----------
+  function topics() { return (data && data.topics || []).filter(function (t) { return t.items.length; }); }
+  function laneOk(t) { return state.lane === "all" || t.lane === state.lane || t.lane === "both"; }
+  function cardOk(c) {
+    if (state.kind !== "all" && c.kind !== state.kind) return false;
+    if (state.verdict !== "all" && c.verdict !== state.verdict) return false;
+    if (!state.q) return true;
+    var hay = [c.name, c.what, c.who, c.business, c.technical, c.reason, c.lang].join(" ").toLowerCase();
+    return state.q.toLowerCase().split(/\s+/).every(function (w) { return hay.indexOf(w) !== -1; });
+  }
+
+  // ---------- drawing ----------
+  function chips() {
+    var html = '<button class="chip" data-t="all" aria-pressed="' + (state.topic === "all") + '">All topics</button>';
+    topics().filter(laneOk).forEach(function (t) {
+      html += '<button class="chip" data-t="' + esc(t.id) + '" aria-pressed="' + (state.topic === t.id) + '" style="--c:' + esc(t.color) + '"><i></i>' + esc(t.label) + "</button>";
+    });
+    $("chips").innerHTML = html;
+  }
+  function card(c, t) {
+    var week = c.week > 0 ? '<br><b>+' + k(c.week) + " this week</b>" : "";
+    var badges = (c.new ? '<span class="badge new">NEW</span>' : "") +
+      '<span class="badge ' + (c.kind === "rising" ? "rising" : "") + '">' + (c.kind === "rising" ? "Rising" : "Proven") + "</span>" +
+      '<span class="badge ' + esc(c.effort) + '" title="How hard it is to get running">' + esc(c.effort) + " setup</span>" +
+      '<span class="badge lic-' + esc(c.licence_kind) + '">' + esc(c.licence) + "</span>" +
+      (c.lang ? "<span>" + esc(c.lang) + "</span>" : "") + (c.pushed ? "<span>· updated " + esc(days(c.pushed)) + "</span>" : "");
+    var run = c.run && c.run.length
+      ? '<div class="run"><div class="run-head"><span>Try it locally · ' + esc(c.run_note) + '</span><button type="button" class="mini" data-copy="run">Copy</button></div><pre>' + esc(c.run.join("\n")) + "</pre></div>"
+      : '<div class="run none">' + esc(c.run_note || "Read it on GitHub.") + "</div>";
+    return '<article class="card" data-name="' + esc(c.name) + '">' +
+      '<div class="card-top"><a class="name" href="' + esc(c.url) + '" target="_blank" rel="noopener noreferrer">' + esc(c.name) + " ↗</a>" +
+      '<span class="stars">★ ' + k(c.stars) + week + "</span></div>" +
+      '<div class="verdict ' + esc(c.verdict) + '"><strong>' + VERDICT[c.verdict] + "</strong><span>" + esc(c.reason) + "</span></div>" +
+      '<p class="what">' + esc(c.what) + (c.who ? ' <span class="who">Best for: ' + esc(c.who.replace(/[.\s]+$/, "")) + ".</span>" : "") + "</p>" +
+      '<dl class="gates">' + (c.business ? '<div class="gate"><dt>Business</dt><dd>' + esc(c.business) + "</dd></div>" : "") +
+      '<div class="gate"><dt>Technical</dt><dd>' + esc(c.technical) + "</dd></div></dl>" +
+      run +
+      '<div class="meta">' + badges + "</div>" +
+      '<div class="actions"><button type="button" class="ask" data-ask><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>Ask an AI about my project</button></div>' +
+      "</article>";
+  }
   function draw() {
-    var topics = (data.topics || []).filter(function (t) { return t.items.length; });
-    if (!topics.length) { shelf.innerHTML = ""; main.innerHTML = '<p class="empty">الرف يتعبّى، يرجع بعد دقايق.</p>'; return; }
-    if (!topics.some(function (t) { return t.id === topic; })) topic = topics[0].id;
-    var t = topics.filter(function (x) { return x.id === topic; })[0];
-    var fresh = function (x) { return x.items.filter(function (c) { return c.new; }).length; };
-    shelf.innerHTML = topics.map(function (x) {
-      return '<button type="button" role="tab" class="topic" aria-selected="' + (x.id === t.id) + '" data-t="' + esc(x.id) + '" style="--c:' + esc(x.color) + '">' +
-        '<span class="books" aria-hidden="true"><i></i><i></i><i></i></span><span lang="en">' + esc(x.en) + "</span>" +
-        (fresh(x) ? '<b title="جديد اليوم">' + fresh(x) + "</b>" : "") + "</button>";
-    }).join("");
-    main.innerHTML = '<h2>' + esc(t.ar) + ' <small lang="en">' + esc(t.en) + "</small></h2>" +
-      '<div class="cards" lang="en" dir="ltr">' + t.items.map(function (c) {
-        return '<article class="card" style="--c:' + esc(t.color) + '"><header><a href="' + esc(c.url) + '" target="_blank" rel="noopener noreferrer">' + esc(c.name) + " ↗</a>" +
-          (c.new ? '<span class="new">NEW</span>' : "") + "<small>★ " + k(c.stars) + (c.lang ? " · " + esc(c.lang) : "") + "</small></header>" +
-          "<p>" + esc(c.what) + "</p>" +
-          '<p class="gate biz"><b>Business</b><span>' + esc(c.business) + "</span></p>" +
-          '<p class="gate tech"><b>Technical</b><span>' + esc(c.technical) + "</span></p>" +
-          (c.projects && c.projects.length ? '<p class="for">For ' + c.projects.map(function (p) { return "<span>" + esc(p) + "</span>"; }).join("") + "</p>" : "") +
-          "</article>";
-      }).join("") + "</div>";
-    shelf.querySelectorAll(".topic").forEach(function (b) { b.addEventListener("click", function () {
-      topic = b.dataset.t; try { localStorage.setItem("scout-topic", topic); } catch (e) {}
-      draw(); var s = shelf.querySelector('[aria-selected="true"]'); if (s) s.focus({ preventScroll: true });
-    }); });
+    chips();
+    var shown = 0, out = "";
+    topics().filter(laneOk).filter(function (t) { return state.topic === "all" || t.id === state.topic; }).forEach(function (t) {
+      var items = t.items.filter(cardOk);
+      if (!items.length) return;
+      shown += items.length;
+      out += '<section id="t-' + esc(t.id) + '"><div class="sec-head"><span class="lane-tag">' + LANE[t.lane] + "</span>" +
+        '<h2 style="--c:' + esc(t.color) + '"><i></i>' + esc(t.label) + "</h2>" +
+        '<p class="blurb"><b>' + esc(t.verb) + ".</b> " + esc(t.blurb) + "</p></div>" +
+        '<div class="grid">' + items.map(function (c) { return card(c, t); }).join("") + "</div></section>";
+    });
+    $("sections").innerHTML = out || '<p class="empty">' + (data && topics().length ? "Nothing matches. Try fewer words or another filter." : "The shelf is filling for the first time. Come back in a few minutes.") + "</p>";
+    var total = topics().reduce(function (n, t) { return n + t.items.length; }, 0);
+    $("count").textContent = total ? "Showing " + shown + " of " + total + " projects across " + topics().length + " topics." : "";
   }
+  function status() {
+    if (!data) return;
+    var dot = $("dot");
+    if (!data.at) { dot.className = "dot warn"; $("status").textContent = "Filling for the first time…"; return; }
+    dot.className = "dot" + (data.ok === false ? " warn" : "");
+    var next = data.next ? Math.max(0, Math.round((Date.parse(data.next) - Date.now()) / 60000)) : null;
+    $("status").textContent = "Updated " + ago(data.at) + (next !== null ? " · next in " + (next < 1 ? "a moment" : next + " min") : "") + (data.ok === false ? " · GitHub didn't answer last time" : "");
+  }
+
+  // ---------- the prompt ----------
+  function find(name) {
+    var hit = null;
+    topics().forEach(function (t) { t.items.forEach(function (c) { if (c.name === name) hit = c; }); });
+    return hit;
+  }
+  function prompt(c) {
+    var mine = $("myproject").value.trim();
+    return [
+      "I'm deciding whether to adopt an open-source project. Please review it for my project and be direct.",
+      "",
+      "Repository: " + c.url,
+      "What it says it does: " + c.what,
+      "Facts: " + c.stars + " stars, " + (c.lang || "mixed languages") + ", " + c.licence + ", created " + c.created + ", last updated " + c.pushed + ".",
+      "",
+      "My project: " + (mine || "[describe your project: what it does, team size, stack, where it runs, who uses it]"),
+      "",
+      "Please:",
+      "1. Read the repository first: README, docs, open issues and recent commits.",
+      "2. Business gate: what would it change for my project in time, money, risk or customers? Is the gain real or marginal?",
+      "3. Technical gate: fit with my stack, setup effort, hosting, security, how healthy its maintenance is, and what its licence requires of me.",
+      "4. Usability: how long to a first working result, and what usually goes wrong.",
+      "5. Verdict for my project: Worth it, Maybe, or Not worth it (stay where you are) if the onboarding headache outweighs the benefit. Give the reason in one line.",
+      "6. If it is worth it or maybe: the first three steps to try it safely, and how to undo it if it doesn't work out."
+    ].join("\n");
+  }
+  function refreshPrompt() {
+    var p = prompt(current);
+    $("prompt").value = p;
+    var q = encodeURIComponent(p);
+    $("open-claude").href = "https://claude.ai/new?q=" + q;
+    $("open-chatgpt").href = "https://chatgpt.com/?q=" + q;
+  }
+  function ask(c) {
+    current = c;
+    $("dlg-name").textContent = c.name;
+    $("myproject").value = store("scout-my-project") || "";
+    refreshPrompt();
+    $("dlg").showModal();
+  }
+  $("myproject").addEventListener("input", function () { store("scout-my-project", this.value); refreshPrompt(); });
+  $("copy-prompt").addEventListener("click", function () { copy($("prompt").value); });
+
+  // ---------- wiring ----------
+  $("q").addEventListener("input", function () { state.q = this.value.trim(); draw(); });
+  [["lanes", "lane"], ["kinds", "kind"], ["verdicts", "verdict"]].forEach(function (p) {
+    $(p[0]).addEventListener("click", function (e) {
+      var b = e.target.closest("button[data-v]"); if (!b) return;
+      state[p[1]] = b.dataset.v;
+      if (p[1] === "lane") state.topic = "all";
+      this.querySelectorAll("button").forEach(function (x) { x.setAttribute("aria-pressed", String(x === b)); });
+      draw();
+    });
+  });
+  $("chips").addEventListener("click", function (e) {
+    var b = e.target.closest("button[data-t]"); if (!b) return;
+    state.topic = b.dataset.t; draw();
+    window.scrollTo({ top: $("sections").offsetTop - 150, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  });
+  $("sections").addEventListener("click", function (e) {
+    var art = e.target.closest("article[data-name]"); if (!art) return;
+    var c = find(art.dataset.name); if (!c) return;
+    if (e.target.closest("[data-copy]")) copy(c.run.join("\n"));
+    else if (e.target.closest("[data-ask]")) ask(c);
+  });
+
   function load() {
     fetch("scout.json", { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : Promise.reject(); }).then(function (d) {
-      data = d;
-      when.textContent = d.at ? "آخر تحديث " + ago(d.at) + " · يتحدّث كل ساعة" + (d.ok === false ? " · GitHub ما رد آخر مرة" : "") : "الرف يتعبّى أول مرة…";
-      draw();
-    }).catch(function () { when.textContent = "ما قدرت أجيب الرف الحين. جرّب بعد شوي."; });
+      data = d; status(); draw();
+    }).catch(function () { $("dot").className = "dot warn"; $("status").textContent = "Couldn't reach Scout just now. Try again in a minute."; });
   }
   load();
   setInterval(load, 10 * 60 * 1000);
+  setInterval(status, 60 * 1000);
 })();
 </script>
 </body>

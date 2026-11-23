@@ -7,10 +7,17 @@ cd "$ROOT/src/deploy"
 
 if ! docker info >/dev/null 2>&1; then docker() { sudo -n "$(command -v docker)" "$@"; }; fi
 
-# The gateway key arrives from the LLM_GATEWAY_KEY GitHub secret; without it the cards use GitHub's own words.
+# The model keys arrive from the LLM_GATEWAY_KEY and GEMINI_API_KEY GitHub secrets; with neither, the cards use
+# GitHub's own words.
 export PORT="${PORT:-8091}"
-(umask 077 && { echo "PORT=$PORT"; [ -z "${LLM_GATEWAY_KEY:-}" ] || echo "SCOUT_LLM_KEY=$LLM_GATEWAY_KEY"; } > .env)
-[ -n "${LLM_GATEWAY_KEY:-}" ] || echo "No LLM_GATEWAY_KEY: the shelf words its cards from GitHub's descriptions."
+(umask 077 && {
+  echo "PORT=$PORT"
+  [ -z "${LLM_GATEWAY_KEY:-}" ] || echo "SCOUT_LLM_KEY=$LLM_GATEWAY_KEY"
+  [ -z "${GEMINI_API_KEY:-}" ] || echo "GEMINI_API_KEY=$GEMINI_API_KEY"
+} > .env)
+if [ -n "${LLM_GATEWAY_KEY:-}" ]; then echo "Cards worded by the shared gateway."
+elif [ -n "${GEMINI_API_KEY:-}" ]; then echo "Cards worded by Gemini."
+else echo "No model key: the shelf words its cards from GitHub's descriptions."; fi
 
 docker network inspect ai-shared >/dev/null 2>&1 || docker network create ai-shared >/dev/null
 

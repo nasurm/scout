@@ -3,7 +3,8 @@
 # /scout.json, with its own page at /. Bound to localhost: the office's showcase service (oci-edge, ops/showcase.py)
 # reads the JSON, and scout.nassirmajed.sa reaches the page through Caddy (oci-edge), which asks the showcase first, so
 # the shelf's public / private / hidden setting in the black box decides who may see either.
-# It words its cards with the shared model gateway on the `ai-shared` network.
+# It words its cards with the shared model gateway on the `ai-shared` network when it has the gateway's key, or else
+# with Gemini's free tier when it has a Gemini key.
 # Values come from deploy/.env, which deploy.sh writes on the server (never in Git).
 name: scout
 
@@ -18,6 +19,8 @@ services:
       STATE_DIRECTORY: /data
       TZ: Asia/Riyadh
       SCOUT_LLM_URL: "${SCOUT_LLM_URL:-http://llm-shared:3001/v1}"
+      GEMINI_API_KEY: "${GEMINI_API_KEY:-}"
+      GEMINI_MODEL: "${GEMINI_MODEL:-gemini-flash-lite-latest}"
       SCOUT_LLM_KEY: "${SCOUT_LLM_KEY:-}"
       SCOUT_LLM_MODEL: "${SCOUT_LLM_MODEL:-gpt-oss-120b}"
       SCOUT_GITHUB_TOKEN: "${SCOUT_GITHUB_TOKEN:-}"
