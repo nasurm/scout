@@ -1,7 +1,7 @@
 name: Deploy
 
-# Pushes to main deploy the scout to the shared OCI server (p-proj-01): one container on 127.0.0.1:8091, internal only
-# (no domain, no edge entry). The office at nassirmajed.sa reads it through its showcase service.
+# Pushes to main deploy the scout to the shared OCI server (p-proj-01): one container on 127.0.0.1:8091,
+# bound to localhost; scout.nassirmajed.sa reaches it through Caddy in oci-edge.
 on:
   push:
     branches: [main]

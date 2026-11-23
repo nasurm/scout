@@ -26,8 +26,9 @@ never stops filling. The projects, their keywords and the topics are at the top 
 
 | | |
 |---|---|
-| Server | `/opt/apps/scout/production`, one `python:3.13-alpine` container on `127.0.0.1:8091` (internal only) |
-| Serves | `/scout.json` (the shelf) and `/health` |
+| Server | `/opt/apps/scout/production`, one `python:3.13-alpine` container on `127.0.0.1:8091` (bound to localhost) |
+| Serves | `/` (the shelf's page), `/scout.json` and `/health` |
+| Address | [scout.nassirmajed.sa](https://scout.nassirmajed.sa), through Caddy in oci-edge, which asks the showcase service first (`/api/pass?tool=scout`) |
 | Read by | the office's showcase service (`oci-edge/ops/showcase.py`, `/server/api/scout`), which applies the shelf's public / private / hidden setting from the black box |
 | Data | the `scout_data` volume (`scout.json`: the cards, when each repo was first seen, and the model's words) |
 | Model | `http://llm-shared:3001/v1` on the `ai-shared` network |
@@ -40,5 +41,5 @@ Standard library only, no build step. Pushes to `main` deploy it (`.github/workf
 ```bash
 python3 test_scout.py          # the rules
 python3 scout.py               # one refresh, printed (takes about two minutes: GitHub allows 10 searches a minute)
-python3 scout.py serve         # http://127.0.0.1:8080/scout.json, refreshed every hour
+python3 scout.py serve         # http://127.0.0.1:8080/ and /scout.json, refreshed every hour
 ```

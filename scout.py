@@ -7,8 +7,9 @@ two better when it answers (SCOUT_LLM_URL + SCOUT_LLM_KEY; on the server http://
 without one the lines come from GitHub's own words and the rules below, so the shelf never stops filling.
 Lures (fake "free download" repos for paid software) and repos described in a script we cannot word are left out.
 
-Standard library only. `python3 scout.py serve` refreshes every hour and serves the shelf at :8080/scout.json (the
-office's showcase service reads it and decides who may see it); `python3 scout.py` runs one refresh and prints it.
+Standard library only. `python3 scout.py serve` refreshes every hour and serves the shelf at :8080/scout.json and its
+page (index.html) at :8080/; the office reads the JSON through its showcase service, and scout.nassirmajed.sa reaches
+the page through Caddy, which asks the showcase who may see it; `python3 scout.py` runs one refresh and prints it.
 Optional: SCOUT_GITHUB_TOKEN (more search requests), SCOUT_LLM_URL / SCOUT_LLM_KEY / SCOUT_LLM_MODEL, OLLAMA_URL.
 """
 import json, os, re, sys, threading, time, urllib.parse, urllib.request
@@ -305,6 +306,18 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         path = self.path.split("?")[0]
+        if path in ("/", "/index.html"):  # the shelf's own page, at scout.nassirmajed.sa
+            try:
+                with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "index.html"), "rb") as f:
+                    page = f.read()
+            except OSError:
+                return self.send_error(404)
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Cache-Control", "no-cache")
+            self.send_header("Content-Length", str(len(page)))
+            self.end_headers()
+            return self.wfile.write(page)
         if path == "/scout.json":
             body = public()
         elif path == "/health":
