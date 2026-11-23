@@ -1,0 +1,67 @@
+name: Deploy
+
+# Pushes to main deploy the scout to the shared OCI server (p-proj-01): one container on 127.0.0.1:8091, internal only
+# (no domain, no edge entry). The office at nassirmajed.sa reads it through its showcase service.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Secret scan
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Compose file is valid
+        run: docker compose -f deploy/compose.yml config -q
+      - name: Scripts parse
+        run: |
+          bash -n deploy/deploy.sh
+          python3 -m py_compile scout.py
+      - name: Rules behave
+        run: python3 test_scout.py
+
+  deploy:
+    needs: check
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: production
+    env:
+      PORT: "8091"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: SSH key
+        run: |
+          mkdir -p ~/.ssh
+          printf '%s\n' "${{ secrets.OCI_SSH_KEY }}" > ~/.ssh/id_deploy && chmod 600 ~/.ssh/id_deploy
+          ssh-keyscan -H "${{ secrets.OCI_HOST }}" >> ~/.ssh/known_hosts 2>/dev/null
+
+      - name: Upload deploy files
+        run: |
+          DEST="${{ secrets.OCI_USER }}@${{ secrets.OCI_HOST }}"
+          DIR="/opt/apps/scout/production"
+          SSH="ssh -i $HOME/.ssh/id_deploy"
+          $SSH "$DEST" "mkdir -p $DIR/src 2>/dev/null || { sudo -n mkdir -p $DIR/src && sudo -n chown -R \$(id -un) $DIR; }"
+          rsync -az --delete --exclude .git --exclude 'deploy/.env' --exclude data --exclude '*.key' --exclude '*.pem' \
+            -e "$SSH" ./ "$DEST:$DIR/src/"
+
+      - name: Start and health check
+        env:
+          LLM_GATEWAY_KEY: ${{ secrets.LLM_GATEWAY_KEY }}
+        run: |
+          # The key travels on stdin, so it never shows in the server's process list or shell history.
+          printf '%s' "$LLM_GATEWAY_KEY" | ssh -i ~/.ssh/id_deploy "${{ secrets.OCI_USER }}@${{ secrets.OCI_HOST }}" \
+            "IFS= read -r LLM_GATEWAY_KEY || true; export LLM_GATEWAY_KEY; PORT=$PORT bash /opt/apps/scout/production/src/deploy/deploy.sh"

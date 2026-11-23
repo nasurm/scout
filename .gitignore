@@ -1,0 +1,7 @@
+deploy/.env
+.env
+data/
+__pycache__/
+*.key
+*.pem
+OCI/

@@ -1,0 +1,49 @@
+# Scout: رف الاكتشافات, the Discovery Shelf in the office at nassirmajed.sa. One small container on 127.0.0.1:${PORT}:
+# every hour it reads GitHub for the newest well-liked repos that could help our projects and serves them as
+# /scout.json. INTERNAL ONLY: no domain and no edge entry; the office's showcase service (oci-edge, ops/showcase.py)
+# reads it and decides who may see it. It words its cards with the shared model gateway on the `ai-shared` network.
+# Values come from deploy/.env, which deploy.sh writes on the server (never in Git).
+name: scout
+
+services:
+  scout:
+    image: python:3.13-alpine
+    restart: unless-stopped
+    command: ["python", "-u", "/app/scout.py", "serve"]
+    working_dir: /app
+    environment:
+      PORT: "8080"
+      STATE_DIRECTORY: /data
+      TZ: Asia/Riyadh
+      SCOUT_LLM_URL: "${SCOUT_LLM_URL:-http://llm-shared:3001/v1}"
+      SCOUT_LLM_KEY: "${SCOUT_LLM_KEY:-}"
+      SCOUT_LLM_MODEL: "${SCOUT_LLM_MODEL:-gpt-oss-120b}"
+      SCOUT_GITHUB_TOKEN: "${SCOUT_GITHUB_TOKEN:-}"
+    networks:
+      default: {}
+      ai-shared: {}
+    ports:
+      - "127.0.0.1:${PORT:-8091}:8080"
+    volumes:
+      - ../scout.py:/app/scout.py:ro
+      - data:/data
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=3)"]
+      interval: 60s
+      timeout: 5s
+      start_period: 15s
+      retries: 3
+    # Small and capped: it sleeps most of the hour.
+    mem_limit: 96m
+    cpus: 0.25
+
+volumes:
+  data: {}
+
+networks:
+  ai-shared:
+    external: true
+    name: ai-shared
