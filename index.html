@@ -47,7 +47,7 @@ svg { flex: none; }
 :focus-visible { outline: 2px solid #7C6CF0; outline-offset: 2px; border-radius: 8px; }
 
 /* the shell: edge to edge, exactly one screen tall; only the long parts scroll inside it */
-.app { display: grid; grid-template-columns: 216px minmax(0, 1fr) 380px; height: 100vh; height: 100dvh; background: var(--app); overflow: hidden; }
+.app { display: grid; grid-template-columns: 216px minmax(0, 1fr); height: 100vh; height: 100dvh; background: var(--app); overflow: hidden; }
 
 /* sidebar */
 .side { border-right: 1px solid var(--line); padding: 16px 12px 12px; display: flex; flex-direction: column; gap: 12px; background: var(--side); overflow-y: auto; scrollbar-width: none; }
@@ -123,7 +123,7 @@ svg { flex: none; }
 .seg button { border: 0; background: transparent; color: var(--muted); font-size: 12px; padding: 4px 9px; border-radius: 7px; min-height: 28px; }
 .seg button[aria-pressed="true"] { background: var(--app); color: var(--ink); font-weight: 600; box-shadow: 0 1px 3px rgb(0 0 0 / .08); }
 .list { flex: 1; min-height: 0; overflow-y: auto; display: grid; gap: 1px; align-content: start; padding-bottom: 14px; scrollbar-width: thin; }
-.row { display: grid; grid-template-columns: 34px minmax(0, 1fr) 84px 70px 112px; gap: 12px; align-items: center; width: 100%; border: 0; background: transparent; text-align: left; padding: 7px 10px; border-radius: 12px; }
+.row { display: grid; grid-template-columns: 34px minmax(0, 1fr) 76px 92px 104px; gap: 12px; align-items: center; width: 100%; border: 0; background: transparent; text-align: left; padding: 7px 10px; border-radius: 12px; }
 .row:hover { background: var(--soft); }
 .row[aria-current="true"] { background: var(--soft); box-shadow: inset 3px 0 0 var(--ink); }
 .row .av { width: 34px; height: 34px; border-radius: 10px; }
@@ -131,7 +131,8 @@ svg { flex: none; }
 .row .nm b { display: block; font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .row .nm small { display: block; font-size: 11.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .row .num b { display: block; font-size: 12.5px; font-weight: 600; }
-.row .num small { font-size: 10.5px; color: var(--muted); white-space: nowrap; }
+.row .num { min-width: 0; }
+.row .num small { display: block; font-size: 10.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .row .src { font-size: 9px; font-weight: 700; letter-spacing: .04em; color: #B45309; background: #FEF3C7; border-radius: 4px; padding: 1px 5px; margin-left: 6px; vertical-align: 2px; }
 .av.letter { display: grid; place-items: center; font-weight: 700; font-size: 14px; color: var(--ink2); background: var(--soft); }
 .av.letter.hf { background: #FEF3C7; color: #B45309; }
@@ -142,10 +143,24 @@ svg { flex: none; }
 .foot { color: var(--muted); font-size: 11.5px; line-height: 1.6; padding: 12px 10px 0; margin: 0; }
 .foot a { color: var(--ink2); }
 
-/* the detail panel: what matters first (verdict, what it is, how to try it, ask), the rest below */
-.detail { border-left: 1px solid var(--line); display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--app); }
-.d-body { flex: 1; min-height: 0; overflow-y: auto; padding: 16px 20px 14px; display: flex; flex-direction: column; gap: 12px; scrollbar-width: thin; }
-.detail .close { display: none; }
+/* a project opens in the middle: the browsing view steps aside until "Back" */
+.project { display: none; }
+.viewing .topbar, .viewing .feat-wrap, .viewing .list-wrap { display: none; }
+.viewing .project { display: flex; flex-direction: column; gap: 14px; flex: 1; min-height: 0; overflow-y: auto; padding-bottom: 18px; scrollbar-width: thin; }
+.viewing .main { padding-top: 12px; }
+.p-bar { display: flex; align-items: center; gap: 10px; flex: none; }
+.back { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); background: var(--app); border-radius: 10px; height: 34px; padding: 0 12px; font-size: 12.5px; color: var(--ink2); }
+.back:hover { border-color: var(--ink2); color: var(--ink); }
+.back svg { width: 15px; height: 15px; }
+.p-bar small { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.p-head { display: flex; align-items: center; gap: 14px; flex: none; }
+.p-head .av { width: 52px; height: 52px; border-radius: 14px; }
+.p-head .t { flex: 1; min-width: 0; }
+.p-head h2 { margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -.02em; line-height: 1.2; word-break: break-word; }
+.p-head small { color: var(--muted); font-size: 12.5px; }
+.p-head .d-actions { display: flex; align-items: center; gap: 12px; flex: none; }
+.p-grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 16px 28px; align-items: start; }
+.p-col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .d-top { display: flex; gap: 12px; align-items: center; }
 .d-top .av { width: 42px; height: 42px; border-radius: 12px; }
 .d-top div { min-width: 0; flex: 1; }
@@ -197,12 +212,18 @@ svg { flex: none; }
 .run .warn { margin: 0; padding: 7px 12px; font-size: 11.5px; line-height: 1.4; color: var(--maybe); background: var(--maybe-bg); }
 .mini { border: 1px solid var(--line); background: var(--app); font-size: 11px; padding: 2px 9px; border-radius: 7px; min-height: 26px; }
 .mini:hover { border-color: var(--ink2); }
-.d-actions { flex: none; display: flex; align-items: center; gap: 12px; padding: 12px 20px 14px; border-top: 1px solid var(--line); background: var(--app); }
-.d-actions .pillbtn { flex: 1; justify-content: center; max-width: none; }
+.d-actions .pillbtn { justify-content: center; max-width: none; }
 .textbtn { border: 0; background: none; color: var(--muted); font-size: 12.5px; text-decoration: none; white-space: nowrap; }
 .textbtn:hover { color: var(--ink); }
-.scrim { display: none; }
 
+/* narrowed (search, topic or filter): the results get the page */
+.narrowed .feat-wrap { display: none; }
+.list-head { flex-wrap: nowrap; }
+.list-head h2 { white-space: nowrap; }
+.filters { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; min-width: 0; }
+.filters::-webkit-scrollbar { display: none; }
+.seg { flex: none; }
+.foot { text-align: center; }
 /* short screens: the rising picks lose their second line */
 @media (max-width: 1500px) and (min-width: 821px) { .hello h1 { display: none; } .search { width: min(250px, 26%); } }
 @media (max-height: 760px) and (min-width: 821px) { .fcard p { display: none; } .main { gap: 10px; padding-top: 12px; } }
@@ -224,15 +245,8 @@ dialog::backdrop { background: rgb(9 9 11 / .55); backdrop-filter: blur(3px); }
 .foot { color: var(--muted); font-size: 12px; line-height: 1.7; border-top: 1px solid var(--line); padding-top: 16px; }
 .foot a { color: var(--ink2); }
 
-/* narrower: the detail becomes a drawer */
-@media (max-width: 1180px) {
-  .app { grid-template-columns: 200px minmax(0, 1fr); }
-  .detail { position: fixed; z-index: 30; top: 0; right: 0; bottom: 0; width: min(420px, 100vw); box-shadow: var(--shadow); transform: translateX(105%); transition: transform .3s cubic-bezier(.2, .8, .2, 1); }
-  .detail.open { transform: none; }
-  .detail .close { display: grid; flex: none; }
-  .scrim { position: fixed; inset: 0; z-index: 29; background: rgb(9 9 11 / .45); }
-  .scrim.open { display: block; }
-}
+/* narrower: a thinner sidebar */
+@media (max-width: 1180px) { .app { grid-template-columns: 196px minmax(0, 1fr); } .p-grid { gap: 14px 20px; } }
 /* phones: one column that scrolls like a page; topics become a strip; the detail a bottom sheet */
 @media (max-width: 820px) {
   .app { display: block; height: auto; overflow: visible; }
@@ -262,10 +276,14 @@ dialog::backdrop { background: rgb(9 9 11 / .55); backdrop-filter: blur(3px); }
   .row { grid-template-columns: 34px minmax(0, 1fr) auto; }
   .row .num { display: none; }
   .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .detail { top: auto; left: 0; width: 100%; height: 88vh; border-radius: 20px 20px 0 0; transform: translateY(105%); border-left: 0; }
+  .p-grid { grid-template-columns: minmax(0, 1fr); }
+  .p-head { flex-wrap: wrap; }
+  .p-head .d-actions { width: 100%; }
+  .p-head .d-actions .pillbtn { flex: 1; }
+  .viewing .project { overflow: visible; }
 }
-@media (prefers-reduced-motion: reduce) { .detail, .toast, .fcard:hover { transition: none; transform: none; } }
-@media print { .side, .topbar, .filters, .detail, .feat-wrap { display: none !important; } .app { display: block; height: auto; } .list { overflow: visible; } }
+@media (prefers-reduced-motion: reduce) { .toast, .fcard:hover { transition: none; transform: none; } }
+@media print { .side, .topbar, .filters, .feat-wrap, .p-bar, .d-actions { display: none !important; } .app { display: block; height: auto; } .list { overflow: visible; } }
 </style>
 </head>
 <body>
@@ -302,17 +320,15 @@ dialog::backdrop { background: rgb(9 9 11 / .55); backdrop-filter: blur(3px); }
       <div class="list-head">
         <h2 id="l-title">All projects <small id="l-count"></small></h2>
         <div class="filters">
-          <div class="seg" role="group" aria-label="Source" id="sources"><button data-v="all" aria-pressed="true">All sources</button><button data-v="github" aria-pressed="false">GitHub</button><button data-v="huggingface" aria-pressed="false">Hugging Face</button></div>
-          <div class="seg" role="group" aria-label="Kind" id="kinds"><button data-v="all" aria-pressed="true">All</button><button data-v="rising" aria-pressed="false">Rising</button><button data-v="proven" aria-pressed="false">Proven</button></div>
-          <div class="seg" role="group" aria-label="Verdict" id="verdicts"><button data-v="all" aria-pressed="true">Any verdict</button><button data-v="worth" aria-pressed="false">Worth it</button><button data-v="maybe" aria-pressed="false">Maybe</button><button data-v="not" aria-pressed="false">Not worth it</button></div>
+          <div class="seg" role="group" aria-label="Source" id="sources"><button data-v="all" aria-pressed="true">All</button><button data-v="github" aria-pressed="false">GitHub</button><button data-v="huggingface" aria-pressed="false">Hugging Face</button></div>
+          <div class="seg" role="group" aria-label="Kind" id="kinds"><button data-v="all" aria-pressed="true">New &amp; proven</button><button data-v="rising" aria-pressed="false">New</button><button data-v="proven" aria-pressed="false">Proven</button></div>
+          <div class="seg" role="group" aria-label="Verdict" id="verdicts"><button data-v="all" aria-pressed="true">Any verdict</button><button data-v="worth" aria-pressed="false">Worth it</button><button data-v="maybe" aria-pressed="false">Maybe</button><button data-v="not" aria-pressed="false">Not</button></div>
         </div>
       </div>
       <div class="list" id="list" role="list"></div>
     </section>
+    <article class="project" id="detail" aria-label="Project" tabindex="-1"></article>
   </main>
-
-  <div class="scrim" id="scrim"></div>
-  <aside class="detail" id="detail" aria-label="Project details"></aside>
 </div>
 
 <dialog id="dlg" aria-labelledby="dlg-title">
@@ -359,7 +375,7 @@ dialog::backdrop { background: rgb(9 9 11 / .55); backdrop-filter: blur(3px); }
   "use strict";
   var VERDICT = { worth: "Worth it", maybe: "Maybe", not: "Not worth it" };
   var LANE = { business: "Business gate", technical: "Technical gate", both: "Both gates" };
-  var wide = matchMedia("(min-width: 1181px)");
+  var wide = matchMedia("(min-width: 821px)"); // wider than a phone: the page is one screen and the list scrolls on its own
   // one small icon per topic (stroke paths, 24x24)
   var ICONS = {
     all: '<path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/>',
@@ -437,9 +453,8 @@ dialog::backdrop { background: rgb(9 9 11 / .55); backdrop-filter: blur(3px); }
   }
   function stats() {
     if (!ov) return;
-    if (!ov.at) { $("kpis").textContent = "The catalog is filling for the first time. Come back in a few minutes."; return; }
     var next = ov.next ? Math.max(0, Math.round((Date.parse(ov.next) - Date.now()) / 60000)) : null;
-    $("kpis").innerHTML = "<b>" + k(ov.total) + "</b> projects · <b class=\"w\">" + k(ov.worth) + "</b> worth it · <b>" + k(ov.new) + "</b> new today · updated " + esc(ago(ov.at)) + (ov.ok === false ? " · a source didn't answer last time" : "");
+    $("kpis").innerHTML = "<b>" + k(ov.total) + "</b> projects · <b class=\"w\">" + k(ov.worth) + "</b> worth it · <b>" + k(ov.new) + "</b> new today · " + (ov.at ? "updated " + esc(ago(ov.at)) : "first gathering under way") + (ov.ok === false ? " · a source didn't answer last time" : "");
     $("kpis").title = k(ov.github) + " from GitHub, " + k(ov.huggingface) + " from Hugging Face · " + k(ov.worded) + " fully reviewed (" + ov.words_today + " of " + ov.words_per_day + " today)" +
       (next !== null ? " · next check in " + (next < 1 ? "a moment" : next + " min") : "");
   }
@@ -470,8 +485,14 @@ dialog::backdrop { background: rgb(9 9 11 / .55); backdrop-filter: blur(3px); }
       '<span class="num eff"><b style="text-transform:capitalize">' + esc(c.effort) + "</b><small>" + (state.topic === "all" ? esc(t.label) : "setup") + "</small></span>" +
       '<span><span class="vpill ' + esc(c.verdict) + (c.worded ? "" : " quick") + '" title="' + (c.worded ? "Full review" : "Quick card: the full review comes soon") + '">' + VERDICT[c.verdict] + "</span></span></button>";
   }
-  var FOOT = '<p class="foot">Scout gathers new and proven projects from GitHub and the trending models, datasets and Spaces on Hugging Face every hour, and never drops them. The hottest get a full review first: an AI model reads each README and the files that say how it runs, and writes the plain lines and a verdict for a small team; the rest show a quick card until their turn. Commands come from the project\'s own README or its files, never made up; read the code before you run it. Open data: <a href="api/feed">api/feed</a> · <a href="feed.xml">RSS</a>.</p>';
+  var FOOT = '<p class="foot">That\'s everything here. <a href="#" data-how>How Scout judges</a> · <a href="feed.xml">RSS</a> · <a href="api/feed">Open data</a></p>';
+  function focusMode() {
+    // anything narrowing the list (a search, a topic, a filter) gives the results the room; the rising picks step aside
+    var narrowed = !!state.q || state.topic !== "all" || state.source !== "all" || state.kind !== "all" || state.verdict !== "all";
+    document.body.classList.toggle("narrowed", narrowed);
+  }
   function drawRows() {
+    focusMode();
     var label = state.topic !== "all" ? " · " + topicOf(state.topic).label : "";
     $("l-count").textContent = ov ? k(total) + (state.q ? " found" : " of " + k(ov.total)) + label : "";
     var more = rows.length < total;
@@ -499,7 +520,6 @@ dialog::backdrop { background: rgb(9 9 11 / .55); backdrop-filter: blur(3px); }
       busy = false;
       remember(d.items); rows = rows.concat(d.items); total = d.total; page += 1;
       if (d.looked_up) lookedUp = d.looked_up;
-      if (!sel && wide.matches && rows.length) { sel = (ov && ov.featured && ov.featured[0]) || rows[0]; detail(); }
       drawRows();
     }).catch(function () { if (mine === ask_n) { busy = false; $("list").innerHTML = '<p class="empty">Couldn\'t reach Scout just now. Try again in a minute.</p>'; } });
   }
@@ -509,18 +529,21 @@ dialog::backdrop { background: rgb(9 9 11 / .55); backdrop-filter: blur(3px); }
 
   function detail() {
     var d = $("detail");
-    if (!sel) { d.innerHTML = '<div class="d-body"><p class="empty">Pick a project to see its verdict, both gates and how to try it.</p></div>'; return; }
+    if (!sel) { d.innerHTML = ""; return; }
     var c = sel, t = topicOf(c.topic), hf = c.source === "huggingface";
     var licNote = c.licence_kind === "open" ? "free to use" : c.licence_kind === "copyleft" ? "share changes" : c.licence_kind === "none" ? "not stated" : "check terms";
+    var crumb = state.q ? "Results for “" + esc(state.q) + "”" : state.topic !== "all" ? esc(topicOf(state.topic).label) : "All projects";
     d.innerHTML =
-      '<div class="d-body">' +
-        '<div class="d-top">' + avatar(c) + "<div><h2>" + esc(c.name.split("/")[1] || c.name) + "</h2><small>by " + esc(owner(c)) + " · " + esc(t.label) + " · " + (hf ? "Hugging Face " + SORT[c.sort].toLowerCase() : "GitHub") + "</small></div>" +
-          '<button type="button" class="iconbtn close" id="d-close" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>' +
+      '<div class="p-bar"><button type="button" class="back" id="d-close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>Back</button><small>' + crumb + "</small></div>" +
+      '<header class="p-head">' + avatar(c) + '<div class="t"><h2>' + esc(c.name.split("/")[1] || c.name) + "</h2><small>by " + esc(owner(c)) + " · " + esc(t.label) + " · " + (hf ? "Hugging Face " + SORT[c.sort].toLowerCase() : "GitHub") + "</small></div>" +
+        '<div class="d-actions"><button type="button" class="pillbtn" id="d-ask"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>Ask an AI for my project</button>' +
+        '<a class="textbtn" href="' + esc(c.url) + '" target="_blank" rel="noopener noreferrer">' + (hf ? "Hugging Face" : "GitHub") + " ↗</a></div></header>" +
+      '<div class="p-grid"><div class="p-col">' +
         '<div class="verdict ' + esc(c.verdict) + '"><div class="v-top"><span class="vpill ' + esc(c.verdict) + '">' + VERDICT[c.verdict] + "</span>" +
           '<span class="conf ' + esc(c.confidence) + '" title="' + esc(c.confidence_why) + '">' + CONF[c.confidence] + "</span>" +
           '<button type="button" class="why" data-how>How is this judged?</button></div><p>' + esc(c.reason) + (c.worded ? "" : " The full review comes soon.") + "</p>" +
-          '<small class="by">' + (c.worded ? "AI review by Gemini" + (c.reviewed_at ? ", " + esc(c.reviewed_at) : "") + ". No person checked it." : "Quick card from rules and the project's own description.") +
-          " " + esc(c.confidence_why) + "</small></div>" +
+          '<small class="by">' + (c.worded ? "AI review by Gemini" + (c.reviewed_at ? ", " + esc(c.reviewed_at) : "") + ". No person checked it. " + esc(c.confidence_why)
+            : "Quick card from the project's own description and rules, not yet reviewed.") + "</small></div>" +
         '<p class="d-what">' + esc(c.what) + (c.who ? " <span>Best for " + esc(c.who.replace(/[.\s]+$/, "")) + ".</span>" : "") + "</p>" +
         '<div class="facts">' +
           '<div class="fact"><b>' + starsOf(c) + "</b><small>" + (c.week > 0 ? "+" + k(c.week) + " this week" : unit(c)) + "</small></div>" +
@@ -533,40 +556,62 @@ dialog::backdrop { background: rgb(9 9 11 / .55); backdrop-filter: blur(3px); }
             (c.piped ? '<p class="warn">This runs a script downloaded from the internet. Open the link and read it before you run it.</p>' : "") + "</div>"
           : '<div class="run none"><p>' + esc(c.run_note || "Read it on " + (hf ? "Hugging Face." : "GitHub.")) + "</p></div>") +
         (c.try && c.try.length ? '<div class="links try">' + c.try.map(function (l) { return '<a href="' + esc(l.url) + '" target="_blank" rel="noopener noreferrer">' + esc(l.label) + " ↗</a>"; }).join("") + "</div>" : "") +
-        (c.health && c.health.length ? '<div class="health"><b>Health</b><ul>' + c.health.map(function (h) { return '<li class="' + esc(h.tone) + '">' + esc(h.text) + "</li>"; }).join("") + "</ul></div>" : "") +
+      '</div><div class="p-col">' +
         '<div class="gates">' + (c.business ? '<div class="gate"><b>Business gate</b><p>' + esc(c.business) + "</p></div>" : "") +
           '<div class="gate"><b>Technical gate</b><p>' + esc(c.technical) + "</p></div></div>" +
+        (c.health && c.health.length ? '<div class="health"><b>Health</b><ul>' + c.health.map(function (h) { return '<li class="' + esc(h.tone) + '">' + esc(h.text) + "</li>"; }).join("") + "</ul></div>" : "") +
         (c.evidence && c.evidence.length ? '<div class="evidence"><b>Check it yourself</b><div class="links">' + c.evidence.map(function (l) { return '<a href="' + esc(l.url) + '" target="_blank" rel="noopener noreferrer">' + esc(l.label) + "</a>"; }).join("") + "</div></div>" : "") +
         '<div class="d-tags"><span class="d-tag">' + (c.kind === "rising" ? "Rising" : "Proven") + "</span>" + (c.new ? '<span class="d-tag new">New today</span>' : "") + '<span class="d-tag plain">' + esc(LANE[t.lane] || "") + "</span></div>" +
-      "</div>" +
-      '<div class="d-actions"><button type="button" class="pillbtn" id="d-ask"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>Ask an AI for my project</button>' +
-        '<a class="textbtn" href="' + esc(c.url) + '" target="_blank" rel="noopener noreferrer">' + (hf ? "Hugging Face" : "GitHub") + " ↗</a></div>";
+      "</div></div>";
     $("d-ask").addEventListener("click", function () { ask(c); });
     d.querySelector("[data-how]").addEventListener("click", function () { $("how").showModal(); });
     if ($("d-copy")) $("d-copy").addEventListener("click", function () { copy(c.run.join("\n")); });
-    $("d-close").addEventListener("click", closeDetail);
+    $("d-close").addEventListener("click", leave);
   }
 
-  // ---------- choosing a project ----------
-  function pick(id, open) {
+  // ---------- opening a project, and going back to the list ----------
+  var listScroll = 0;
+  function pick(id, push) {
     var show = function (c) {
-      sel = c || null;
-      try { history.replaceState(null, "", sel ? "#" + sel.id : location.pathname + location.search); } catch (e) {}
+      if (!c) return;
+      if (!document.body.classList.contains("viewing")) listScroll = wide.matches ? $("list").scrollTop : scrollY;
+      sel = c;
+      try {
+        if (push === false) history.replaceState({ p: c.id }, "", "#" + c.id);
+        else history.pushState({ p: c.id }, "", "#" + c.id);
+      } catch (e) {}
       document.querySelectorAll('.row[aria-current="true"]').forEach(function (r) { r.setAttribute("aria-current", "false"); });
-      var r = sel && document.querySelector('.row[data-n="' + CSS.escape(sel.id) + '"]'); if (r) r.setAttribute("aria-current", "true");
+      var r = document.querySelector('.row[data-n="' + CSS.escape(c.id) + '"]'); if (r) r.setAttribute("aria-current", "true");
+      document.body.classList.add("viewing");
       detail();
-      if (sel && open !== false && !wide.matches) { $("detail").classList.add("open"); $("scrim").classList.add("open"); var b = $("detail").querySelector(".d-body"); if (b) b.scrollTop = 0; setTimeout(function () { var x = $("d-close"); if (x) x.focus(); }, 50); }
+      $("detail").scrollTop = 0; if (!wide.matches) scrollTo(0, 0);
+      $("detail").focus({ preventScroll: true });
     };
     if (byId[id]) return show(byId[id]);
     fetch("api/item?id=" + encodeURIComponent(id)).then(function (r) { return r.ok ? r.json() : null; }).then(function (c) { if (c) { remember([c]); show(c); } }).catch(function () {});
   }
-  function closeDetail() { $("detail").classList.remove("open"); $("scrim").classList.remove("open"); }
-  $("scrim").addEventListener("click", closeDetail);
-  addEventListener("keydown", function (e) { if (e.key === "Escape") closeDetail(); });
-  $("list").addEventListener("click", function (e) { var b = e.target.closest("[data-n]"); if (b) pick(b.dataset.n); });
-  $("feat").addEventListener("click", function (e) { var b = e.target.closest("[data-n]"); if (b) pick(b.dataset.n); });
+  function close() {
+    document.body.classList.remove("viewing");
+    if (wide.matches) $("list").scrollTop = listScroll; else scrollTo(0, listScroll);
+    var r = sel && document.querySelector('.row[data-n="' + CSS.escape(sel.id) + '"]'); if (r) r.focus({ preventScroll: true });
+  }
+  function leave() {
+    // back to where the visitor came from: the list they were reading, or the start for a shared link
+    if (history.state && history.state.p && history.length > 1 && leave.pushed) history.back();
+    else { try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {} close(); }
+  }
+  addEventListener("popstate", function () {
+    var id = hashId();
+    if (id) pick(id, false); else close();
+  });
+  addEventListener("keydown", function (e) { if (e.key === "Escape" && document.body.classList.contains("viewing") && !document.querySelector("dialog[open]")) leave(); });
+  $("list").addEventListener("click", function (e) {
+    if (e.target.closest("[data-how]")) { e.preventDefault(); $("how").showModal(); return; }
+    var b = e.target.closest("[data-n]"); if (b) { leave.pushed = true; pick(b.dataset.n); }
+  });
+  $("feat").addEventListener("click", function (e) { var b = e.target.closest("[data-n]"); if (b) { leave.pushed = true; pick(b.dataset.n); } });
   function hashId() { var h = decodeURIComponent((location.hash || "").slice(1)); return !h ? "" : /^(gh|hf|hfd|hfs):/.test(h) ? h : "gh:" + h; }
-  addEventListener("hashchange", function () { var id = hashId(); if (id && (!sel || sel.id !== id)) pick(id); });
+  addEventListener("hashchange", function () { var id = hashId(); if (id && (!sel || sel.id !== id || !document.body.classList.contains("viewing"))) pick(id, false); });
 
   // ---------- my project, and the prompt ----------
   function mine() { return store("scout-my-project") || ""; }
@@ -612,7 +657,7 @@ dialog::backdrop { background: rgb(9 9 11 / .55); backdrop-filter: blur(3px); }
   $("q").addEventListener("input", function () {
     var v = this.value.trim();
     clearTimeout(typing);
-    typing = setTimeout(function () { if (v === state.q) return; state.q = v; loadRows(true); }, 350);
+    typing = setTimeout(function () { if (v === state.q) return; state.q = v; if (document.body.classList.contains("viewing")) leave(); loadRows(true); }, 350);
   });
   [["sources", "source"], ["kinds", "kind"], ["verdicts", "verdict"]].forEach(function (p) {
     $(p[0]).addEventListener("click", function (e) {
@@ -625,7 +670,7 @@ dialog::backdrop { background: rgb(9 9 11 / .55); backdrop-filter: blur(3px); }
   });
   $("nav").addEventListener("click", function (e) {
     var b = e.target.closest("button[data-t]"); if (!b) return;
-    state.topic = b.dataset.t; nav(); featured(); loadRows(true);
+    state.topic = b.dataset.t; nav(); featured(); if (document.body.classList.contains("viewing")) leave(); loadRows(true);
   });
 
   function loadOverview() {
@@ -635,7 +680,7 @@ dialog::backdrop { background: rgb(9 9 11 / .55); backdrop-filter: blur(3px); }
   }
   loadOverview().then(function () {
     loadRows(true);
-    var id = hashId(); if (id) pick(id, !wide.matches);
+    var id = hashId(); if (id) pick(id, false);
   });
   setInterval(loadOverview, 10 * 60 * 1000);
   setInterval(stats, 60 * 1000);

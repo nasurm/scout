@@ -331,13 +331,14 @@ _last_search = [0.0]
 _search_lock = threading.Lock()
 
 
-def gh_search(q, per_page=30):
+def gh_search(q, per_page=30, best_match=False):
     with _search_lock:  # one search at a time, spaced to stay inside GitHub's limit
         wait = SEARCH_GAP - (time.time() - _last_search[0])
         if wait > 0:
             time.sleep(wait)
         _last_search[0] = time.time()
-    url = "https://api.github.com/search/repositories?" + urllib.parse.urlencode({"q": q, "sort": "stars", "order": "desc", "per_page": per_page})
+    params = {"q": q, "per_page": per_page} if best_match else {"q": q, "sort": "stars", "order": "desc", "per_page": per_page}
+    url = "https://api.github.com/search/repositories?" + urllib.parse.urlencode(params)
     return get_json(url, gh_headers()).get("items", [])
 
 
@@ -924,7 +925,9 @@ def live_lookup(q, addr):
     _live[key] = t
     found, seen_at = [], iso(now())
     try:
-        found += [("gh", r) for r in gh_search(f"{q} in:name,description,topics archived:false fork:false", 10)]
+        # the repo named like the search first (GitHub's best match on names), then the best-liked that mention it
+        found += [("gh", r) for r in gh_search(f"{q} in:name archived:false fork:false", 8, best_match=True)]
+        found += [("gh", r) for r in gh_search(f"{q} in:name,description,topics archived:false fork:false", 8)]
     except Exception as e:
         print(f"scout: live github failed ({e})", flush=True)
     try:
@@ -932,14 +935,23 @@ def live_lookup(q, addr):
     except Exception as e:
         print(f"scout: live huggingface failed ({e})", flush=True)
     added = 0
+    words = [w for w in re.findall(r"[a-z0-9]+", key) if len(w) > 1]
     with lock:
         for src, r in found:
             if src == "gh":
                 if not r.get("description") or lure(r) or not latin(r["description"]):
                     continue
+                named = all(w in r["full_name"].lower() for w in words)  # the very repo asked for, however small
+                if r.get("stargazers_count", 0) < 10 and not named:
+                    continue
+                if days_since((r.get("pushed_at") or "")[:10]) > 730 and not named:  # untouched for two years
+                    continue
                 row = gh_row(r, guess_topic(r.get("topics") or [], r.get("description") or ""),
                              "rising" if days_since((r.get("created_at") or "")[:10]) <= 45 else "proven")
             else:
+                named = all(w in r["id"].lower() for w in words)
+                if (r.get("likes") or 0) < 5 and (r.get("downloads") or 0) < 500 and not named:  # nobody uses it yet
+                    continue
                 row = hf_row(m=r, sort="model")
             new = upsert(row, seen_at)
             added += new
@@ -1119,7 +1131,8 @@ def feed(params, addr="?"):
         fq = fts_query(q)
         if not fq:
             return {"items": [], "total": 0, "page": page}
-        hits = lambda: [r["id"] for r in db().execute("SELECT id FROM search WHERE search MATCH ? ORDER BY rank LIMIT 400", (fq,)).fetchall()]
+        # a word in the name counts ten times one in the description
+        hits = lambda: [r["id"] for r in db().execute("SELECT id FROM search WHERE search MATCH ? ORDER BY bm25(search, 0, 10.0, 1.0) LIMIT 400", (fq,)).fetchall()]
         ids = hits()
         if len(ids) < 5 and page == 0:  # little in the catalog: ask GitHub and Hugging Face
             looked_up = live_lookup(q, addr)
@@ -1138,7 +1151,10 @@ def feed(params, addr="?"):
         return {"items": [out_item(r, day) for r in rows], "total": total, "page": page, "per": per}
     rows = db().execute("SELECT * FROM items" + cond, args).fetchall()  # search: how well it matches, then full cards, then how hot
     rank = {i: n for n, i in enumerate(ids)}
-    rows = sorted(rows, key=lambda r: (rank.get(r["id"], 999) // 10, r["worded_at"] is None, -(r["score"] or 0)))
+    want = re.sub(r"[\s_]+", "-", q.lower().strip())
+    exact = lambda r: r["name"].lower() == want or r["name"].lower().split("/")[-1] == want  # the very project asked for
+    tiny = lambda r: (r["stars"] or 0) < 5 and (r["downloads"] or 0) < 500  # barely used: after the rest
+    rows = sorted(rows, key=lambda r: (not exact(r), tiny(r), rank.get(r["id"], 999) // 8, r["worded_at"] is None, -(r["score"] or 0)))
     return {"items": [out_item(r, day) for r in rows[page * per:(page + 1) * per]], "total": len(rows), "page": page, "per": per,
             "looked_up": looked_up}
 
