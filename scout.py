@@ -6,7 +6,7 @@ datasets and Spaces. Nothing is replaced: the catalog only grows, and every proj
 
 A project is first stored as a quick card from its own metadata. Then, most popular first, Scout reads it (README and
 the files that say how it runs) and a model writes the full card in plain English: what it does and who it is for,
-the business gate and the technical gate, how hard it is to set up, a verdict (worth it / maybe / not worth it) with
+its business fit and technical fit (Scout's two gates), how hard it is to set up, a verdict (worth it / maybe / not worth it) with
 its reason, and a command to try it locally, copied from its README or built from its files, never made up. At most
 WORDS_PER_DAY cards are written a day (1,000), spread over the hours, so the shared Gemini key stays free for the
 owner's other projects.
@@ -1232,11 +1232,11 @@ pre{{background:#f4f4f6;padding:12px;border-radius:10px;overflow:auto}}a{{color:
 <p><small>{"AI review by Gemini, " + e(it['reviewed_at']) + ". No person checked it." if it['worded'] else "Quick card from rules, before its review."} {e(it['confidence_why'])}</small></p>
 <p>{e(it['what'])}</p>
 {f"<p><small>Best for: {e(it['who'])}</small></p>" if it['who'] else ""}
-{f"<h2>Business gate</h2><p>{e(it['business'])}</p>" if it['business'] else ""}<h2>Technical gate</h2><p>{e(it['technical'])}</p>
+{f"<h2>Business fit</h2><p>{e(it['business'])}</p>" if it['business'] else ""}<h2>Technical fit</h2><p>{e(it['technical'])}</p>
 {f"<h2>Try it locally</h2><pre>{e(run)}</pre>" if run else ""}
 {"<h2>Project health</h2><ul>" + "".join(f"<li><b>{e(h['label'])}:</b> {e(h['value'])}</li>" for h in it['health']) + "</ul>" if it['health'] else ""}
 <h2>Check it yourself</h2><p>{" · ".join(f'<a href="{e(l["url"])}">{e(l["label"])}</a>' for l in it['evidence'])}</p>
-<p><a href="{e(it['url'])}">Open it on {'GitHub' if it['source'] == 'github' else 'Hugging Face'}</a> · <a href="{e(app)}">Open in Scout</a></p>
+<p><a href="{e(app)}">Open in Scout</a> · <a href="{e(it['url'])}">the original on {'GitHub' if it['source'] == 'github' else 'Hugging Face'}</a></p>
 <script>location.replace({json.dumps(app)})</script></body></html>"""
 
 
