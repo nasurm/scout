@@ -68,7 +68,7 @@ assert "--repo-type dataset" in scout.run_from_files({"name": "org/d", "source":
 assert scout.PIPED.search("curl -fsSL https://x/install.sh | sh") and not scout.usable("curl x | sudo tee /etc/a >")
 
 # the catalog: it only grows, search finds by words, cards keep their review
-scout.live_lookup = lambda q, addr: 0  # no network in tests
+scout.start_lookup = lambda q, addr: None  # no network in tests
 scout.setup()
 with scout.lock:
     assert scout.upsert(gh, scout.iso(scout.now())) is True

@@ -368,6 +368,7 @@ def upsert(row, seen_at):
                         hist=:hist, last_seen=:last_seen, lang=COALESCE(:lang, lang), licence=:licence, licence_kind=:licence_kind,
                         about=:about, tags=:tags, homepage=:homepage,
                         verdict=CASE WHEN worded_at IS NULL THEN :verdict ELSE verdict END WHERE id=:id""", {**row, "last_seen": seen_at})
+        index(row["id"])  # its description or tags may have changed: search sees the new ones
         return False
     cols = ["id", "source", "sort", "name", "url", "topic", "kind", "stars", "downloads", "lang", "task", "params", "licence",
             "licence_kind", "created", "pushed", "homepage", "about", "tags", "trend", "score", "hist", "verdict"]
@@ -909,20 +910,42 @@ def run_forever():
 
 # ---------- live lookups, when search finds little ----------
 
-_live = {}           # query -> time looked up
+_lookups = {}        # query -> {"state": "running" | "done", "added": n, "at": time}
 _live_ip = {}        # address -> [times]
 
 
-def live_lookup(q, addr):
-    """Ask GitHub and Hugging Face for q, add what they return, and put it first in line for a full card."""
+def start_lookup(q, addr):
+    """Look further for q in the background; the search answers from the catalog at once and picks up what this adds.
+    Returns the lookup's state, or None when there is nothing to do (too short, or the limits say wait)."""
     key, t = q.lower().strip(), time.time()
-    if len(key) < 3 or t - _live.get(key, 0) < 3600:
-        return 0
-    recent = [x for x in _live_ip.get(addr, []) if t - x < 60]
-    if len(recent) >= 4 or sum(1 for x in _live.values() if t - x < 60) >= 12:  # a few a minute per visitor, and overall
-        return 0
-    _live_ip[addr] = recent + [t]
-    _live[key] = t
+    if len(key) < 3:
+        return None
+    with lock:
+        cur = _lookups.get(key)
+        if cur and (cur["state"] == "running" or t - cur["at"] < 3600):  # running, or looked up within the hour
+            return cur
+        recent = [x for x in _live_ip.get(addr, []) if t - x < 60]
+        if len(recent) >= 4 or sum(1 for v in _lookups.values() if t - v["at"] < 60) >= 12:  # a few a minute per visitor, and overall
+            return None
+        _live_ip[addr] = recent + [t]
+        cur = _lookups[key] = {"state": "running", "added": 0, "at": t}
+        for k in [k for k, v in _lookups.items() if t - v["at"] > 7200]:
+            del _lookups[k]
+
+    def go():
+        try:
+            cur["added"] = live_lookup(q)
+        except Exception as e:
+            print(f"scout: lookup failed ({type(e).__name__}: {e})", flush=True)
+        finally:
+            cur["state"], cur["at"] = "done", time.time()
+    threading.Thread(target=go, daemon=True, name="lookup").start()
+    return cur
+
+
+def live_lookup(q):
+    """Ask GitHub and Hugging Face for q, add what they return, and put it first in line for a full card."""
+    key = q.lower().strip()
     found, seen_at = [], iso(now())
     try:
         # the repo named like the search first (GitHub's best match on names), then the best-liked that mention it
@@ -978,40 +1001,40 @@ def ago_days(d):
 
 
 def health_lines(r, h):
-    """Health signals as short lines: (text, tone) with tone good / warn / plain."""
+    """Health signals as (label, value, tone), tone good / warn / plain: a short label, then the plain fact."""
     out = []
     if h.get("licence_change"):
         c = h["licence_change"]
-        out.append((f"Licence changed from {c['from']} to {c['to']} ({c['on']})", "warn"))
+        out.append(("Licence", f"changed from {c['from']} to {c['to']} on {c['on']}", "warn"))
     if r["source"] == "github":
         if "releases" in h:
             if h.get("release_at"):
                 every = f", about every {h['release_every']} days" if h.get("release_every") else ""
-                out.append((f"Last release {ago_days(h['release_at'])}{every}", "good" if days_since(h["release_at"]) < 90 else "warn"))
+                out.append(("Releases", f"last {ago_days(h['release_at'])}{every}", "good" if days_since(h["release_at"]) < 90 else "warn"))
             else:
-                out.append(("No releases published", "plain"))
+                out.append(("Releases", "none published", "plain"))
         if "closed_90" in h:
             n = "100+" if h["closed_90"] >= 100 else str(h["closed_90"])
-            out.append((f"{n} issues and pull requests closed in 90 days", "good" if h["closed_90"] >= 10 else "warn" if h["closed_90"] == 0 else "plain"))
+            out.append(("Issues & PRs", f"{n} closed in the last 90 days", "good" if h["closed_90"] >= 10 else "warn" if h["closed_90"] == 0 else "plain"))
         if h.get("close_days") is not None:
             d = h["close_days"]
-            out.append(("Usually closes issues within a day" if d < 1 else "Usually closes issues in about a day" if d < 1.5 else f"Usually closes issues in about {round(d)} days",
-                        "good" if d < 14 else "plain"))
+            out.append(("Response", "issues usually closed within a day" if d < 1 else "issues usually closed in about a day" if d < 1.5
+                        else f"issues usually closed in about {round(d)} days", "good" if d < 14 else "plain"))
         if h.get("contributors"):
-            out.append((f"{h['contributors']} contributor{'s' if h['contributors'] != 1 else ''}", "good" if h["contributors"] >= 5 else "warn"))
+            out.append(("Contributors", f"{h['contributors']:,}", "good" if h["contributors"] >= 5 else "warn"))
         if h.get("advisories"):
-            out.append((f"{h['advisories']} security advisor{'ies' if h['advisories'] != 1 else 'y'} published (fixed issues, last {h.get('advisory_at') or '?'})", "plain"))
+            out.append(("Security", f"{h['advisories']} advisor{'ies' if h['advisories'] != 1 else 'y'} published, last {h.get('advisory_at') or '?'}", "plain"))
     else:
         if r["sort"] == "model" and "spaces" in h:
-            out.append((f"Used by {'100+' if h['spaces'] >= 100 else h['spaces']} Spaces", "good" if h["spaces"] else "plain"))
+            out.append(("Used by", f"{'100+' if h['spaces'] >= 100 else h['spaces']} Spaces", "good" if h["spaces"] else "plain"))
         if r["sort"] == "space" and h.get("stage"):
             st = h["stage"]
-            out.append(("Demo is running" if st == "RUNNING" else "Demo is asleep; it wakes when opened" if st in ("SLEEPING", "PAUSED") else f"Demo status: {st.lower()}",
+            out.append(("Demo", "running" if st == "RUNNING" else "asleep; wakes when opened" if st in ("SLEEPING", "PAUSED") else st.lower(),
                         "good" if st == "RUNNING" else "plain" if st in ("SLEEPING", "PAUSED") else "warn"))
         if r["downloads"]:
-            out.append((f"{r['downloads']:,} downloads last month", "good" if r["downloads"] > 1000 else "plain"))
+            out.append(("Downloads", f"{r['downloads']:,} last month", "good" if r["downloads"] > 1000 else "plain"))
     pushed = days_since(r["pushed"])
-    out.append((f"Updated {ago_days(r['pushed'])}", "good" if pushed < 30 else "plain" if pushed < 180 else "warn"))
+    out.append(("Last change", ago_days(r["pushed"]), "good" if pushed < 30 else "plain" if pushed < 180 else "warn"))
     return out
 
 
@@ -1096,7 +1119,7 @@ def out_item(r, day=None):
         "worded": bool(r["worded_at"]), "new": (r["first_seen"] or "") > (day or iso(now() - timedelta(days=1))),
         "review": "ai" if r["worded_at"] else "rules", "reviewed_at": (r["worded_at"] or r["read_at"] or "")[:10],
         "confidence": conf[0], "confidence_why": conf[1],
-        "health": [{"text": t, "tone": tone} for t, tone in health_lines(r, h)],
+        "health": [{"label": a, "value": v, "tone": tone} for a, v, tone in health_lines(r, h)],
         "evidence": [{"label": a, "url": b} for a, b in evidence(r)],
         "try": [{"label": a, "url": b} for a, b in try_links(r, h, files)],
     }
@@ -1126,7 +1149,7 @@ def feed(params, addr="?"):
         where.append("verdict=?")
         args.append(verdict)
     page, per = max(0, int(params.get("page") or 0)), min(60, max(10, int(params.get("per") or 40)))
-    looked_up, ids = 0, None
+    ids, extra = None, {}
     if q:
         fq = fts_query(q)
         if not fq:
@@ -1134,12 +1157,12 @@ def feed(params, addr="?"):
         # a word in the name counts ten times one in the description
         hits = lambda: [r["id"] for r in db().execute("SELECT id FROM search WHERE search MATCH ? ORDER BY bm25(search, 0, 10.0, 1.0) LIMIT 400", (fq,)).fetchall()]
         ids = hits()
-        if len(ids) < 5 and page == 0:  # little in the catalog: ask GitHub and Hugging Face
-            looked_up = live_lookup(q, addr)
-            if looked_up:
-                ids = hits()
+        looking = None
+        if len(ids) < 20 and page == 0:  # not much in the catalog: look further on GitHub and Hugging Face, in the background
+            looking = start_lookup(q, addr)
+        extra = {"looking": bool(looking and looking["state"] == "running"), "looked_up": looking["added"] if looking and looking["state"] == "done" else 0}
         if not ids:
-            return {"items": [], "total": 0, "page": page, "looked_up": looked_up}
+            return {"items": [], "total": 0, "page": page, **extra}
         where.append(f"id IN ({','.join('?' * len(ids))})")
         args += ids
     cond = " WHERE " + " AND ".join(where) if where else ""
@@ -1155,8 +1178,7 @@ def feed(params, addr="?"):
     exact = lambda r: r["name"].lower() == want or r["name"].lower().split("/")[-1] == want  # the very project asked for
     tiny = lambda r: (r["stars"] or 0) < 5 and (r["downloads"] or 0) < 500  # barely used: after the rest
     rows = sorted(rows, key=lambda r: (not exact(r), tiny(r), rank.get(r["id"], 999) // 8, r["worded_at"] is None, -(r["score"] or 0)))
-    return {"items": [out_item(r, day) for r in rows[page * per:(page + 1) * per]], "total": len(rows), "page": page, "per": per,
-            "looked_up": looked_up}
+    return {"items": [out_item(r, day) for r in rows[page * per:(page + 1) * per]], "total": len(rows), "page": page, "per": per, **extra}
 
 
 def overview():
@@ -1212,7 +1234,7 @@ pre{{background:#f4f4f6;padding:12px;border-radius:10px;overflow:auto}}a{{color:
 {f"<p><small>Best for: {e(it['who'])}</small></p>" if it['who'] else ""}
 {f"<h2>Business gate</h2><p>{e(it['business'])}</p>" if it['business'] else ""}<h2>Technical gate</h2><p>{e(it['technical'])}</p>
 {f"<h2>Try it locally</h2><pre>{e(run)}</pre>" if run else ""}
-{"<h2>Health</h2><ul>" + "".join(f"<li>{e(h['text'])}</li>" for h in it['health']) + "</ul>" if it['health'] else ""}
+{"<h2>Project health</h2><ul>" + "".join(f"<li><b>{e(h['label'])}:</b> {e(h['value'])}</li>" for h in it['health']) + "</ul>" if it['health'] else ""}
 <h2>Check it yourself</h2><p>{" · ".join(f'<a href="{e(l["url"])}">{e(l["label"])}</a>' for l in it['evidence'])}</p>
 <p><a href="{e(it['url'])}">Open it on {'GitHub' if it['source'] == 'github' else 'Hugging Face'}</a> · <a href="{e(app)}">Open in Scout</a></p>
 <script>location.replace({json.dumps(app)})</script></body></html>"""
