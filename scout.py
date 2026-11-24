@@ -310,7 +310,15 @@ def look(repo):
     return readme(full), {f for f in found if f}
 
 
-CHECK = re.compile(r"(--version\b|\bversion$|\blogin\b|\bauth\b|<[^>]+>|your[-_]|YOUR_)", re.I)  # checks, logins, placeholders
+# checks, logins, placeholders, secrets, calls to a running local server, and lines cut in the middle of a pipe
+CHECK = re.compile(r"(--version\b|\bversion$|\blogin\b|\bauth\b|<[^>]+>|your[-_]|YOUR_|authorization:|bearer |\$token|api[_-]?key|"
+                   r"127\.0\.0\.1|localhost:|/etc/|[|>&\\]\s*$)", re.I)
+# a script from the internet piped straight into a shell: shown, with a warning to read it first
+PIPED = re.compile(r"\|\s*(sudo\s+)?(ba|z)?sh\b|\|\s*iex\b", re.I)
+
+
+def usable(line):
+    return not CHECK.search(line)
 
 
 def readme_commands(text):
@@ -440,7 +448,7 @@ def word(ep, batch):
             continue
         allowed = next((c for r, _, _, c in batch if r["full_name"] == i["id"]), [])
         out[i["id"]] = {
-            "what": cap(clean(i.get("what"), 160)), "who": clean(i.get("who"), 60),
+            "what": cap(clean(i.get("what"), 160)), "who": clean(i.get("who"), 90),
             "business": cap(clean(i.get("business"), 170)), "technical": cap(clean(i.get("technical"), 170)),
             "effort": i.get("effort") if i.get("effort") in ("easy", "medium", "hard") else None,
             "verdict": i.get("verdict") if i.get("verdict") in ("worth", "maybe", "not") else None,
@@ -573,7 +581,14 @@ def public(doc=None):
         return {"at": None, "topics": [], "next": doc.get("next")}
     day = iso(now() - timedelta(days=1))
     return {"at": doc["at"], "next": doc.get("next"), "ok": doc.get("ok", True),
-            "topics": [{**tp, "items": [{**c, "new": c["since"] > day} for c in tp["items"]]} for tp in doc["topics"]]}
+            "topics": [{**tp, "items": [card_out(c, day) for c in tp["items"]]} for tp in doc["topics"]]}
+
+
+def card_out(c, day):
+    """A card as served: "new" for the last day, unusable command lines dropped (also from cards read before a rule
+    was added), and a flag when a line pipes a script from the internet into a shell."""
+    run = [ln for ln in c.get("run") or [] if usable(ln)]
+    return {**c, "run": run, "piped": any(PIPED.search(ln) for ln in run), "new": c["since"] > day}
 
 
 def refresh_forever():
