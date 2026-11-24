@@ -1,7 +1,7 @@
-# Tophub (Scout before): رف الاكتشافات, the Discovery Shelf in the office at nassirmajed.sa. One small container on 127.0.0.1:${PORT}:
+# Nextfit (Scout, then Tophub, before): رف الاكتشافات, the Discovery Shelf in the office at nassirmajed.sa. One small container on 127.0.0.1:${PORT}:
 # every hour it reads GitHub for the newest well-liked repos that could help our projects and serves them as
 # /tophub.json (and /scout.json, the office's older address), with its own page at /. Bound to localhost: the office's showcase service (oci-edge, ops/showcase.py)
-# reads the JSON, and tophub.nassirmajed.sa reaches the page through Caddy (oci-edge), which asks the showcase first, so
+# reads the JSON, and nextfit.nassirmajed.sa reaches the page through Caddy (oci-edge), which asks the showcase first, so
 # the shelf's public / private / hidden setting in the black box decides who may see either.
 # It words its cards with the shared model gateway on the `ai-shared` network when it has the gateway's key, or else
 # with Gemini's free tier when it has a Gemini key.

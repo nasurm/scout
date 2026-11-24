@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs on the server (called by the GitHub Actions deploy job). Starts Tophub and health-checks it.
+# Runs on the server (called by the GitHub Actions deploy job). Starts Nextfit and health-checks it.
 # Touches only this stack: its own folder, container, volume and port.
 set -euo pipefail
 ROOT="/opt/apps/tophub/production"
@@ -20,7 +20,7 @@ if [ -n "${LLM_GATEWAY_KEY:-}" ]; then echo "Cards worded by the shared gateway.
 elif [ -n "${GEMINI_API_KEY:-}" ]; then echo "Cards worded by Gemini."
 else echo "No model key: the shelf words its cards from GitHub's descriptions."; fi
 
-# Once, from the name Scout: stop the old stack (it holds the port) and copy its catalog into Tophub's volume. The old
+# Once, from the name Scout: stop the old stack (it holds the port) and copy its catalog into the new volume. The old
 # volume and /opt/apps/scout stay as they were, as a backup, until removed by hand.
 if docker volume inspect scout_data >/dev/null 2>&1 && ! docker volume inspect tophub_data >/dev/null 2>&1; then
   docker compose -p scout down --remove-orphans || true

@@ -1,17 +1,17 @@
-"""Tophub: GitHub and Hugging Face, explained. A catalog of open-source projects and models that grows every hour.
+"""Nextfit (Scout, then Tophub, before): the next thing that fits. GitHub and Hugging Face, explained. A catalog of open-source projects and models that grows every hour.
 
 Every hour it gathers, from GitHub's search, rising repos (created in the last 30 days) and proven ones (well starred
 and pushed in the last month) in 60 GitHub topics grouped into twelve, and from Hugging Face the trending models,
 datasets and Spaces. Nothing is replaced: the catalog only grows, and every project keeps its page.
 
-A project is first stored as a quick card from its own metadata. Then, most popular first, Tophub reads it (README and
+A project is first stored as a quick card from its own metadata. Then, most popular first, Nextfit reads it (README and
 the files that say how it runs) and a model writes the full card in plain English: what it does and who it is for,
-its business fit and technical fit (Tophub's two gates), how hard it is to set up, a verdict (worth it / maybe / not worth it) with
+its business fit and technical fit (Nextfit's two kinds of fit), how hard it is to set up, a verdict (worth it / maybe / not worth it) with
 its reason, and a command to try it locally, copied from its README or built from its files, never made up. At most
 WORDS_PER_DAY cards are written a day (1,000), spread over the hours, so the shared Gemini key stays free for the
 owner's other projects.
 
-Search covers the whole catalog; when it finds little, Tophub asks GitHub and Hugging Face directly, adds what they
+Search covers the whole catalog; when it finds little, Nextfit asks GitHub and Hugging Face directly, adds what they
 return, and writes those cards first.
 
 Standard library only. `python3 tophub.py serve` runs it (page at /, data under /api/, tophub.json for the office);
@@ -27,12 +27,12 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 STATE = os.environ.get("STATE_DIRECTORY", "data")
 DB = os.path.join(STATE, "tophub.db")
 if os.path.exists(os.path.join(STATE, "scout.db")) and not os.path.exists(DB):
-    for _ext in ("-wal", "-shm", ""):  # the catalog was scout.db before the name Tophub: it moves over once, whole
+    for _ext in ("-wal", "-shm", ""):  # the catalog was scout.db before the names Tophub and Nextfit: it moves over once, whole
         if os.path.exists(os.path.join(STATE, "scout.db" + _ext)):
             os.replace(os.path.join(STATE, "scout.db" + _ext), DB + _ext)
 OLD_JSON = os.path.join(STATE, "scout.json")  # the shelf before the catalog: its cards are kept
 BRAND = os.path.join(os.path.dirname(os.path.abspath(__file__)), "brand")  # the logo, icons and link preview
-SITE = os.environ.get("TOPHUB_SITE", "https://tophub.nassirmajed.sa")
+SITE = os.environ.get("TOPHUB_SITE", "https://nextfit.nassirmajed.sa")
 EVERY = 3600
 WORDS_PER_DAY = int(os.environ.get("TOPHUB_WORDS_PER_DAY", "1000"))  # cards the model writes a day, at most
 WORDS_PER_HOUR = max(1, -(-WORDS_PER_DAY // 22))                    # spread over the day, a little ahead
@@ -1222,35 +1222,46 @@ def item(item_id):
 # ---------- pages that search engines can read, a sitemap and a feed ----------
 
 def brand_tags(url, kind="website"):
-    """Tophub's identity wherever a link is shared (WhatsApp, iMessage, X, LinkedIn) and in the browser tab."""
-    return (f'<meta property="og:site_name" content="Tophub"><meta property="og:type" content="{kind}"><meta property="og:url" content="{url}">'
+    """Nextfit's identity wherever a link is shared (WhatsApp, iMessage, X, LinkedIn) and in the browser tab."""
+    return (f'<meta property="og:site_name" content="Nextfit"><meta property="og:type" content="{kind}"><meta property="og:url" content="{url}">'
             f'<meta property="og:image" content="{SITE}/brand/og.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">'
-            f'<meta property="og:image:alt" content="Tophub"><meta name="twitter:card" content="summary_large_image"><meta name="theme-color" content="#111111">'
+            f'<meta property="og:image:alt" content="Nextfit: the next thing that fits"><meta name="twitter:card" content="summary_large_image"><meta name="theme-color" content="#0F141D">'
             f'<link rel="icon" type="image/png" sizes="32x32" href="/brand/icon-32.png"><link rel="apple-touch-icon" href="/apple-touch-icon.png">')
 
 
+VERDICT_COLOUR = {"worth": "#3FCF8E", "maybe": "#F2B544", "not": "#F26D6D"}
+
+
 def project_page(it):
+    """A project's own page for search engines and shared links, in Nextfit's look; people are sent on to the app."""
     e = html.escape
-    title = f"{it['name']}: {VERDICT_EN[it['verdict']]} · Tophub"
+    title = f"{it['name']}: {VERDICT_EN[it['verdict']]} · Nextfit"
     desc = f"{it['what']} {it['reason']}"
     app = f"{SITE}/#{it['id']}"
     run = "\n".join(it["run"])
+    lic = {"open": "free to use and change", "copyleft": "share your changes if you ship it", "none": "no licence stated", "other": "check its terms"}.get(it["licence_kind"], "")
+    fits = "".join(f"<div><dt>{a}</dt><dd>{b}</dd></div>" for a, b in (
+        ("Best for", e(it["who"])), ("Setup", e(str(it["effort"]).capitalize())), ("Licence", e(it["licence"]) + (f" · {lic}" if lic else ""))) if b)
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{e(title)}</title><meta name="description" content="{e(desc[:300])}"><link rel="canonical" href="{SITE}/p/{e(it['id'])}">
 <meta property="og:title" content="{e(title)}"><meta property="og:description" content="{e(desc[:300])}">
 {brand_tags(f"{SITE}/p/{e(it['id'])}", "article")}
-<style>body{{font:15px/1.6 system-ui,sans-serif;max-width:720px;margin:0 auto;padding:24px 16px;color:#18181b;background:#fff}}
-pre{{background:#f4f4f6;padding:12px;border-radius:10px;overflow:auto}}a{{color:#18181b}}small{{color:#71717a}}</style></head><body>
-<p><a href="{SITE}/">Tophub</a> · GitHub and Hugging Face, explained</p>
-<h1>{e(it['name'])}</h1><p><b>{VERDICT_EN[it['verdict']]}</b> ({it['confidence']} confidence). {e(it['reason'])}</p>
-<p><small>{"AI review by Gemini, " + e(it['reviewed_at']) + ". No person checked it." if it['worded'] else "Quick card from rules, before its review."} {e(it['confidence_why'])}</small></p>
-<p>{e(it['what'])}</p>
-{f"<p><small>Best for: {e(it['who'])}</small></p>" if it['who'] else ""}
+<style>body{{font:15px/1.65 Manrope,system-ui,sans-serif;max-width:760px;margin:0 auto;padding:28px 18px 48px;color:#C3CAD6;background:#0F141D}}
+h1,h2,b,dd{{color:#F5F7FA}}h1{{font-size:30px;line-height:1.15;letter-spacing:-.03em;margin:18px 0 8px}}h2{{font-size:16px;margin:28px 0 6px}}
+a{{color:#9DBEFF}}small{{color:#8C96A8}}pre{{background:#090D14;color:#E5E9F2;padding:14px;border-radius:12px;white-space:pre-wrap;font:12.5px/1.6 ui-monospace,monospace}}
+.fit{{border:1px solid #232B3A;border-top:3px solid {VERDICT_COLOUR[it['verdict']]};background:#141A25;border-radius:16px;padding:18px;margin:18px 0}}
+.v{{font-size:22px;font-weight:800;color:{VERDICT_COLOUR[it['verdict']]}}}dl{{margin:12px 0 0}}dl div{{display:flex;gap:12px;padding:7px 0;border-top:1px solid #232B3A}}dt{{width:90px;flex:none;color:#8C96A8}}dd{{margin:0}}
+.top{{display:flex;justify-content:space-between;align-items:center}}.top img{{height:24px}}</style></head><body>
+<p class="top"><a href="{SITE}/"><img src="/brand/logo-dark.png" alt="Nextfit"></a><small>The next thing that fits.</small></p>
+<h1>{e(it['name'])}</h1><p>{e(it['what'])}</p>
+<section class="fit"><small>DOES IT FIT?</small><div class="v">{VERDICT_EN[it['verdict']]}</div><p><b>{e(it['reason'])}</b></p>
+<small>{it['confidence'].capitalize()} confidence. {"AI review by Gemini, " + e(it['reviewed_at']) + ". No person checked it." if it['worded'] else "Quick card from rules, before its review."} {e(it['confidence_why'])}</small>
+<dl>{fits}</dl></section>
 {f"<h2>Business fit</h2><p>{e(it['business'])}</p>" if it['business'] else ""}<h2>Technical fit</h2><p>{e(it['technical'])}</p>
 {f"<h2>Try it locally</h2><pre>{e(run)}</pre>" if run else ""}
 {"<h2>Project health</h2><ul>" + "".join(f"<li><b>{e(h['label'])}:</b> {e(h['value'])}</li>" for h in it['health']) + "</ul>" if it['health'] else ""}
 <h2>Check it yourself</h2><p>{" · ".join(f'<a href="{e(l["url"])}">{e(l["label"])}</a>' for l in it['evidence'])}</p>
-<p><a href="{e(app)}">Open in Tophub</a> · <a href="{e(it['url'])}">the original on {'GitHub' if it['source'] == 'github' else 'Hugging Face'}</a></p>
+<p><a href="{e(app)}">Open in Nextfit</a> · <a href="{e(it['url'])}">the original on {'GitHub' if it['source'] == 'github' else 'Hugging Face'}</a></p>
 <script>location.replace({json.dumps(app)})</script></body></html>"""
 
 
@@ -1269,8 +1280,8 @@ def rss():
     items = "".join(
         f"<item><title>{e(i['name'])}: {VERDICT_EN[i['verdict']]}</title><link>{SITE}/p/{e(i['id'])}</link><guid>{SITE}/p/{e(i['id'])}</guid>"
         f"<description>{e(i['what'] + ' ' + i['reason'])}</description></item>" for i in (out_item(r) for r in rows))
-    return f'<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>Tophub</title><link>{SITE}/</link>' \
-           f"<description>The newest open-source projects and models, explained, with a verdict.</description>{items}</channel></rss>"
+    return f'<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>Nextfit</title><link>{SITE}/</link>' \
+           f"<description>The next thing that fits: the newest open-source projects and models, reviewed for fit, with a verdict.</description>{items}</channel></rss>"
 
 
 # ---------- the shelf before the catalog ----------
@@ -1346,7 +1357,7 @@ class Handler(BaseHTTPRequestHandler):
                 if name in os.listdir(BRAND) and name.endswith(".png"):
                     with open(os.path.join(BRAND, name), "rb") as f:
                         return self.send(200, f.read(), "image/png", "public, max-age=86400")
-            if path in ("/tophub.json", "/scout.json"):  # /scout.json: the office's address for it from before the name Tophub
+            if path in ("/tophub.json", "/scout.json"):  # /scout.json: the office's address for it from when it was called Scout
                 return self.send(200, office_shelf())
             if path.startswith("/p/"):
                 it = item(urllib.parse.unquote(path[3:]))
