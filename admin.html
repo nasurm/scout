@@ -1,0 +1,351 @@
+<!doctype html>
+<html lang="en" dir="ltr" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Nextfit Admin</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="dark light">
+<link rel="icon" type="image/png" sizes="32x32" href="brand/icon-32.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script>
+  (function () { try { if (localStorage.getItem("nextfit-mode") === "light") document.documentElement.setAttribute("data-theme", "light"); } catch (e) {} })();
+</script>
+<style>
+/* Nextfit's admin: aggregate numbers from stored rows only, the subscriber list, and the log of admin changes. */
+:root {
+  --app: #0F141D; --surface: #141A25; --soft: #1A212E; --line: #232B3A; --line2: #313B4E;
+  --ink: #F5F7FA; --ink2: #C3CAD6; --muted: #8C96A8;
+  --accent: #4F8CFF; --accent-soft: rgb(79 140 255 / .13); --accent-ink: #9DBEFF; --on-accent: #FFFFFF;
+  --worth: #3FCF8E; --worth-bg: rgb(63 207 142 / .09); --maybe: #F2B544; --not: #F26D6D; --not-bg: rgb(242 109 109 / .09);
+  --font: "Manrope", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; --mono: "Geist Mono", ui-monospace, Menlo, Consolas, monospace;
+  color-scheme: dark;
+}
+:root[data-theme="light"] {
+  --app: #F7F9FC; --surface: #FFFFFF; --soft: #F1F4F9; --line: #E3E8F0; --line2: #D2D9E5;
+  --ink: #111827; --ink2: #364152; --muted: #667085; --accent: #2563EB; --accent-soft: #EBF2FF; --accent-ink: #1D4ED8;
+  --worth: #13834F; --worth-bg: #EDF8F2; --maybe: #A15C07; --not: #C02A31; --not-bg: #FDF0F0;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body { margin: 0; background: var(--app); color: var(--ink); font: 13.5px/1.5 var(--font); -webkit-font-smoothing: antialiased; }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+[hidden] { display: none !important; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+.shell { height: 100vh; height: 100dvh; display: flex; flex-direction: column; padding: 14px 20px; gap: 12px; max-width: 1400px; margin: 0 auto; }
+.bar { display: flex; align-items: center; gap: 10px 14px; flex-wrap: wrap; flex: none; }
+.bar h1 { margin: 0; font-size: 18px; font-weight: 800; letter-spacing: -.02em; }
+.bar .sp { flex: 1; }
+.tabs { display: flex; gap: 4px; background: var(--soft); padding: 3px; border-radius: 10px; }
+.tabs button { border: 0; background: transparent; height: 32px; padding: 0 14px; border-radius: 8px; font-weight: 700; color: var(--muted); }
+.tabs button[aria-selected="true"] { background: var(--surface); color: var(--ink); }
+.range { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.range button, .range input, select, .search input { height: 32px; border-radius: 8px; border: 1px solid var(--line2); background: var(--surface); padding: 0 10px; font-size: 12.5px; font-weight: 600; }
+.range button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+.range input { width: 132px; }
+.btn { height: 36px; border-radius: 10px; border: 0; background: var(--accent); color: var(--on-accent); font-weight: 700; padding: 0 14px; text-decoration: none; display: inline-flex; align-items: center; }
+.ghost { height: 32px; border-radius: 8px; border: 1px solid var(--line2); background: transparent; font-weight: 650; padding: 0 12px; }
+.ghost.danger { color: var(--not); }
+.view { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; }
+.gate { margin: 10vh auto 0; max-width: 360px; display: grid; gap: 12px; text-align: center; }
+.gate input { height: 46px; text-align: center; letter-spacing: .4em; font-size: 20px; border-radius: 12px; border: 1px solid var(--line2); background: var(--surface); }
+.msg { margin: 0; padding: 10px 12px; border-radius: 10px; background: var(--soft); color: var(--ink2); }
+.msg.err { background: var(--not-bg); color: var(--not); }
+.muted { color: var(--muted); }
+
+/* overview: four groups; on a phone one at a time */
+.groups-sel { display: none; }
+.grid { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-content: start; scrollbar-width: thin; }
+.group { border: 1px solid var(--line); border-radius: 14px; background: var(--surface); padding: 12px 14px; display: grid; gap: 10px; align-content: start; }
+.group h2 { margin: 0; font-size: 12px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); }
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; }
+.tile { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; display: grid; gap: 2px; }
+.tile b { font-size: 20px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.tile span { font-size: 12px; font-weight: 650; color: var(--ink2); }
+.tile small { font-size: 11px; color: var(--muted); line-height: 1.35; }
+.bars { display: grid; gap: 5px; }
+.bars div { display: grid; grid-template-columns: 120px minmax(0, 1fr) 40px; gap: 8px; align-items: center; font-size: 12px; }
+.bars i { display: block; height: 8px; border-radius: 4px; background: var(--accent); min-width: 2px; }
+.bars em { font-style: normal; text-align: end; font-variant-numeric: tabular-nums; color: var(--ink2); }
+.note { font-size: 11.5px; color: var(--muted); margin: 0; }
+/* wide screens: the four groups side by side, so the whole overview is one screen */
+@media (min-width: 1200px) {
+  .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-flow: dense; }
+  .group[data-g="subs"] { grid-row: 1; grid-column: 1; } .group[data-g="seg"] { grid-row: 2; grid-column: 1; }
+  .group[data-g="delivery"] { grid-row: 1; grid-column: 2; } .group[data-g="nr"] { grid-row: 2; grid-column: 2; }
+  .group[data-g="eng"] { grid-row: 1 / span 2; grid-column: 3; } .group[data-g="growth"] { grid-row: 1 / span 2; grid-column: 4; }
+  .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .bars div { grid-template-columns: 90px minmax(0, 1fr) 28px; }
+}
+
+/* subscribers: the list and one person's detail side by side; on a phone, one then the other */
+.split { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(280px, 380px) minmax(0, 1fr); gap: 12px; }
+.pane { min-height: 0; overflow-y: auto; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); scrollbar-width: thin; }
+.filters { display: flex; gap: 6px; padding: 10px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--surface); }
+.search { flex: 1; }
+.search input { width: 100%; }
+.srow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; width: 100%; text-align: start; border: 0; border-bottom: 1px solid var(--line); background: transparent; padding: 9px 12px; }
+.srow:hover, .srow[aria-current="true"] { background: var(--soft); }
+.srow b { font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.srow small { color: var(--muted); font-size: 11.5px; }
+.st { font-size: 11px; font-weight: 700; border-radius: 6px; padding: 1px 7px; background: var(--soft); color: var(--ink2); align-self: center; }
+.st.active { background: var(--worth-bg); color: var(--worth); }
+.st.unsubscribed { background: var(--not-bg); color: var(--not); }
+.detail { padding: 14px 16px; display: grid; gap: 14px; align-content: start; }
+.kv { display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 6px 12px; margin: 0; }
+.kv dt { color: var(--muted); }
+.kv dd { margin: 0; overflow-wrap: anywhere; }
+.adm { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.tl { display: grid; gap: 0; border-inline-start: 2px solid var(--line); margin-inline-start: 6px; }
+.tl div { position: relative; padding: 4px 0 8px 14px; font-size: 12.5px; }
+.tl div::before { content: ""; position: absolute; inset-inline-start: -6px; top: 9px; width: 10px; height: 10px; border-radius: 50%; background: var(--line2); }
+.tl div.good::before { background: var(--worth); } .tl div.bad::before { background: var(--not); } .tl div.adm::before { background: var(--maybe); }
+.tl time { color: var(--muted); font-family: var(--mono); font-size: 11.5px; margin-inline-end: 8px; }
+.tl a { color: var(--accent-ink); }
+.back { display: none; }
+.empty { text-align: center; color: var(--muted); padding: 24px 8px; margin: 0; }
+table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+th, td { text-align: start; padding: 7px 10px; border-bottom: 1px solid var(--line); }
+th { color: var(--muted); font-weight: 700; position: sticky; top: 0; background: var(--surface); }
+.spin { width: 22px; height: 22px; border-radius: 50%; border: 3px solid var(--line2); border-top-color: var(--accent); animation: sp .8s linear infinite; margin: 40px auto; }
+@keyframes sp { to { transform: rotate(360deg); } }
+@media (max-width: 820px) {
+  .shell { padding: 12px 16px; }
+  .range { width: 100%; }
+  .range input { flex: 1 1 40%; width: auto; min-width: 0; }
+  .groups-sel { display: flex; }
+  .grid { grid-template-columns: minmax(0, 1fr); }
+  .grid .group:not(.on) { display: none; }
+  .split { grid-template-columns: minmax(0, 1fr); }
+  .split.showing .list-pane, .split:not(.showing) .detail-pane { display: none; }
+  .back { display: inline-flex; justify-self: start; }
+  .kv { grid-template-columns: 110px minmax(0, 1fr); }
+  .bars div { grid-template-columns: 96px minmax(0, 1fr) 34px; }
+}
+</style>
+</head>
+<body>
+<div class="shell">
+  <header class="bar">
+    <h1>Nextfit admin</h1>
+    <div class="tabs" role="tablist" id="tabs" hidden>
+      <button type="button" role="tab" data-tab="overview" aria-selected="true">Overview</button>
+      <button type="button" role="tab" data-tab="subs" aria-selected="false">Subscribers</button>
+      <button type="button" role="tab" data-tab="log" aria-selected="false">Log</button>
+    </div>
+    <span class="sp"></span>
+    <div class="range" id="range" hidden>
+      <button type="button" data-d="7">7 days</button><button type="button" data-d="30" aria-pressed="true">30 days</button><button type="button" data-d="90">90 days</button>
+      <input type="date" id="from" aria-label="From"><input type="date" id="to" aria-label="To">
+    </div>
+  </header>
+  <main class="view" id="view"><div class="spin" role="status" aria-label="Loading"></div></main>
+</div>
+<script>
+addEventListener("DOMContentLoaded", function () {
+  "use strict";
+  function $(id) { return document.getElementById(id); }
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function api(path, body) {
+    var o = body === undefined ? { cache: "no-store", credentials: "same-origin" } : { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
+    return fetch(path, o).then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { d._status = r.status; return d; }); });
+  }
+  var V = $("view");
+  function draw(h) { V.innerHTML = h; }
+  function loading(el) { (el || V).innerHTML = '<div class="spin" role="status" aria-label="Loading"></div>'; }
+  function failed(el, again) { (el || V).innerHTML = '<p class="msg err">Couldn\'t load this. <button type="button" class="ghost" data-again>Try again</button></p>'; (el || V).querySelector("[data-again]").onclick = again; }
+  function day(d) { return d.toISOString().slice(0, 10); }
+  function when(s) { return s ? s.replace("T", " ").slice(0, 16) : "–"; }
+
+  // ---------- who may see this: signed in, on the admin list, and a current authenticator code ----------
+  function gate() {
+    loading();
+    api("api/admin/state").then(function (d) {
+      if (d.state === "ok") return start();
+      if (d.state === "signed_out") return draw('<div class="gate"><p>Sign in with your admin email first.</p><a class="btn" href="account?signin=1">Sign in</a></div>');
+      if (d.state === "needs_code") {
+        draw('<form class="gate" id="g"><p>Type the current code from your authenticator app.</p><input id="otp" inputmode="numeric" autocomplete="one-time-code" maxlength="7" aria-label="Authenticator code"><button class="btn" style="justify-content:center">Open the admin view</button><p class="msg err" id="g-err" hidden></p></form>');
+        $("otp").focus();
+        $("g").onsubmit = function (e) {
+          e.preventDefault();
+          api("api/admin/code", { code: $("otp").value }).then(function (r) { if (r.ok) start(); else { $("g-err").textContent = "That code didn't work (or too many tries: wait ten minutes)."; $("g-err").hidden = false; } });
+        };
+        return;
+      }
+      draw('<div class="gate"><p>This page is for Nextfit\'s administrators.</p><a class="btn" href="./" style="justify-content:center">Back to Nextfit</a></div>');
+    }).catch(function () { failed(V, gate); });
+  }
+
+  // ---------- the range and the tabs ----------
+  var range = { from: day(new Date(Date.now() - 29 * 864e5)), to: day(new Date()) };
+  var tab = "overview";
+  function start() {
+    $("tabs").hidden = false; $("range").hidden = false;
+    $("from").value = range.from; $("to").value = range.to;
+    show(tab);
+  }
+  $("tabs").onclick = function (e) { var b = e.target.closest("[data-tab]"); if (b) show(b.dataset.tab); };
+  $("range").onclick = function (e) {
+    var b = e.target.closest("[data-d]"); if (!b) return;
+    range = { from: day(new Date(Date.now() - (b.dataset.d - 1) * 864e5)), to: day(new Date()) };
+    $("from").value = range.from; $("to").value = range.to; pressed(b); if (tab === "overview") overview();
+  };
+  ["from", "to"].forEach(function (id) { $(id).onchange = function () { if (!$(id).value) return; range[id] = $(id).value; pressed(null); if (tab === "overview") overview(); }; });
+  function pressed(b) { $("range").querySelectorAll("[data-d]").forEach(function (x) { x.setAttribute("aria-pressed", String(x === b)); }); }
+  function show(which) {
+    tab = which;
+    $("tabs").querySelectorAll("[data-tab]").forEach(function (b) { b.setAttribute("aria-selected", String(b.dataset.tab === which)); });
+    $("range").style.visibility = which === "overview" ? "visible" : "hidden";
+    if (which === "overview") overview(); else if (which === "subs") subscribers(); else log();
+  }
+
+  // ---------- overview: each number with what it counts ----------
+  var group = "subs";
+  function overview() {
+    loading();
+    api("api/admin/metrics?from=" + range.from + "&to=" + range.to).then(function (m) {
+      if (!m.subscribers) throw 0;
+      var n = function (v) { return v == null ? "–" : typeof v === "number" ? v.toLocaleString() : v; };
+      var pct = function (v) { return v == null ? "–" : v + "%"; };
+      var tile = function (label, value, def) { return '<div class="tile" title="' + esc(def) + '"><b>' + value + "</b><span>" + esc(label) + "</span><small>" + esc(def) + "</small></div>"; };
+      var bars = function (obj, empty) {
+        var ks = Object.keys(obj); if (!ks.length) return '<p class="note">' + esc(empty) + "</p>";
+        var max = Math.max.apply(null, ks.map(function (k) { return obj[k]; })) || 1;
+        return '<div class="bars">' + ks.sort(function (a, b) { return obj[b] - obj[a]; }).map(function (k) { return "<div><span>" + esc(k.replace(/_/g, " ")) + '</span><i style="width:' + (100 * obj[k] / max) + '%"></i><em>' + obj[k] + "</em></div>"; }).join("") + "</div>";
+      };
+      var s = m.subscribers, b = m.briefings, e = m.engagement, c = m.conversion, r = m.retention;
+      var G = [
+        ["subs", "Subscribers", '<div class="tiles">' +
+          tile("Total", n(s.total), "All accounts now, including addresses not yet confirmed (forgotten after 7 days).") +
+          tile("Confirmed", n(s.confirmed), "Accounts whose email was confirmed with a sign-in code.") +
+          tile("Active", n(s.active), "Confirmed, opted in to the briefing, not unsubscribed. Now.") +
+          tile("Unsubscribed", n(s.unsubscribed), "Opted in once, opted out since. Now.") +
+          tile("New", n(s.new), "Accounts created in the range.") +
+          tile("Unsubscribes", n(s.unsubscribed_in_range), "Opt-outs in the range (by the person, a link or an admin).") + "</div>"],
+        ["seg", "Segments", '<h2>By persona</h2><p class="note">Confirmed accounts, now.</p>' + bars(m.by_persona, "No confirmed accounts yet.") +
+          '<h2>By frequency</h2><p class="note">Active subscribers, now.</p>' + bars(m.by_frequency, "No active subscribers yet.")],
+        ["delivery", "Briefings", '<div class="tiles">' +
+          tile("Sent", n(b.sent), "Editions the email provider accepted, in the range.") +
+          tile("Skipped", n(b.skipped), "Editions due but skipped: no new Worth-it project matched.") +
+          tile("Failed", n(b.failed), "Editions the provider refused or that errored; retried after 6 hours.") +
+          tile("Held", n(b.held), "Editions built while no email provider is connected: kept in the outbox, not sent.") + "</div>" +
+          '<p class="note">' + (m.provider ? "Email provider: " + esc(m.provider) + "." : "No email provider is configured: nothing is sent.") + " Email opens are not tracked.</p>"],
+        ["eng", "Engagement", '<div class="tiles">' +
+          tile("Delivered", n(e.delivered), "Project recommendations in editions sent or held, in the range.") +
+          tile("Clicks", n(e.clicks), "Opens of a project from a briefing link, in the range (every click).") +
+          tile("Click rate", pct(e.click_rate), "Recommendations in the range clicked at least once ÷ delivered.") +
+          tile("Saves", n(e.saved), "“Save for later” marks in the range.") +
+          tile("Tried", n(e.tried), "“Tried” marks in the range.") +
+          tile("Already using", n(e.using), "“Already using” marks in the range.") + "</div>"],
+        ["nr", "Not relevant", '<div class="tiles">' +
+          tile("Not relevant", n(e.not_relevant), "“Not relevant” marks in the range (from briefings or the site).") +
+          tile("Not-relevant rate", pct(e.not_relevant_rate), "Recommendations delivered in the range later marked not relevant ÷ delivered.") + "</div>" +
+          "<h2>Not-relevant reasons</h2>" + bars(e.reasons, "No “not relevant” marks in the range.")],
+        ["growth", "Growth", '<div class="tiles">' +
+          tile("Invitations shown", n(c.invites_shown), "First-visit invitations shown, in the range (anonymous counts).") +
+          tile("Started", n(c.flows_started), "Onboarding flows started by visitors not signed in, in the range.") +
+          tile("Signups", n(c.signups), "First email confirmations, in the range.") +
+          tile("Signup conversion", pct(c.signup_rate), "Signups ÷ invitations shown, in the range. Blank until invitations were shown.") +
+          tile("30-day retention", pct(r.rate), "Of opt-ins in the range at least 30 days old (" + r.cohort + "), the share not unsubscribed within 30 days (" + r.kept_30d + "). Blank without such opt-ins.") + "</div>"]
+      ];
+      draw('<div class="range groups-sel" role="group">' + G.map(function (g) { return '<button type="button" data-g="' + g[0] + '" aria-pressed="' + (g[0] === group) + '">' + g[1] + "</button>"; }).join("") + "</div>" +
+        '<div class="grid">' + G.map(function (g) { return '<section class="group' + (g[0] === group ? " on" : "") + '" data-g="' + g[0] + '"><h2>' + g[1] + "</h2>" + g[2] + "</section>"; }).join("") + "</div>" +
+        '<p class="note">' + esc(m.range.from) + " to " + esc(m.range.to) + " (UTC). Every number is counted from stored rows at " + esc(when(m.at)) + ".</p>");
+      V.querySelector(".groups-sel").onclick = function (ev) {
+        var x = ev.target.closest("[data-g]"); if (!x) return; group = x.dataset.g;
+        V.querySelectorAll(".groups-sel [data-g]").forEach(function (y) { y.setAttribute("aria-pressed", String(y === x)); });
+        V.querySelectorAll("section.group").forEach(function (y) { y.classList.toggle("on", y.dataset.g === group); });
+      };
+    }).catch(function () { failed(V, overview); });
+  }
+
+  // ---------- subscribers ----------
+  var q = { q: "", status: "", persona: "" }, current = null;
+  function subscribers() {
+    draw('<div class="split" id="split"><div class="pane list-pane"><div class="filters"><label class="search"><input id="sq" type="search" placeholder="Search email…" aria-label="Search by email" value="' + esc(q.q) + '"></label>' +
+      '<select id="ss" aria-label="Status"><option value="">All</option><option value="active">Active</option><option value="unsubscribed">Unsubscribed</option><option value="pending">Pending</option></select></div><div id="slist"></div></div>' +
+      '<div class="pane detail-pane"><div id="sdetail" class="detail"><p class="empty">Pick a subscriber.</p></div></div></div>');
+    $("ss").value = q.status;
+    var typing;
+    $("sq").oninput = function () { clearTimeout(typing); var v = this.value; typing = setTimeout(function () { q.q = v; list(); }, 250); };
+    $("ss").onchange = function () { q.status = this.value; list(); };
+    list();
+    if (current) open(current);
+  }
+  function list() {
+    var L = $("slist"); loading(L);
+    api("api/admin/subscribers?q=" + encodeURIComponent(q.q) + "&status=" + q.status).then(function (d) {
+      if (!d.items) throw 0;
+      L.innerHTML = d.items.length ? d.items.map(function (s) {
+        return '<button type="button" class="srow" data-id="' + s.id + '" aria-current="' + (s.id === current) + '"><b>' + esc(s.email) + '</b><span class="st ' + esc(s.status.replace(" ", "-")) + '">' + esc(s.status) + "</span><small>" + esc(s.persona || "no persona") + " · " + esc(s.frequency || "–") + "</small><small>" + esc(when(s.created_at)) + "</small></button>";
+      }).join("") + (d.total > d.items.length ? '<p class="note" style="padding:10px">' + d.items.length + " of " + d.total + ". Narrow the search to see others.</p>" : "")
+        : '<p class="empty">' + (q.q || q.status ? "No subscriber matches." : "No subscribers yet.") + "</p>";
+      L.onclick = function (e) { var b = e.target.closest("[data-id]"); if (b) open(+b.dataset.id); };
+    }).catch(function () { failed(L, list); });
+  }
+  var KIND = {
+    signup: ["Signed up (email confirmed)", "good"], subscribe: ["Subscribed to the briefing", "good"], unsubscribe: ["Unsubscribed", "bad"], prefs: ["Changed preferences", ""],
+    frequency: ["Changed frequency", ""], click: ["Opened a project from a briefing", "good"],
+    briefing_sent: ["Briefing sent", "good"], briefing_held: ["Briefing held (no email provider)", ""], briefing_skipped: ["Edition skipped: nothing qualified", ""], briefing_failed: ["Briefing failed", "bad"],
+    feedback_saved: ["Saved for later", "good"], feedback_tried: ["Tried", "good"], feedback_using: ["Already using", "good"], feedback_not_relevant: ["Not relevant", "bad"], feedback_cleared: ["Removed a mark", ""],
+    admin_unsubscribe: ["Admin unsubscribed them", "adm"], admin_frequency: ["Admin changed frequency", "adm"]
+  };
+  function open(id) {
+    current = id;
+    document.querySelectorAll(".srow").forEach(function (b) { b.setAttribute("aria-current", String(+b.dataset.id === id)); });
+    $("split").classList.add("showing");
+    var D = $("sdetail"); loading(D);
+    api("api/admin/subscriber?id=" + id).then(function (s) {
+      if (!s.email) throw 0;
+      var link = function (iid) { return '<a href="./#' + esc(encodeURIComponent(iid)) + '" target="_blank" rel="noopener">' + esc(s.names[iid] || iid) + "</a>"; };
+      var detail = function (x) {
+        var d = x.detail;
+        if (x.kind === "prefs" && d && typeof d === "object") return Object.keys(d).map(function (k) { return k + ": " + (Array.isArray(d[k]) ? d[k].join(", ") || "everything" : d[k]); }).join("; ");
+        if (x.kind === "frequency" && d && typeof d === "object") return d.from + " → " + d.to;
+        if (x.kind === "feedback_not_relevant") return (d ? d.replace(/_/g, " ") : "no reason") + (x.note ? " (“" + x.note + "”)" : "");
+        if (x.kind.indexOf("admin_") === 0) return "by " + x.by + (d ? ": " + d : "");
+        return d && typeof d === "string" ? d : "";
+      };
+      D.innerHTML = '<button type="button" class="ghost back" id="d-back">← All subscribers</button>' +
+        '<dl class="kv"><dt>Email</dt><dd>' + esc(s.email) + "</dd><dt>Status</dt><dd>" + esc(s.status) + "</dd><dt>Persona</dt><dd>" + esc(s.persona || "not set") + "</dd>" +
+        "<dt>Interests</dt><dd>" + esc(s.interests.length ? s.interests.join(", ") : "everything") + "</dd><dt>Explanations</dt><dd>" + esc(s.level || "not set") + "</dd>" +
+        "<dt>Briefing</dt><dd>" + (s.newsletter ? "subscribed, " + esc(s.frequency) : "not subscribed") + "</dd><dt>Created</dt><dd>" + esc(when(s.created_at)) + "</dd>" +
+        "<dt>Confirmed</dt><dd>" + esc(when(s.confirmed_at)) + "</dd><dt>Last seen</dt><dd>" + esc(when(s.last_seen_at)) + "</dd></dl>" +
+        '<div class="adm">' + (s.newsletter ? '<button type="button" class="ghost danger" id="a-unsub">Unsubscribe</button>' : "") +
+        '<label>Frequency <select id="a-freq">' + ["daily", "weekly", "monthly"].map(function (f) { return '<option value="' + f + '"' + (f === s.frequency ? " selected" : "") + ">" + f + "</option>"; }).join("") + '</select></label><span class="note" id="a-msg" role="status"></span></div>' +
+        "<h2 style=\"margin:0;font-size:12px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted)\">Timeline</h2>" +
+        (s.timeline.length ? '<div class="tl">' + s.timeline.map(function (x) {
+          var k = KIND[x.kind] || [x.kind, ""], items = x.items ? x.items.map(link).join(", ") : x.item ? link(x.item) : "", d = detail(x);
+          return '<div class="' + k[1] + '"><time>' + esc(when(x.at)) + "</time>" + esc(k[0]) + (items ? ": " + items : "") + (d ? ' <span class="muted">' + esc(d) + "</span>" : "") + "</div>";
+        }).join("") + "</div>" : '<p class="empty">Nothing yet.</p>');
+      $("d-back").onclick = function () { $("split").classList.remove("showing"); };
+      var change = function (action, value, confirmText) {
+        if (confirmText && !confirm(confirmText)) return;
+        api("api/admin/subscriber", { id: id, action: action, value: value }).then(function (r) { if (r.ok) { open(id); list(); } else $("a-msg").textContent = "Couldn't save that."; });
+      };
+      if ($("a-unsub")) $("a-unsub").onclick = function () { change("unsubscribe", null, "Unsubscribe " + s.email + "? They will get no more briefings. This is logged."); };
+      $("a-freq").onchange = function () { change("frequency", this.value, "Change " + s.email + "'s frequency to " + this.value + "? This is logged."); };
+    }).catch(function () { failed(D, function () { open(id); }); });
+  }
+
+  // ---------- the log of admin changes ----------
+  function log() {
+    loading();
+    api("api/admin/log").then(function (d) {
+      if (!d.items) throw 0;
+      draw('<div class="pane" style="flex:1">' + (d.items.length ? "<table><thead><tr><th>When (UTC)</th><th>Admin</th><th>Action</th><th>Subscriber</th><th>Detail</th></tr></thead><tbody>" + d.items.map(function (x) {
+        return "<tr><td>" + esc(when(x.at)) + "</td><td>" + esc(x.admin) + "</td><td>" + esc(x.action.replace(/_/g, " ")) + "</td><td>" + (x.subscriber_id ? '<button type="button" class="ghost" data-open="' + x.subscriber_id + '">#' + x.subscriber_id + "</button>" : "–") + "</td><td>" + esc(x.detail || "") + "</td></tr>";
+      }).join("") + "</tbody></table>" : '<p class="empty">No admin changes yet.</p>') + "</div>");
+      V.onclick = function (e) { var b = e.target.closest("[data-open]"); if (b) { current = +b.dataset.open; show("subs"); } };
+    }).catch(function () { failed(V, log); });
+  }
+  gate();
+});
+</script>
+</body>
+</html>

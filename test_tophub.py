@@ -82,6 +82,102 @@ assert tophub.feed({"topic": "ai"})["items"][0]["stars"] == 5100
 assert tophub.item("hf:org/model-GGUF")["run"] == []  # not read yet: no command until it is
 assert tophub.fts_query('C++ "quotes" -x') == '"c"* "quotes"* "x"*'
 
+# ---------- briefings (newsletter.py): accounts, matching, delivery and feedback ----------
+import base64, hmac as _hmac, hashlib, json, struct, time
+import newsletter as nl
+from datetime import timedelta
+
+assert nl.norm_email("  A@Example.COM ") == "a@example.com" and nl.norm_email("nope") == "" and nl.norm_email("a@b") == ""
+assert nl.clean_prefs({"persona": "hacker", "interests": ["ai", "ai", "nope"], "level": "simple", "frequency": "hourly"}) == {"interests": ["ai"], "level": "simple"}
+t = nl.token({"s": 1, "i": "gh:a/b", "a": "tried"}, 90)
+assert nl.read_token(t)["i"] == "gh:a/b" and nl.read_token(t[:-2] + "xx") is None and nl.read_token("junk") is None
+assert nl.read_token(nl.token({"s": 1, "a": "unsub"}, -1)) is None  # expired
+# authenticator codes (RFC 6238), as an app would show them
+sec = base64.b32encode(b"12345678901234567890").decode()
+h = _hmac.new(b"12345678901234567890", struct.pack(">Q", int(time.time() // 30)), hashlib.sha1).digest()
+o = h[-1] & 15
+assert nl.totp_ok(sec, f"{(struct.unpack('>I', h[o:o + 4])[0] & 0x7FFFFFFF) % 1000000:06d}") and not nl.totp_ok(sec, "000000x") and not nl.totp_ok("", "123456")
+
+# sign-in codes: hashed, used once, five wrong tries at most; the onboarding answers arrive with the confirmation
+nl.DEV = True
+sent = {}
+nl.print = lambda s, **k: sent.update(json.loads(s)) if s.startswith("{") else None  # the dev code goes to the log
+assert nl.request_code("x@y.co", {"persona": "founder", "interests": ["biz", "ai"], "level": "simple", "newsletter": True, "frequency": "weekly"}, "t")[0] == 200
+assert tophub.db().execute("SELECT confirmed_at FROM subscribers WHERE email='x@y.co'").fetchone()[0] is None  # pending
+assert nl.verify_code("x@y.co", "000000" if sent["code"] != "000000" else "111111") is None
+sid, new = nl.verify_code("x@y.co", sent["code"])
+assert new and nl.verify_code("x@y.co", sent["code"]) is None  # used up
+me = nl.public_sub(nl.subscriber(sid))
+assert me["persona"] == "founder" and me["interests"] == ["biz", "ai"] and me["newsletter"] and me["frequency"] == "weekly"
+
+# the catalog: three reviewed "Worth it" projects, one "Maybe", one old discovery
+def reviewed(iid, topic, verdict="worth", seen_days=1, effort="easy"):
+    with tophub.lock:
+        tophub.upsert({**gh, "id": iid, "name": iid[3:], "topic": topic}, tophub.iso(tophub.now() - timedelta(days=seen_days)))
+        card = {"what": "Does a thing.", "who": "Small teams", "business": "Saves time. Also money.", "technical": "Python.", "effort": effort,
+                "verdict": verdict, "reason": "Solid.", "run": ["pip install x"], "run_note": "", "ours": ""}
+        tophub.db().execute("UPDATE items SET card=?, verdict=?, worded_at=?, first_seen=? WHERE id=?",
+                            (json.dumps(card), verdict, tophub.iso(tophub.now()), tophub.iso(tophub.now() - timedelta(days=seen_days)), iid))
+        tophub.db().commit()
+reviewed("gh:o/biz1", "biz"); reviewed("gh:o/ai1", "ai"); reviewed("gh:o/ai2", "ai", effort="hard")
+reviewed("gh:o/biz-maybe", "biz", verdict="maybe"); reviewed("gh:o/biz-old", "biz", seen_days=60); reviewed("gh:o/web1", "web")
+picked = [it["id"] for _, it in nl.pick_for(nl.subscriber(sid))]
+assert set(picked) == {"gh:o/biz1", "gh:o/ai1", "gh:o/ai2"}, picked  # worth it, new, in their interests only
+assert picked.index("gh:o/ai1") < picked.index("gh:o/ai2")  # a founder leans away from hard setups
+
+# the same review at three levels; the verdict and its reason never change
+simple, technical = nl.explain(tophub.item("gh:o/ai1"), "simple"), nl.explain(tophub.item("gh:o/ai1"), "technical")
+assert len(simple) < len(technical) and not any(k == "Try it" for k, _ in simple) and any(k == "Technical fit" for k, _ in technical)
+
+# feedback: acted-on projects are never recommended; "too advanced" pushes hard setups down
+assert nl.record_feedback(sid, "gh:o/biz1", "tried") and not nl.record_feedback(sid, "gh:o/biz1", "bogus")
+assert nl.record_feedback(sid, "gh:o/ai2", "not_relevant", "too_advanced", " too  much ")
+assert nl.item_states(sid)["gh:o/ai2"]["note"] == "too much"
+assert [it["id"] for _, it in nl.pick_for(nl.subscriber(sid))] == ["gh:o/ai1"]
+assert nl.taste(sid)[1]["hard"] < 0
+
+# delivery: no provider, so the edition is held in the outbox, never "sent"; never the same project twice
+nl.mail_via = lambda: ""
+out = nl.run_briefings()
+assert out["held"] == 1 and out["sent"] == 0
+row = tophub.db().execute("SELECT * FROM briefings WHERE subscriber_id=?", (sid,)).fetchone()
+assert row["status"] == "held" and row["items"] == 1
+assert nl.run_briefings()["held"] == 0  # weekly: not due again an hour later
+later = tophub.now() + timedelta(days=7)
+assert nl.run_briefings(later)["skipped"] == 1  # due, but nothing new qualifies: skipped, not padded
+assert [x["item_id"] for x in tophub.db().execute("SELECT item_id FROM recommendations WHERE subscriber_id=?", (sid,))] == ["gh:o/ai1"]
+assert nl.history(sid)[0]["status"] == "skipped" and nl.history(sid)[1]["items"][0]["id"] == "gh:o/ai1"
+
+# a provider that fails: recorded as failed, nothing marked delivered, retried only after six hours
+nl.mail_via = lambda: "resend"
+nl.send_mail = lambda *a, **k: (False, "resend HTTP 500")
+reviewed("gh:o/biz2", "biz")
+assert nl.run_briefings(later + timedelta(days=7))["failed"] == 1
+assert not tophub.db().execute("SELECT 1 FROM recommendations WHERE item_id='gh:o/biz2'").fetchone()
+assert nl.run_briefings(later + timedelta(days=7, hours=1))["failed"] == 0
+nl.send_mail = lambda *a, **k: (True, "")
+assert nl.run_briefings(later + timedelta(days=7, hours=7))["sent"] == 1
+
+# unsubscribe wins everywhere in the delivery path
+reviewed("gh:o/biz3", "biz")
+assert nl.unsubscribe(sid, "link") and not nl.subscriber(sid)["newsletter"]
+assert all(s["id"] != sid for s in nl.active_subscribers())
+assert nl.run_briefings(later + timedelta(days=30)) == {"sent": 0, "held": 0, "skipped": 0, "failed": 0}
+
+# admin metrics come from the rows above, nothing else
+m = nl.metrics({"from": (tophub.now() - timedelta(days=1)).strftime("%Y-%m-%d"), "to": (later + timedelta(days=40)).strftime("%Y-%m-%d")})
+assert m["subscribers"]["total"] == 1 and m["subscribers"]["confirmed"] == 1 and m["subscribers"]["active"] == 0 and m["subscribers"]["unsubscribed"] == 1
+assert m["briefings"] == {"sent": 1, "held": 1, "skipped": 1, "failed": 1}, m["briefings"]
+assert m["engagement"]["tried"] == 1 and m["engagement"]["not_relevant"] == 1 and m["engagement"]["reasons"] == {"too_advanced": 1}
+assert m["conversion"]["signups"] == 1 and m["conversion"]["signup_rate"] is None  # no invitations shown: no rate
+assert nl.admin_change("admin@x.co", sid, "frequency", "monthly") and not nl.admin_change("admin@x.co", sid, "delete")
+assert any(x["kind"] == "admin_frequency" for x in nl.subscriber_detail(sid)["timeline"])
+assert nl.subscriber_list({"q": "x@y"})["total"] == 1 and nl.subscriber_list({"q": "%"})["total"] == 0
+# no email provider and not in development: sign-in is closed, nothing is stored
+nl.DEV, nl.mail_via = False, lambda: ""
+assert nl.request_code("new@y.co", None, "t") == (503, {"error": "email_off"})
+assert not tophub.db().execute("SELECT 1 FROM subscribers WHERE email='new@y.co'").fetchone()
+
 # cleaning
 assert tophub.clean("**Fast** `tool` 🚀 for you", 100) == "Fast tool for you"
 assert tophub.clean("word " * 50, 20).endswith("…")

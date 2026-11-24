@@ -24,6 +24,14 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+sys.modules.setdefault("tophub", sys.modules[__name__])  # run as a script, this module is still "tophub" to newsletter.py
+
+
+def newsletter():
+    """The briefings layer (newsletter.py): accounts, newsletters, feedback and the admin view, on top of the catalog."""
+    import newsletter as nl
+    return nl
+
 STATE = os.environ.get("STATE_DIRECTORY", "data")
 DB = os.path.join(STATE, "tophub.db")
 if os.path.exists(os.path.join(STATE, "scout.db")) and not os.path.exists(DB):
@@ -180,6 +188,7 @@ def setup():
                 db().execute(f"ALTER TABLE items ADD COLUMN {col} {kind}")
         db().commit()
     migrate_old_shelf()
+    newsletter().setup()
 
 
 def meta(k, v=None):
@@ -911,6 +920,10 @@ def run_forever():
         except Exception as e:
             print(f"tophub: cycle failed ({type(e).__name__}: {e})", flush=True)
             meta("at", iso(now()))
+        try:  # after each hour's reviews: briefings for the subscribers whose next edition is due
+            newsletter().run_briefings()
+        except Exception as e:
+            print(f"tophub: briefings failed ({type(e).__name__}: {e})", flush=True)
 
 
 # ---------- live lookups, when search finds little ----------
@@ -1342,6 +1355,8 @@ class Handler(BaseHTTPRequestHandler):
         path, _, qs = self.path.partition("?")
         params = {k: v[0] for k, v in urllib.parse.parse_qs(qs).items()}
         try:
+            if newsletter().handles(path):  # accounts, briefings and the admin view: private, never cached
+                return newsletter().get(self, path, params)
             if path in ("/", "/index.html"):
                 with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "index.html"), "rb") as f:
                     return self.send(200, f.read(), "text/html; charset=utf-8", "no-cache")
@@ -1377,12 +1392,25 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(500, {"error": "failed"})
         self.send(404, {"error": "not found"})
 
+    def do_POST(self):
+        path, _, qs = self.path.partition("?")
+        params = {k: v[0] for k, v in urllib.parse.parse_qs(qs).items()}
+        try:
+            if newsletter().handles(path):
+                return newsletter().post(self, path, params, self.addr())
+        except Exception as e:
+            print(f"tophub: POST {path} failed ({type(e).__name__}: {e})", flush=True)
+            return self.send(500, {"error": "failed"})
+        self.send(404, {"error": "not found"})
+
 
 if __name__ == "__main__":
     setup()
     if sys.argv[1:] == ["serve"]:
         threading.Thread(target=run_forever, daemon=True, name="work").start()
         ThreadingHTTPServer(("0.0.0.0", int(os.environ.get("PORT", "8080"))), Handler).serve_forever()
+    elif sys.argv[1:] == ["briefings"]:  # one pass of the delivery path, now
+        print(json.dumps(newsletter().run_briefings(), indent=1))
     elif sys.argv[1:] == ["once"]:
         print(json.dumps(cycle(), indent=1))
         print(json.dumps({k: v for k, v in overview().items() if k not in ("topics", "featured")}, indent=1))

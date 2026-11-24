@@ -43,15 +43,48 @@ Hugging Face directly, adds what they return and reviews those first (a few look
 Every reviewed project has its own page at `/p/<id>` for search engines, listed in `/sitemap.xml`; `/feed.xml` is an
 RSS feed of the newest reviews.
 
+## Briefings and accounts
+
+An optional layer in `newsletter.py`, `account.html` and `admin.html`, on top of the catalog. It never changes a review,
+verdict, confidence or score: it only chooses which reviewed projects to show each subscriber, and how much of the
+review to show. Browsing needs no account.
+
+- **Onboarding** (`/account`, offered once to first-time visitors by a small card): persona (vibecoder, developer,
+  founder, curious explorer), interests (the twelve topics), explanation level (simple, practical, technical), then an
+  email with an unticked opt-in for a briefing and its frequency (daily, weekly, monthly). Every question can be
+  skipped; skipping the email keeps the answers on that device only.
+- **Sign-in** works like Kalemat's: a 6-digit code by email (stored hashed, 10 minutes, 5 tries, 5 a hour per address),
+  then a signed, http-only cookie. Addresses that never confirm are deleted after 7 days.
+- **The account** shows the preferences (each editable), the briefing status and frequency, unsubscribe, every past
+  edition, and saved / tried / already-using / dismissed projects. The same four actions appear on a project's page
+  for signed-in subscribers, and as links in each briefing; "Not relevant" asks for a reason (wrong topic, too advanced,
+  too basic, not useful, already have an alternative).
+- **What a briefing holds**: projects first discovered in the last 30 days that a full review judged *Worth it*, in
+  the subscriber's interests (or their persona's usual topics when they chose none), never sent to them before, and not
+  marked by them as anything. Feedback nudges the order (a topic called "wrong topic" twice is dropped; "too advanced"
+  pushes hard setups down). The frequency is the most often an edition goes; when nothing qualifies the edition is
+  skipped and recorded as skipped, never padded. Unsubscribed people are checked again just before each send.
+- **Delivery** runs after each hour's cycle (`python3 tophub.py briefings` runs it once). Every recommendation is
+  stored per subscriber, so nothing is sent twice. Briefings carry RFC 8058 one-click unsubscribe headers.
+- **Admin** (`/admin`): the signed-in address must be in `NEXTFIT_ADMIN_EMAILS` and type a current code from an
+  authenticator app (`NEXTFIT_ADMIN_TOTP_SECRET`), as for Kalemat's stats page. It shows numbers counted from stored rows
+  (each defined on the page), with a date range; a searchable subscriber list; each subscriber's preferences and timeline;
+  and a log of admin changes (sign-ins, unsubscribes, frequency changes). Email opens are not tracked.
+
+Email goes through **Resend** (`RESEND_API_KEY` + `EMAIL_FROM`, on a domain verified in Resend) or **Gmail**
+(`GMAIL_USER` + `GMAIL_APP_PASSWORD`). **With neither, nothing is emailed**: sign-in is closed (the email step says so),
+and due briefings are written to `outbox/` in the data volume and recorded as *held*, never as *sent*. Locally,
+`NEXTFIT_DEV=1` prints sign-in codes to the server log instead. All of these come from GitHub secrets of the same names.
+
 ## How it runs
 
 | | |
 |---|---|
 | Server | `/opt/apps/tophub/production`, one `python:3.13-alpine` container on `127.0.0.1:8091` (bound to localhost) |
-| Serves | `/` (the page), `/api/overview`, `/api/feed` (paged, filtered, searched), `/api/item`, `/p/<id>`, `/sitemap.xml`, `/feed.xml`, `/tophub.json` (the office's shelf) and `/health`; JSON is open to any site |
+| Serves | `/` (the page), `/account`, `/admin` and their private `/api/me`, `/api/auth/*`, `/api/admin/*` (never cached, no CORS), `/api/overview`, `/api/feed` (paged, filtered, searched), `/api/item`, `/p/<id>`, `/sitemap.xml`, `/feed.xml`, `/tophub.json` (the office's shelf) and `/health`; JSON is open to any site |
 | Address | [nextfit.nassirmajed.sa](https://nextfit.nassirmajed.sa), through Caddy in oci-edge, which asks the showcase service first (`/api/pass?tool=scout`) |
 | Read by | the office's showcase service (`oci-edge/ops/showcase.py`, `/server/api/scout`), which applies the shelf's public / private / hidden setting from the black box |
-| Data | the `tophub_data` volume: `tophub.db`, the catalog (SQLite with full-text search) |
+| Data | the `tophub_data` volume: `tophub.db`, the catalog (SQLite with full-text search) and the subscriber tables; `outbox/` when no email sender is set |
 | Model | Gemini (`GEMINI_API_KEY`), or `http://llm-shared:3001/v1` on the `ai-shared` network once `LLM_GATEWAY_KEY` is set |
 
 Standard library only, no build step. Pushes to `main` deploy it (`.github/workflows/deploy.yml`), using the same

@@ -15,7 +15,14 @@ export PORT="${PORT:-8091}"
   [ -z "${LLM_GATEWAY_KEY:-}" ] || echo "TOPHUB_LLM_KEY=$LLM_GATEWAY_KEY"
   [ -z "${GEMINI_API_KEY:-}" ] || echo "GEMINI_API_KEY=$GEMINI_API_KEY"
   [ -z "${TOPHUB_GITHUB_TOKEN:-}" ] || echo "TOPHUB_GITHUB_TOKEN=$TOPHUB_GITHUB_TOKEN"
+  # briefings: email sender and the admin view (see compose.yml); all optional
+  for k in RESEND_API_KEY EMAIL_FROM GMAIL_USER GMAIL_APP_PASSWORD NEXTFIT_ADMIN_EMAILS NEXTFIT_ADMIN_TOTP_SECRET; do
+    [ -z "${!k:-}" ] || echo "$k=${!k}"
+  done
 } > .env)
+if [ -n "${RESEND_API_KEY:-}" ] && [ -n "${EMAIL_FROM:-}" ]; then echo "Briefings email through Resend."
+elif [ -n "${GMAIL_USER:-}" ] && [ -n "${GMAIL_APP_PASSWORD:-}" ]; then echo "Briefings email through Gmail."
+else echo "No email sender: sign-in is closed and due briefings are held in the outbox."; fi
 if [ -n "${LLM_GATEWAY_KEY:-}" ]; then echo "Cards worded by the shared gateway."
 elif [ -n "${GEMINI_API_KEY:-}" ]; then echo "Cards worded by Gemini."
 else echo "No model key: the shelf words its cards from GitHub's descriptions."; fi

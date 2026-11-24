@@ -25,6 +25,15 @@ services:
       TOPHUB_LLM_MODEL: "${TOPHUB_LLM_MODEL:-gpt-oss-120b}"
       TOPHUB_GITHUB_TOKEN: "${TOPHUB_GITHUB_TOKEN:-}"
       TOPHUB_WORDS_PER_DAY: "1000"  # cards the model writes a day: the Gemini key is shared with other projects
+      # Briefings and accounts (newsletter.py). Email: Resend (RESEND_API_KEY + EMAIL_FROM) or Gmail (GMAIL_USER +
+      # GMAIL_APP_PASSWORD). With neither, sign-in is closed and due briefings are held in /data/outbox, never sent.
+      # The admin view: NEXTFIT_ADMIN_EMAILS (comma-separated) and NEXTFIT_ADMIN_TOTP_SECRET (base32, authenticator app).
+      RESEND_API_KEY: "${RESEND_API_KEY:-}"
+      EMAIL_FROM: "${EMAIL_FROM:-}"
+      GMAIL_USER: "${GMAIL_USER:-}"
+      GMAIL_APP_PASSWORD: "${GMAIL_APP_PASSWORD:-}"
+      NEXTFIT_ADMIN_EMAILS: "${NEXTFIT_ADMIN_EMAILS:-}"
+      NEXTFIT_ADMIN_TOTP_SECRET: "${NEXTFIT_ADMIN_TOTP_SECRET:-}"
     networks:
       default: {}
       ai-shared: {}
@@ -33,6 +42,9 @@ services:
     volumes:
       - ../tophub.py:/app/tophub.py:ro
       - ../index.html:/app/index.html:ro
+      - ../newsletter.py:/app/newsletter.py:ro
+      - ../account.html:/app/account.html:ro
+      - ../admin.html:/app/admin.html:ro
       - ../brand:/app/brand:ro
       - data:/data
     read_only: true
