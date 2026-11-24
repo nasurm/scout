@@ -1,38 +1,39 @@
-# Scout: رف الاكتشافات, the Discovery Shelf in the office at nassirmajed.sa. One small container on 127.0.0.1:${PORT}:
+# Tophub (Scout before): رف الاكتشافات, the Discovery Shelf in the office at nassirmajed.sa. One small container on 127.0.0.1:${PORT}:
 # every hour it reads GitHub for the newest well-liked repos that could help our projects and serves them as
-# /scout.json, with its own page at /. Bound to localhost: the office's showcase service (oci-edge, ops/showcase.py)
-# reads the JSON, and scout.nassirmajed.sa reaches the page through Caddy (oci-edge), which asks the showcase first, so
+# /tophub.json (and /scout.json, the office's older address), with its own page at /. Bound to localhost: the office's showcase service (oci-edge, ops/showcase.py)
+# reads the JSON, and tophub.nassirmajed.sa reaches the page through Caddy (oci-edge), which asks the showcase first, so
 # the shelf's public / private / hidden setting in the black box decides who may see either.
 # It words its cards with the shared model gateway on the `ai-shared` network when it has the gateway's key, or else
 # with Gemini's free tier when it has a Gemini key.
 # Values come from deploy/.env, which deploy.sh writes on the server (never in Git).
-name: scout
+name: tophub
 
 services:
-  scout:
+  tophub:
     image: python:3.13-alpine
     restart: unless-stopped
-    command: ["python", "-u", "/app/scout.py", "serve"]
+    command: ["python", "-u", "/app/tophub.py", "serve"]
     working_dir: /app
     environment:
       PORT: "8080"
       STATE_DIRECTORY: /data
       TZ: Asia/Riyadh
-      SCOUT_LLM_URL: "${SCOUT_LLM_URL:-http://llm-shared:3001/v1}"
+      TOPHUB_LLM_URL: "${TOPHUB_LLM_URL:-http://llm-shared:3001/v1}"
       GEMINI_API_KEY: "${GEMINI_API_KEY:-}"
       GEMINI_MODEL: "${GEMINI_MODEL:-gemini-flash-lite-latest}"
-      SCOUT_LLM_KEY: "${SCOUT_LLM_KEY:-}"
-      SCOUT_LLM_MODEL: "${SCOUT_LLM_MODEL:-gpt-oss-120b}"
-      SCOUT_GITHUB_TOKEN: "${SCOUT_GITHUB_TOKEN:-}"
-      SCOUT_WORDS_PER_DAY: "1000"  # cards the model writes a day: the Gemini key is shared with other projects
+      TOPHUB_LLM_KEY: "${TOPHUB_LLM_KEY:-}"
+      TOPHUB_LLM_MODEL: "${TOPHUB_LLM_MODEL:-gpt-oss-120b}"
+      TOPHUB_GITHUB_TOKEN: "${TOPHUB_GITHUB_TOKEN:-}"
+      TOPHUB_WORDS_PER_DAY: "1000"  # cards the model writes a day: the Gemini key is shared with other projects
     networks:
       default: {}
       ai-shared: {}
     ports:
       - "127.0.0.1:${PORT:-8091}:8080"
     volumes:
-      - ../scout.py:/app/scout.py:ro
+      - ../tophub.py:/app/tophub.py:ro
       - ../index.html:/app/index.html:ro
+      - ../brand:/app/brand:ro
       - data:/data
     read_only: true
     tmpfs: [/tmp]

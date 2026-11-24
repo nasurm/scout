@@ -3,19 +3,31 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Scout · Open source, explained</title>
+<title>Tophub · Open source, explained</title>
 <meta name="description" content="Every hour, the open-source projects on GitHub and the models, datasets and Spaces on Hugging Face worth knowing about, in plain English: what each does, its business fit and technical fit, a verdict, and a command to try it.">
-<meta property="og:title" content="Scout · Open source, explained">
+<meta property="og:title" content="Tophub · Open source, explained">
 <meta property="og:description" content="The open-source projects worth knowing, every hour, in plain English, with a verdict and a command to try each one.">
 <meta name="color-scheme" content="light dark">
-<link rel="alternate" type="application/rss+xml" title="Scout" href="feed.xml">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%2318181B'/%3E%3Cpath d='M9 22V11m5 11V9m5 13v-8m5 8V12' stroke='%23fff' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="alternate" type="application/rss+xml" title="Tophub" href="feed.xml">
+<link rel="canonical" href="https://tophub.nassirmajed.sa/">
+<meta property="og:site_name" content="Tophub">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://tophub.nassirmajed.sa/">
+<meta property="og:image" content="https://tophub.nassirmajed.sa/brand/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Tophub: GitHub and Hugging Face, explained in plain English">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#111111">
+<link rel="icon" type="image/png" sizes="32x32" href="brand/icon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="brand/icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
 :root {
-  /* Scout: a calm reading tool for judging open source. Ink text on white, greys tinted toward one cobalt accent
+  /* Tophub: a calm reading tool for judging open source. Ink text on white, greys tinted toward one cobalt accent
      (what you can click), and semantic colour only where a verdict or a health signal needs it. */
   --app: #FFFFFF; --side: #FBFCFE; --soft: #F3F5F9; --line: #E3E7EF; --line2: #D3D9E4;
   --ink: #0E1525; --ink2: #364056; --muted: #5E6880;
@@ -92,7 +104,9 @@ a { color: inherit; }
 .side-top { display: flex; align-items: center; gap: 6px; }
 .logo { display: flex; align-items: center; gap: 10px; padding: 0 4px; text-decoration: none; flex: 1; min-width: 0; }
 .logo .mk { width: 34px; height: 34px; border-radius: 10px; background: var(--pill); color: var(--pill-ink); display: grid; place-items: center; flex: none; }
-.logo b { font-size: 17px; font-weight: 700; letter-spacing: -.02em; display: block; line-height: 1.1; }
+.logo .wm { display: block; height: 24px; width: auto; margin: 2px 0 3px; }
+:root[data-theme="dark"] .logo .wm { filter: invert(1); }  /* the black wordmark, white on dark */
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .logo .wm { filter: invert(1); } }
 .logo small { color: var(--muted); font-size: 11px; white-space: nowrap; }
 .ibtn { width: 32px; height: 32px; flex: none; display: inline-grid; place-items: center; border: 0; border-radius: 9px; background: transparent; color: var(--muted); text-decoration: none; }
 .ibtn:hover { background: var(--soft); color: var(--ink); }
@@ -243,7 +257,7 @@ a { color: inherit; }
 .sec-h h3 { margin: 0; font-size: 14px; font-weight: 600; letter-spacing: -.01em; color: var(--ink); }
 .sec-h small { font-size: 12px; color: var(--muted); }
 .sec-h small.warn { color: var(--not); font-weight: 500; } .sec-h small.good { color: var(--worth); font-weight: 500; }
-/* business fit and technical fit: Scout's two gates, each in its own colour, one line each */
+/* business fit and technical fit: Tophub's two gates, each in its own colour, one line each */
 .fit { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .fcard { border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 12px; align-content: start; min-width: 0; }
 .fcard.biz { background: var(--biz-bg); border-color: var(--biz-line); --c: var(--biz); --chip: var(--biz-chip); }
@@ -392,7 +406,7 @@ a { color: inherit; }
 .rc-top small { font-size: 11.5px; color: var(--worth); font-weight: 500; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .rc-why { margin: 0; font-size: 12.5px; line-height: 1.4; color: var(--ink2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .feat-wrap.closed .feat { display: none; }
-/* the verdict as Scout says it everywhere: the pill, three bars of confidence, the reason */
+/* the verdict as Tophub says it everywhere: the pill, three bars of confidence, the reason */
 .vline { display: grid; gap: 2px; min-width: 0; justify-items: start; }
 .vline .vtop { display: inline-flex; align-items: center; gap: 6px; }
 .vline .vr { font-size: 11.5px; line-height: 1.35; color: var(--ink2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
@@ -491,16 +505,15 @@ dialog::backdrop { background: rgb(9 9 11 / .55); backdrop-filter: blur(3px); }
 <div class="app">
   <aside class="side" id="side">
     <div class="side-top">
-      <a class="logo" href="./" aria-label="Scout home">
-        <span class="mk"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 18V9m4 9V6m4 12v-6m4 6V8"/></svg></span>
-        <span><b>Scout</b><small>Open source, explained</small></span>
+      <a class="logo" href="./" aria-label="Tophub home">
+        <span><img class="wm" src="brand/logo.png" alt="Tophub" width="94" height="24"><small>Open source, explained</small></span>
       </a>
       <button type="button" class="ibtn" id="side-hide" title="Hide the sidebar" aria-label="Hide the sidebar"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2" /> <path d="M9 3v18" /> <path d="m16 15-3-3 3-3" /></svg></button>
     </div>
     <nav class="nav" id="nav" aria-label="Topics"></nav>
     <div class="side-foot">
       <button type="button" class="ibtn" id="theme" title="Dark mode" aria-label="Dark mode"><span class="i-moon"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401" /></svg></span><span class="i-sun"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4" /> <path d="M12 2v2" /> <path d="M12 20v2" /> <path d="m4.93 4.93 1.41 1.41" /> <path d="m17.66 17.66 1.41 1.41" /> <path d="M2 12h2" /> <path d="M20 12h2" /> <path d="m6.34 17.66-1.41 1.41" /> <path d="m19.07 4.93-1.41 1.41" /></svg></span></button>
-      <button type="button" class="ibtn" id="how-link" title="How Scout judges" aria-label="How Scout judges"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" /> <path d="M12 16v-4" /> <path d="M12 8h.01" /></svg></button>
+      <button type="button" class="ibtn" id="how-link" title="How Tophub judges" aria-label="How Tophub judges"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" /> <path d="M12 16v-4" /> <path d="M12 8h.01" /></svg></button>
       <a class="ibtn" href="feed.xml" title="RSS: the newest reviews" aria-label="RSS feed"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11a9 9 0 0 1 9 9" /> <path d="M4 4a16 16 0 0 1 16 16" /> <circle cx="5" cy="19" r="1" /></svg></a>
       <a class="by" href="https://nassirmajed.sa/">by Nassir Majed</a>
     </div>
@@ -517,8 +530,8 @@ dialog::backdrop { background: rgb(9 9 11 / .55); backdrop-filter: blur(3px); }
       <button type="button" class="pillbtn" id="myproj-btn" title="Describe your project once; every AI prompt judges projects for it"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 21h8" /> <path d="m15 5 4 4" /> <path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z" /></svg><span id="myproj-label">Describe my project</span></button>
     </header>
 
-    <aside class="hint" id="hint" hidden aria-label="How to read Scout">
-      <span><span class="vpill worth">Worth it</span><span class="vpill maybe">Maybe</span><span class="vpill not">Not worth it</span> Scout's verdict</span>
+    <aside class="hint" id="hint" hidden aria-label="How to read Tophub">
+      <span><span class="vpill worth">Worth it</span><span class="vpill maybe">Maybe</span><span class="vpill not">Not worth it</span> Tophub's verdict</span>
       <span><span class="cbars medium"><i class="on"></i><i class="on"></i><i></i></span> how sure</span>
       <span>Open a project for the full picture</span>
       <button type="button" class="ibtn" id="hint-x" title="Got it" aria-label="Hide this hint"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18" /> <path d="m6 6 12 12" /></svg></button>
@@ -572,12 +585,12 @@ dialog::backdrop { background: rgb(9 9 11 / .55); backdrop-filter: blur(3px); }
 </dialog>
 <dialog id="how" aria-labelledby="how-title">
   <form method="dialog" class="dlg how">
-    <h3 id="how-title">How Scout judges a project</h3>
+    <h3 id="how-title">How Tophub judges a project</h3>
     <p><b>Every review is written by an AI model (Google's Gemini) and checked by rules. No person reviews them.</b> Treat a verdict as a well-read first opinion, then use the links on each project to check it yourself.</p>
     <ol>
-      <li><b>Gather.</b> Every hour Scout takes new and proven projects from GitHub (60 topics) and the trending models, datasets and Spaces on Hugging Face. Nothing is dropped.</li>
+      <li><b>Gather.</b> Every hour Tophub takes new and proven projects from GitHub (60 topics) and the trending models, datasets and Spaces on Hugging Face. Nothing is dropped.</li>
       <li><b>Read.</b> The README or model card, the files that say how it runs, and health signals: releases, issues and pull requests closed in 90 days and how fast, contributors, published security advisories, licence changes, downloads, and whether a demo runs.</li>
-      <li><b>Review.</b> The model writes what it does and who it is for, then passes it through Scout's two gates: <b>Business fit</b> (what it would change in time, money, risk or customers) and <b>Technical fit</b> (stack, setup, hosting, maintenance, licence). Then the setup effort and a verdict for a small team. A library, a model, a dataset and a demo are each judged by their own criteria.</li>
+      <li><b>Review.</b> The model writes what it does and who it is for, then passes it through Tophub's two gates: <b>Business fit</b> (what it would change in time, money, risk or customers) and <b>Technical fit</b> (stack, setup, hosting, maintenance, licence). Then the setup effort and a verdict for a small team. A library, a model, a dataset and a demo are each judged by their own criteria.</li>
       <li><b>Rules on top.</b> "Worth it" only ever comes from a full review. Models over 100B parameters are at most "Maybe", since few teams can run them. Commands are only ones the project's README really contains, or built from its setup files; lines that pipe a script into a shell carry a warning.</li>
     </ol>
     <p><b>Confidence</b> says how much the review had to go on: high when the README is solid, the project is active, the licence is clear and its health signals are good; lower when any of these is thin. A <b>quick card</b> (shown faded) is a first look from the project's own description, before its review.</p>
@@ -616,6 +629,7 @@ addEventListener("DOMContentLoaded", function () {
   };
   function ic(name, cls) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"' + (cls ? ' class="' + cls + '"' : "") + ">" + (ICONS[name] || ICONS.all) + "</svg>"; }
   function $(id) { return document.getElementById(id); }
+  try { ["theme", "side", "my-project", "rising", "hint"].forEach(function (n) { var o = localStorage.getItem("scout-" + n); if (o !== null && localStorage.getItem("tophub-" + n) === null) localStorage.setItem("tophub-" + n, o); }); } catch (e) {}
   function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } }
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function k(n) { return n >= 1e6 ? (n / 1e6).toFixed(1) + "M" : n >= 1000 ? (n / 1000).toFixed(n >= 10000 ? 0 : 1) + "k" : String(n); }
@@ -649,19 +663,19 @@ addEventListener("DOMContentLoaded", function () {
 
   // ---------- theme ----------
   function theme(set) {
-    var t = set || store("scout-theme");
+    var t = set || store("tophub-theme");
     if (t) document.documentElement.setAttribute("data-theme", t);
     var dark = t ? t === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
     document.documentElement.classList.toggle("is-dark", dark);
     $("theme").title = dark ? "Light mode" : "Dark mode"; $("theme").setAttribute("aria-label", $("theme").title);
     return dark;
   }
-  $("theme").addEventListener("click", function () { var d = theme(); var n = d ? "light" : "dark"; store("scout-theme", n); theme(n); });
+  $("theme").addEventListener("click", function () { var d = theme(); var n = d ? "light" : "dark"; store("tophub-theme", n); theme(n); });
   theme();
 
   // ---------- the sidebar can be hidden for reading, and the choice is remembered ----------
-  function sideHidden(h) { document.body.classList.toggle("noside", h); store("scout-side", h ? "hidden" : "shown"); }
-  if (store("scout-side") === "hidden") document.body.classList.add("noside");
+  function sideHidden(h) { document.body.classList.toggle("noside", h); store("tophub-side", h ? "hidden" : "shown"); }
+  if (store("tophub-side") === "hidden") document.body.classList.add("noside");
   $("side-hide").addEventListener("click", function () { sideHidden(true); });
   document.addEventListener("click", function (e) { if (e.target.closest(".side-show")) sideHidden(false); });
 
@@ -731,7 +745,7 @@ addEventListener("DOMContentLoaded", function () {
       "</b><small>" + esc(c.what) + "</small></span>" + vline(c) +
       '<span class="num"><b>' + starsOf(c) + "</b><small>" + sub + "</small></span></button>";
   }
-  var FOOT = '<p class="foot">That\'s everything here. <a href="#" data-how>How Scout judges</a> · <a href="feed.xml">RSS</a> · <a href="api/feed">Open data</a></p>';
+  var FOOT = '<p class="foot">That\'s everything here. <a href="#" data-how>How Tophub judges</a> · <a href="feed.xml">RSS</a> · <a href="api/feed">Open data</a></p>';
   function focusMode() {
     // anything narrowing the list (a search, a topic, a filter) gives the results the room; the rising picks step aside
     var narrowed = !!state.q || state.topic !== "all" || state.source !== "all" || state.kind !== "all" || state.verdict !== "all";
@@ -744,7 +758,7 @@ addEventListener("DOMContentLoaded", function () {
       (state.q ? ' <button type="button" class="qchip" id="qclear" title="Clear the search">“' + esc(state.q) + '” ' + ic("x") + "</button>" : "");
     var more = rows.length < total;
     $("list").innerHTML = (rows.length ? rows.map(row).join("") + (more ? '<p class="empty" id="more">Loading more…</p>' : FOOT)
-        : '<p class="empty">' + (busy ? "Looking…" : looking ? "Nothing in Scout yet. Looking on GitHub and Hugging Face…" : state.q ? "Nothing found, here or on GitHub and Hugging Face. Try other words." : "Nothing matches. Try another filter.") + "</p>");
+        : '<p class="empty">' + (busy ? "Looking…" : looking ? "Nothing in Tophub yet. Looking on GitHub and Hugging Face…" : state.q ? "Nothing found, here or on GitHub and Hugging Face. Try other words." : "Nothing matches. Try another filter.") + "</p>");
   }
   function query(p) {
     var q = ["page=" + p, "per=40"];
@@ -775,7 +789,7 @@ addEventListener("DOMContentLoaded", function () {
       var first = page === 1;
       drawRows();
       if (first) enter("#list .row", 14);
-    }).catch(function () { if (mine === ask_n) { busy = false; $("list").innerHTML = '<p class="empty">Couldn\'t reach Scout just now. Try again in a minute.</p>'; } });
+    }).catch(function () { if (mine === ask_n) { busy = false; $("list").innerHTML = '<p class="empty">Couldn\'t reach Tophub just now. Try again in a minute.</p>'; } });
   }
   function refreshSearch() {
     // the same search again, quietly: the rows already shown stay until the new ones arrive
@@ -842,14 +856,14 @@ addEventListener("DOMContentLoaded", function () {
     var KIND = c.kind === "rising" ? fx("up", "Rising", "New and climbing fast") : fx("proven", "Proven", "Established, with a track record");
 
     var VICON = { worth: "<circle cx=\"12\" cy=\"12\" r=\"10\" /> <path d=\"m16 9-5.5 5.5L8 12\" />", maybe: "<circle cx=\"12\" cy=\"12\" r=\"10\" /> <path d=\"M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3\" /> <path d=\"M12 17h.01\" />", not: "<circle cx=\"12\" cy=\"12\" r=\"10\" /> <path d=\"m15 9-6 6\" /> <path d=\"m9 9 6 6\" />" };
-    var verdict = '<section class="vcard ' + esc(c.verdict) + '" aria-label="Scout\'s verdict">' +
+    var verdict = '<section class="vcard ' + esc(c.verdict) + '" aria-label="Tophub\'s verdict">' +
       '<div class="vc-head"><span class="vi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + VICON[c.verdict] + "</svg></span>" +
         '<span class="vc-name">' + VERDICT[c.verdict] + "</span>" +
         '<span class="conf3 ' + esc(c.confidence) + '" title="' + esc(c.confidence_why) + '"><i' + (level >= 1 ? ' class="on"' : "") + "></i><i" + (level >= 2 ? ' class="on"' : "") + "></i><i" + (level >= 3 ? ' class="on"' : "") + "></i>" + CONF[c.confidence] + "</span></div>" +
       '<p class="vc-why">' + esc(c.reason) + "</p>" +
-      '<p class="vc-by"><span title="' + esc(c.worded ? "Written by Google's Gemini from the project's own " + (hf ? "card and files" : "README and files") + ", then checked by rules. No person reviewed it." : "From the project's own description and Scout's rules, before its full review.") + '">' +
+      '<p class="vc-by"><span title="' + esc(c.worded ? "Written by Google's Gemini from the project's own " + (hf ? "card and files" : "README and files") + ", then checked by rules. No person reviewed it." : "From the project's own description and Tophub's rules, before its full review.") + '">' +
         (c.worded ? "AI review" + (c.reviewed_at ? ", " + esc(c.reviewed_at) : "") : "Quick card, full review coming") + "</span>" +
-        '<button type="button" class="why" data-how>' + svg(I.info) + "How Scout judges</button></p></section>";
+        '<button type="button" class="why" data-how>' + svg(I.info) + "How Tophub judges</button></p></section>";
     var top =
       '<div class="p-top"><header class="p-id">' + avatar(c) +
         '<div class="t"><p class="meta">' + mark + '<span class="chip">' + esc(t.label) + "</span>" + KIND + (c.new ? '<span class="chip new">New today</span>' : "") + "</p>" +
@@ -861,7 +875,7 @@ addEventListener("DOMContentLoaded", function () {
           '<a class="orig" href="' + esc(c.url) + '" target="_blank" rel="noopener noreferrer">' + (hf ? '<span aria-hidden="true">🤗</span>' : GH) + "Open on " + orig + "</a></div>" +
       "</header>" + verdict + "</div>";
 
-    // middle: Scout's two gates, as business fit and technical fit, each in its own colour; the rest of the text folds
+    // middle: Tophub's two gates, as business fit and technical fit, each in its own colour; the rest of the text folds
     var split = function (txt) {
       var x = String(txt || "").trim(), m = x.match(/^(.{20,}?[.!?])\s+(?=[A-Z0-9"“(])([\s\S]+)$/);
       return m ? [m[1], m[2]] : [x, ""];
@@ -894,7 +908,7 @@ addEventListener("DOMContentLoaded", function () {
       (hs.length ? (watch ? '<small class="warn">' + watch + " to watch</small>" : '<small class="good">Nothing to watch</small>') : "") + "</div>" +
       (hs.length ? '<dl class="hl">' + hs.map(function (h) {
         return '<div class="' + esc(h.tone) + '"><span class="si">' + svg(I[HICON[h.label]] || I.info) + "</span><dt>" + esc(h.label) + "</dt><dd>" + esc(h.value) + "</dd></div>";
-      }).join("") + "</dl>" : '<p class="muted">Scout has not read this project’s health signals yet; they come on its next pass.</p>') +
+      }).join("") + "</dl>" : '<p class="muted">Tophub has not read this project’s health signals yet; they come on its next pass.</p>') +
       (c.evidence && c.evidence.length ? '<div class="check"><span>Check it yourself</span>' + links(c.evidence) + "</div>" : "") + "</section>";
 
     d.innerHTML =
@@ -957,11 +971,11 @@ addEventListener("DOMContentLoaded", function () {
   addEventListener("hashchange", function () { var id = hashId(); if (id && (!sel || sel.id !== id || !document.body.classList.contains("viewing"))) pick(id, false); });
 
   // ---------- my project, and the prompt ----------
-  function mine() { return store("scout-my-project") || ""; }
+  function mine() { return store("tophub-my-project") || ""; }
   function label() { var m = mine(); $("myproj-label").textContent = m ? "My project ✓" : "Describe my project"; $("myproj-btn").title = m ? "Your project: " + m : "Describe your project once; every AI prompt judges projects for it"; }
   label();
   $("myproj-btn").addEventListener("click", function () { $("myproject2").value = mine(); $("dlg2").showModal(); });
-  $("dlg2").addEventListener("close", function () { store("scout-my-project", $("myproject2").value.trim()); label(); });
+  $("dlg2").addEventListener("close", function () { store("tophub-my-project", $("myproject2").value.trim()); label(); });
   var asking = null;
   function prompt(c) {
     var m = $("myproject").value.trim(), hf = c.source === "huggingface";
@@ -992,7 +1006,7 @@ addEventListener("DOMContentLoaded", function () {
   }
   function ask(c) { asking = c; $("dlg-name").textContent = c.name; $("myproject").value = mine(); refreshPrompt(); $("dlg").showModal(); }
   $("how-link").addEventListener("click", function () { $("how").showModal(); });
-  $("myproject").addEventListener("input", function () { store("scout-my-project", this.value); label(); refreshPrompt(); });
+  $("myproject").addEventListener("input", function () { store("tophub-my-project", this.value); label(); refreshPrompt(); });
   $("copy-prompt").addEventListener("click", function () { copy($("prompt").value); });
 
   // ---------- filters and search ----------
@@ -1026,11 +1040,11 @@ addEventListener("DOMContentLoaded", function () {
     document.querySelector(".feat-wrap").classList.toggle("closed", !open);
     $("feat-toggle").textContent = open ? "Hide" : "Show";
     $("feat-toggle").setAttribute("aria-expanded", String(open));
-    store("scout-rising", open ? "open" : "closed");
+    store("tophub-rising", open ? "open" : "closed");
   }
-  if (store("scout-rising") === "closed") featOpen(false);
-  if (store("scout-hint") !== "seen") $("hint").hidden = false;
-  $("hint-x").addEventListener("click", function () { $("hint").hidden = true; store("scout-hint", "seen"); });
+  if (store("tophub-rising") === "closed") featOpen(false);
+  if (store("tophub-hint") !== "seen") $("hint").hidden = false;
+  $("hint-x").addEventListener("click", function () { $("hint").hidden = true; store("tophub-hint", "seen"); });
   $("feat-toggle").addEventListener("click", function () { featOpen(document.querySelector(".feat-wrap").classList.contains("closed")); });
   $("nav").addEventListener("click", function (e) {
     var b = e.target.closest("button[data-t]"); if (!b) return;
@@ -1042,7 +1056,7 @@ addEventListener("DOMContentLoaded", function () {
   function loadOverview() {
     return fetch("api/overview", { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : Promise.reject(); }).then(function (d) {
       ov = d; nav(); featured();
-    }).catch(function () { if (!rows.length) $("list").innerHTML = '<p class="empty">Couldn\'t reach Scout just now. Try again in a minute.</p>'; });
+    }).catch(function () { if (!rows.length) $("list").innerHTML = '<p class="empty">Couldn\'t reach Tophub just now. Try again in a minute.</p>'; });
   }
   smooth();
   loadOverview().then(function () {

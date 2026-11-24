@@ -1,6 +1,6 @@
-# Scout · Open source, explained
+# Tophub · Open source, explained
 
-[scout.nassirmajed.sa](https://scout.nassirmajed.sa): a catalog of open-source projects from GitHub and models,
+[tophub.nassirmajed.sa](https://tophub.nassirmajed.sa): a catalog of open-source projects from GitHub and models,
 datasets and Spaces from Hugging Face that grows every hour, each explained in plain English with a verdict, for
 anyone who wants to keep up without reading a hundred READMEs. It is also the shelf of books under Kalemat's card in the
 office at [nassirmajed.sa](https://nassirmajed.sa) (رف الاكتشافات).
@@ -21,7 +21,7 @@ office at [nassirmajed.sa](https://nassirmajed.sa) (رف الاكتشافات).
 
 ## How the catalog grows
 
-Every hour Scout gathers, without ever dropping anything:
+Every hour Tophub gathers, without ever dropping anything:
 
 - **GitHub**: in 60 GitHub topics grouped into twelve (AI, developer tools, web, data, self-hosting, security, 3D and
   media, business apps, automation, productivity, Arabic and language, learning), the rising repos (created in the
@@ -29,11 +29,11 @@ Every hour Scout gathers, without ever dropping anything:
   archived repos and descriptions it cannot word are left out.
 - **Hugging Face**: the trending models, datasets and Spaces, and those most liked this week.
 
-New projects get a **quick card** from their own metadata at once. Then, hottest first, Scout reads them (README and
+New projects get a **quick card** from their own metadata at once. Then, hottest first, Tophub reads them (README and
 the files that say how they run) and Gemini writes the **full review**: at most **1,000 a day**, spread over the
 hours, so the shared Gemini key stays free for the owner's other projects. Reviews are redone after a week.
 
-**Search** covers the whole catalog (SQLite full-text search). When it finds fewer than five, Scout asks GitHub and
+**Search** covers the whole catalog (SQLite full-text search). When it finds fewer than five, Tophub asks GitHub and
 Hugging Face directly, adds what they return and reviews those first (a few lookups a minute per visitor).
 
 Every reviewed project has its own page at `/p/<id>` for search engines, listed in `/sitemap.xml`; `/feed.xml` is an
@@ -43,23 +43,23 @@ RSS feed of the newest reviews.
 
 | | |
 |---|---|
-| Server | `/opt/apps/scout/production`, one `python:3.13-alpine` container on `127.0.0.1:8091` (bound to localhost) |
-| Serves | `/` (the page), `/api/overview`, `/api/feed` (paged, filtered, searched), `/api/item`, `/p/<id>`, `/sitemap.xml`, `/feed.xml`, `/scout.json` (the office's shelf) and `/health`; JSON is open to any site |
-| Address | [scout.nassirmajed.sa](https://scout.nassirmajed.sa), through Caddy in oci-edge, which asks the showcase service first (`/api/pass?tool=scout`) |
+| Server | `/opt/apps/tophub/production`, one `python:3.13-alpine` container on `127.0.0.1:8091` (bound to localhost) |
+| Serves | `/` (the page), `/api/overview`, `/api/feed` (paged, filtered, searched), `/api/item`, `/p/<id>`, `/sitemap.xml`, `/feed.xml`, `/tophub.json` (the office's shelf) and `/health`; JSON is open to any site |
+| Address | [tophub.nassirmajed.sa](https://tophub.nassirmajed.sa), through Caddy in oci-edge, which asks the showcase service first (`/api/pass?tool=scout`) |
 | Read by | the office's showcase service (`oci-edge/ops/showcase.py`, `/server/api/scout`), which applies the shelf's public / private / hidden setting from the black box |
-| Data | the `scout_data` volume: `scout.db`, the catalog (SQLite with full-text search) |
+| Data | the `tophub_data` volume: `tophub.db`, the catalog (SQLite with full-text search) |
 | Model | Gemini (`GEMINI_API_KEY`), or `http://llm-shared:3001/v1` on the `ai-shared` network once `LLM_GATEWAY_KEY` is set |
 
 Standard library only, no build step. Pushes to `main` deploy it (`.github/workflows/deploy.yml`), using the same
 `OCI_SSH_KEY`, `OCI_HOST` and `OCI_USER` secrets as the other projects, plus `GEMINI_API_KEY` (Kalemat's second
-Gemini key, its own Google project and so its own free quota), `SCOUT_GITHUB_TOKEN` (a token with no permissions:
+Gemini key, its own Google project and so its own free quota), `SCOUT_GITHUB_TOKEN` (the secret keeps its old name; a token with no permissions:
 GitHub search 30 a minute instead of 10) and optional `LLM_GATEWAY_KEY`. For local runs the
 key is in `.env.local` (not in Git).
 
 ## Locally
 
 ```bash
-python3 test_scout.py          # the rules
-python3 scout.py once          # one cycle: gather, read, review; prints a summary
-python3 scout.py serve         # http://127.0.0.1:8080/, a cycle every hour
+python3 test_tophub.py          # the rules
+python3 tophub.py once          # one cycle: gather, read, review; prints a summary
+python3 tophub.py serve         # http://127.0.0.1:8080/, a cycle every hour
 ```

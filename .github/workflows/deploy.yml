@@ -1,7 +1,7 @@
 name: Deploy
 
-# Pushes to main deploy the scout to the shared OCI server (p-proj-01): one container on 127.0.0.1:8091,
-# bound to localhost; scout.nassirmajed.sa reaches it through Caddy in oci-edge.
+# Pushes to main deploy Tophub to the shared OCI server (p-proj-01): one container on 127.0.0.1:8091,
+# bound to localhost; tophub.nassirmajed.sa reaches it through Caddy in oci-edge.
 on:
   push:
     branches: [main]
@@ -28,9 +28,9 @@ jobs:
       - name: Scripts parse
         run: |
           bash -n deploy/deploy.sh
-          python3 -m py_compile scout.py
+          python3 -m py_compile tophub.py
       - name: Rules behave
-        run: python3 test_scout.py
+        run: python3 test_tophub.py
 
   deploy:
     needs: check
@@ -52,7 +52,7 @@ jobs:
       - name: Upload deploy files
         run: |
           DEST="${{ secrets.OCI_USER }}@${{ secrets.OCI_HOST }}"
-          DIR="/opt/apps/scout/production"
+          DIR="/opt/apps/tophub/production"
           SSH="ssh -i $HOME/.ssh/id_deploy"
           $SSH "$DEST" "mkdir -p $DIR/src 2>/dev/null || { sudo -n mkdir -p $DIR/src && sudo -n chown -R \$(id -un) $DIR; }"
           rsync -az --delete --exclude .git --exclude 'deploy/.env' --exclude data --exclude '*.key' --exclude '*.pem' \
@@ -62,8 +62,8 @@ jobs:
         env:
           LLM_GATEWAY_KEY: ${{ secrets.LLM_GATEWAY_KEY }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          SCOUT_GITHUB_TOKEN: ${{ secrets.SCOUT_GITHUB_TOKEN }}
+          TOPHUB_GITHUB_TOKEN: ${{ secrets.SCOUT_GITHUB_TOKEN }}
         run: |
           # The keys travel on stdin, one per line, so they never show in the server's process list or shell history.
-          printf '%s\n%s\n%s\n' "$LLM_GATEWAY_KEY" "$GEMINI_API_KEY" "$SCOUT_GITHUB_TOKEN" | ssh -i ~/.ssh/id_deploy "${{ secrets.OCI_USER }}@${{ secrets.OCI_HOST }}" \
-            "IFS= read -r LLM_GATEWAY_KEY || true; IFS= read -r GEMINI_API_KEY || true; IFS= read -r SCOUT_GITHUB_TOKEN || true; export LLM_GATEWAY_KEY GEMINI_API_KEY SCOUT_GITHUB_TOKEN; PORT=$PORT bash /opt/apps/scout/production/src/deploy/deploy.sh"
+          printf '%s\n%s\n%s\n' "$LLM_GATEWAY_KEY" "$GEMINI_API_KEY" "$TOPHUB_GITHUB_TOKEN" | ssh -i ~/.ssh/id_deploy "${{ secrets.OCI_USER }}@${{ secrets.OCI_HOST }}" \
+            "IFS= read -r LLM_GATEWAY_KEY || true; IFS= read -r GEMINI_API_KEY || true; IFS= read -r TOPHUB_GITHUB_TOKEN || true; export LLM_GATEWAY_KEY GEMINI_API_KEY TOPHUB_GITHUB_TOKEN; PORT=$PORT bash /opt/apps/tophub/production/src/deploy/deploy.sh"

@@ -1,23 +1,23 @@
-"""Scout: GitHub and Hugging Face, explained. A catalog of open-source projects and models that grows every hour.
+"""Tophub: GitHub and Hugging Face, explained. A catalog of open-source projects and models that grows every hour.
 
 Every hour it gathers, from GitHub's search, rising repos (created in the last 30 days) and proven ones (well starred
 and pushed in the last month) in 60 GitHub topics grouped into twelve, and from Hugging Face the trending models,
 datasets and Spaces. Nothing is replaced: the catalog only grows, and every project keeps its page.
 
-A project is first stored as a quick card from its own metadata. Then, most popular first, Scout reads it (README and
+A project is first stored as a quick card from its own metadata. Then, most popular first, Tophub reads it (README and
 the files that say how it runs) and a model writes the full card in plain English: what it does and who it is for,
-its business fit and technical fit (Scout's two gates), how hard it is to set up, a verdict (worth it / maybe / not worth it) with
+its business fit and technical fit (Tophub's two gates), how hard it is to set up, a verdict (worth it / maybe / not worth it) with
 its reason, and a command to try it locally, copied from its README or built from its files, never made up. At most
 WORDS_PER_DAY cards are written a day (1,000), spread over the hours, so the shared Gemini key stays free for the
 owner's other projects.
 
-Search covers the whole catalog; when it finds little, Scout asks GitHub and Hugging Face directly, adds what they
+Search covers the whole catalog; when it finds little, Tophub asks GitHub and Hugging Face directly, adds what they
 return, and writes those cards first.
 
-Standard library only. `python3 scout.py serve` runs it (page at /, data under /api/, scout.json for the office);
-`python3 scout.py once` runs one cycle and prints a summary.
-Settings: SCOUT_GITHUB_TOKEN (GitHub search 30 a minute instead of 10), GEMINI_API_KEY / GEMINI_MODEL, or the shared
-gateway SCOUT_LLM_KEY / SCOUT_LLM_URL / SCOUT_LLM_MODEL, OLLAMA_URL; STATE_DIRECTORY for the database.
+Standard library only. `python3 tophub.py serve` runs it (page at /, data under /api/, tophub.json for the office);
+`python3 tophub.py once` runs one cycle and prints a summary.
+Settings: TOPHUB_GITHUB_TOKEN (GitHub search 30 a minute instead of 10), GEMINI_API_KEY / GEMINI_MODEL, or the shared
+gateway TOPHUB_LLM_KEY / TOPHUB_LLM_URL / TOPHUB_LLM_MODEL, OLLAMA_URL; STATE_DIRECTORY for the database.
 """
 import html, json, math, os, re, sqlite3, sys, threading, time, urllib.error, urllib.parse, urllib.request
 from concurrent.futures import ThreadPoolExecutor
@@ -25,14 +25,19 @@ from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 STATE = os.environ.get("STATE_DIRECTORY", "data")
-DB = os.path.join(STATE, "scout.db")
+DB = os.path.join(STATE, "tophub.db")
+if os.path.exists(os.path.join(STATE, "scout.db")) and not os.path.exists(DB):
+    for _ext in ("-wal", "-shm", ""):  # the catalog was scout.db before the name Tophub: it moves over once, whole
+        if os.path.exists(os.path.join(STATE, "scout.db" + _ext)):
+            os.replace(os.path.join(STATE, "scout.db" + _ext), DB + _ext)
 OLD_JSON = os.path.join(STATE, "scout.json")  # the shelf before the catalog: its cards are kept
-SITE = os.environ.get("SCOUT_SITE", "https://scout.nassirmajed.sa")
+BRAND = os.path.join(os.path.dirname(os.path.abspath(__file__)), "brand")  # the logo, icons and link preview
+SITE = os.environ.get("TOPHUB_SITE", "https://tophub.nassirmajed.sa")
 EVERY = 3600
-WORDS_PER_DAY = int(os.environ.get("SCOUT_WORDS_PER_DAY", "1000"))  # cards the model writes a day, at most
+WORDS_PER_DAY = int(os.environ.get("TOPHUB_WORDS_PER_DAY", "1000"))  # cards the model writes a day, at most
 WORDS_PER_HOUR = max(1, -(-WORDS_PER_DAY // 22))                    # spread over the day, a little ahead
 READS_PER_HOUR = 160
-UA = "scout"  # a plain name: nothing about the owner leaves the server
+UA = "tophub"  # a plain name: nothing about the owner leaves the server
 
 # The twelve topics: id, colour, name, Arabic name (for the office), lane, a verb, one line about it, and the GitHub
 # topics gathered into it.
@@ -320,13 +325,13 @@ def get_json(url, headers=None, data=None, timeout=20):
 
 def gh_headers():
     h = {"Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28"}
-    tok = os.environ.get("SCOUT_GITHUB_TOKEN")
+    tok = os.environ.get("TOPHUB_GITHUB_TOKEN")
     if tok:
         h["Authorization"] = "Bearer " + tok
     return h
 
 
-SEARCH_GAP = 2.2 if os.environ.get("SCOUT_GITHUB_TOKEN") else 6.5  # GitHub allows 30 searches a minute with a token, 10 without
+SEARCH_GAP = 2.2 if os.environ.get("TOPHUB_GITHUB_TOKEN") else 6.5  # GitHub allows 30 searches a minute with a token, 10 without
 _last_search = [0.0]
 _search_lock = threading.Lock()
 
@@ -477,7 +482,7 @@ def gh_readme(full):
 
 def gh_files(full):
     """The run files at the repo's root: one listing with a token, else a look at each."""
-    if os.environ.get("SCOUT_GITHUB_TOKEN"):
+    if os.environ.get("TOPHUB_GITHUB_TOKEN"):
         try:
             names = {f["name"] for f in get_json(f"https://api.github.com/repos/{full}/contents/", gh_headers(), timeout=15) if isinstance(f, dict)}
             return {f for f in RUN_FILES if f in names}
@@ -531,7 +536,7 @@ def hf_meta(it):
 
 def gh_health(full):
     """Signs of a healthy project, from GitHub's own records (a few calls, with the token)."""
-    if not os.environ.get("SCOUT_GITHUB_TOKEN"):
+    if not os.environ.get("TOPHUB_GITHUB_TOKEN"):
         return {}
     h, base = {}, f"https://api.github.com/repos/{full}"
     try:
@@ -666,10 +671,10 @@ def read_item(it):
 
 def llm_endpoint():
     """("openai", url, key, model) | ("gemini", None, key, model) | ("ollama", url, None, model) | None."""
-    key = os.environ.get("SCOUT_LLM_KEY", "")
+    key = os.environ.get("TOPHUB_LLM_KEY", "")
     if key:  # the gateway only counts with its key: without one it would just refuse
-        url = os.environ.get("SCOUT_LLM_URL") or "http://127.0.0.1:8087/v1"
-        return ("openai", url.rstrip("/"), key, os.environ.get("SCOUT_LLM_MODEL", "gpt-oss-120b"))
+        url = os.environ.get("TOPHUB_LLM_URL") or "http://127.0.0.1:8087/v1"
+        return ("openai", url.rstrip("/"), key, os.environ.get("TOPHUB_LLM_MODEL", "gpt-oss-120b"))
     if os.environ.get("GEMINI_API_KEY"):
         return ("gemini", None, os.environ["GEMINI_API_KEY"], os.environ.get("GEMINI_MODEL", "gemini-flash-lite-latest"))
     base = os.environ.get("OLLAMA_URL", "http://127.0.0.1:11434").rstrip("/")
@@ -773,7 +778,7 @@ def word(ep, batch):
         text = ask(ep, PROMPT.format(projects=projects, repos="\n".join(parts)))
         items = json.loads(text[text.find("{"):text.rfind("}") + 1]).get("items", [])
     except Exception as e:
-        print(f"scout: model skipped a batch ({type(e).__name__})", flush=True)
+        print(f"tophub: model skipped a batch ({type(e).__name__})", flush=True)
         return {}
     out = {}
     for i in items:
@@ -881,7 +886,7 @@ def cycle():
     meta("at", iso(t))
     meta("next", iso(t + timedelta(seconds=EVERY)))
     meta("ok", "0" if errors and not added else "1")
-    print(f"scout: cycle {time.time() - t0:.0f}s, {added} new, {read} read, {worded} worded "
+    print(f"tophub: cycle {time.time() - t0:.0f}s, {added} new, {read} read, {worded} worded "
           f"({words_today()}/{WORDS_PER_DAY} today), {len(errors)} errors", flush=True)
     return {"added": added, "read": read, "worded": worded, "errors": errors[:5]}
 
@@ -898,13 +903,13 @@ def run_forever():
                     if db().execute("SELECT 1 FROM items WHERE priority>0 LIMIT 1").fetchone():
                         work(10, 10)
                 except Exception as e:
-                    print(f"scout: quick work failed ({type(e).__name__}: {e})", flush=True)
+                    print(f"tophub: quick work failed ({type(e).__name__}: {e})", flush=True)
                 time.sleep(min(120, max(1, end - time.time())))
             continue
         try:
             cycle()
         except Exception as e:
-            print(f"scout: cycle failed ({type(e).__name__}: {e})", flush=True)
+            print(f"tophub: cycle failed ({type(e).__name__}: {e})", flush=True)
             meta("at", iso(now()))
 
 
@@ -936,7 +941,7 @@ def start_lookup(q, addr):
         try:
             cur["added"] = live_lookup(q)
         except Exception as e:
-            print(f"scout: lookup failed ({type(e).__name__}: {e})", flush=True)
+            print(f"tophub: lookup failed ({type(e).__name__}: {e})", flush=True)
         finally:
             cur["state"], cur["at"] = "done", time.time()
     threading.Thread(target=go, daemon=True, name="lookup").start()
@@ -952,11 +957,11 @@ def live_lookup(q):
         found += [("gh", r) for r in gh_search(f"{q} in:name archived:false fork:false", 8, best_match=True)]
         found += [("gh", r) for r in gh_search(f"{q} in:name,description,topics archived:false fork:false", 8)]
     except Exception as e:
-        print(f"scout: live github failed ({e})", flush=True)
+        print(f"tophub: live github failed ({e})", flush=True)
     try:
         found += [("hf", m) for m in hf_list("likes", "models", 6, q)]
     except Exception as e:
-        print(f"scout: live huggingface failed ({e})", flush=True)
+        print(f"tophub: live huggingface failed ({e})", flush=True)
     added = 0
     words = [w for w in re.findall(r"[a-z0-9]+", key) if len(w) > 1]
     with lock:
@@ -1216,18 +1221,27 @@ def item(item_id):
 
 # ---------- pages that search engines can read, a sitemap and a feed ----------
 
+def brand_tags(url, kind="website"):
+    """Tophub's identity wherever a link is shared (WhatsApp, iMessage, X, LinkedIn) and in the browser tab."""
+    return (f'<meta property="og:site_name" content="Tophub"><meta property="og:type" content="{kind}"><meta property="og:url" content="{url}">'
+            f'<meta property="og:image" content="{SITE}/brand/og.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">'
+            f'<meta property="og:image:alt" content="Tophub"><meta name="twitter:card" content="summary_large_image"><meta name="theme-color" content="#111111">'
+            f'<link rel="icon" type="image/png" sizes="32x32" href="/brand/icon-32.png"><link rel="apple-touch-icon" href="/apple-touch-icon.png">')
+
+
 def project_page(it):
     e = html.escape
-    title = f"{it['name']}: {VERDICT_EN[it['verdict']]} · Scout"
+    title = f"{it['name']}: {VERDICT_EN[it['verdict']]} · Tophub"
     desc = f"{it['what']} {it['reason']}"
     app = f"{SITE}/#{it['id']}"
     run = "\n".join(it["run"])
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{e(title)}</title><meta name="description" content="{e(desc[:300])}"><link rel="canonical" href="{SITE}/p/{e(it['id'])}">
 <meta property="og:title" content="{e(title)}"><meta property="og:description" content="{e(desc[:300])}">
+{brand_tags(f"{SITE}/p/{e(it['id'])}", "article")}
 <style>body{{font:15px/1.6 system-ui,sans-serif;max-width:720px;margin:0 auto;padding:24px 16px;color:#18181b;background:#fff}}
 pre{{background:#f4f4f6;padding:12px;border-radius:10px;overflow:auto}}a{{color:#18181b}}small{{color:#71717a}}</style></head><body>
-<p><a href="{SITE}/">Scout</a> · GitHub and Hugging Face, explained</p>
+<p><a href="{SITE}/">Tophub</a> · GitHub and Hugging Face, explained</p>
 <h1>{e(it['name'])}</h1><p><b>{VERDICT_EN[it['verdict']]}</b> ({it['confidence']} confidence). {e(it['reason'])}</p>
 <p><small>{"AI review by Gemini, " + e(it['reviewed_at']) + ". No person checked it." if it['worded'] else "Quick card from rules, before its review."} {e(it['confidence_why'])}</small></p>
 <p>{e(it['what'])}</p>
@@ -1236,7 +1250,7 @@ pre{{background:#f4f4f6;padding:12px;border-radius:10px;overflow:auto}}a{{color:
 {f"<h2>Try it locally</h2><pre>{e(run)}</pre>" if run else ""}
 {"<h2>Project health</h2><ul>" + "".join(f"<li><b>{e(h['label'])}:</b> {e(h['value'])}</li>" for h in it['health']) + "</ul>" if it['health'] else ""}
 <h2>Check it yourself</h2><p>{" · ".join(f'<a href="{e(l["url"])}">{e(l["label"])}</a>' for l in it['evidence'])}</p>
-<p><a href="{e(app)}">Open in Scout</a> · <a href="{e(it['url'])}">the original on {'GitHub' if it['source'] == 'github' else 'Hugging Face'}</a></p>
+<p><a href="{e(app)}">Open in Tophub</a> · <a href="{e(it['url'])}">the original on {'GitHub' if it['source'] == 'github' else 'Hugging Face'}</a></p>
 <script>location.replace({json.dumps(app)})</script></body></html>"""
 
 
@@ -1255,14 +1269,14 @@ def rss():
     items = "".join(
         f"<item><title>{e(i['name'])}: {VERDICT_EN[i['verdict']]}</title><link>{SITE}/p/{e(i['id'])}</link><guid>{SITE}/p/{e(i['id'])}</guid>"
         f"<description>{e(i['what'] + ' ' + i['reason'])}</description></item>" for i in (out_item(r) for r in rows))
-    return f'<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>Scout</title><link>{SITE}/</link>' \
+    return f'<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>Tophub</title><link>{SITE}/</link>' \
            f"<description>The newest open-source projects and models, explained, with a verdict.</description>{items}</channel></rss>"
 
 
 # ---------- the shelf before the catalog ----------
 
 def migrate_old_shelf():
-    """Cards written before the catalog (scout.json) become catalog entries, so no word is lost."""
+    """Cards written before the catalog (tophub.json) become catalog entries, so no word is lost."""
     if meta("migrated") or not os.path.exists(OLD_JSON):
         return
     try:
@@ -1294,7 +1308,7 @@ def migrate_old_shelf():
 # ---------- the server ----------
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "scout"
+    server_version = "tophub"
 
     def log_message(self, fmt, *args):
         pass
@@ -1327,7 +1341,12 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/item":
                 it = item(params.get("id", ""))
                 return self.send(200 if it else 404, it or {"error": "not found"})
-            if path == "/scout.json":
+            if path.startswith("/brand/") or path in ("/favicon.ico", "/apple-touch-icon.png"):
+                name = {"/favicon.ico": "icon-32.png", "/apple-touch-icon.png": "apple-touch-icon.png"}.get(path, path[7:])
+                if name in os.listdir(BRAND) and name.endswith(".png"):
+                    with open(os.path.join(BRAND, name), "rb") as f:
+                        return self.send(200, f.read(), "image/png", "public, max-age=86400")
+            if path in ("/tophub.json", "/scout.json"):  # /scout.json: the office's address for it from before the name Tophub
                 return self.send(200, office_shelf())
             if path.startswith("/p/"):
                 it = item(urllib.parse.unquote(path[3:]))
@@ -1343,7 +1362,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(200, {"ok": True, "v": 3, "at": meta("at"), "items": o["n"], "worded": o["w"] or 0, "huggingface": o["h"] or 0,
                                        "words_today": words_today(), "words_per_day": WORDS_PER_DAY})
         except Exception as e:
-            print(f"scout: {path} failed ({type(e).__name__}: {e})", flush=True)
+            print(f"tophub: {path} failed ({type(e).__name__}: {e})", flush=True)
             return self.send(500, {"error": "failed"})
         self.send(404, {"error": "not found"})
 
