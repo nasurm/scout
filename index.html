@@ -135,7 +135,7 @@ svg { flex: none; }
 .row .src { font-size: 9px; font-weight: 700; letter-spacing: .04em; color: #B45309; background: #FEF3C7; border-radius: 4px; padding: 1px 5px; margin-left: 6px; vertical-align: 2px; }
 .av.letter { display: grid; place-items: center; font-weight: 700; font-size: 14px; color: var(--ink2); background: var(--soft); }
 .av.letter.hf { background: #FEF3C7; color: #B45309; }
-.vpill.quick { opacity: .75; }
+.vpill.quick { opacity: .6; background: transparent !important; box-shadow: inset 0 0 0 1px currentColor; }
 .list .note { margin: 0 0 6px; padding: 8px 10px; border-radius: 10px; background: var(--lav); color: var(--ink2); font-size: 12.5px; }
 .row .new { font-size: 9px; font-weight: 700; letter-spacing: .06em; color: #fff; background: #E4572E; border-radius: 4px; padding: 1px 5px; margin-left: 6px; vertical-align: 2px; }
 .empty { text-align: center; color: var(--muted); padding: 32px 0; }
@@ -160,6 +160,25 @@ svg { flex: none; }
 .verdict { border-radius: 12px; padding: 10px 12px; display: grid; gap: 2px; }
 .verdict.worth { background: var(--worth-bg); } .verdict.maybe { background: var(--maybe-bg); } .verdict.not { background: var(--not-bg); }
 .verdict .vpill { justify-self: start; padding: 0; background: none !important; }
+.v-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.conf { font-size: 10.5px; font-weight: 600; border-radius: 999px; padding: 1px 8px; background: rgb(255 255 255 / .6); color: var(--ink2); }
+:root[data-theme="dark"] .conf { background: rgb(0 0 0 / .25); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .conf { background: rgb(0 0 0 / .25); } }
+.conf.low { color: var(--not); } .conf.medium { color: var(--maybe); } .conf.high { color: var(--worth); }
+.why { margin-left: auto; border: 0; background: none; color: var(--muted); font-size: 11px; text-decoration: underline; text-underline-offset: 2px; padding: 0; }
+.why:hover { color: var(--ink); }
+.verdict .by { font-size: 10.5px; color: var(--muted); line-height: 1.45; }
+.links { display: flex; flex-wrap: wrap; gap: 6px; }
+.links a { font-size: 11.5px; text-decoration: none; border: 1px solid var(--line); border-radius: 8px; padding: 3px 9px; color: var(--ink2); white-space: nowrap; }
+.links a:hover { border-color: var(--ink2); color: var(--ink); }
+.links.try a { background: var(--lav); border-color: transparent; color: var(--ink); font-weight: 500; }
+.health b, .evidence b { display: block; font-size: 10px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); margin-bottom: 4px; }
+.health ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 3px; }
+.health li { font-size: 12px; color: var(--ink2); display: flex; gap: 7px; align-items: baseline; line-height: 1.4; }
+.health li::before { content: ""; width: 7px; height: 7px; border-radius: 50%; flex: none; background: var(--muted); transform: translateY(-1px); }
+.health li.good::before { background: var(--worth); } .health li.warn::before { background: var(--not); } .health li.warn { color: var(--not); }
+.how ol { margin: 0; padding-left: 18px; display: grid; gap: 8px; font-size: 13px; color: var(--ink2); line-height: 1.55; }
+.how p { color: var(--ink2); line-height: 1.6; }
 .verdict p { margin: 0; font-size: 12.5px; color: var(--ink2); line-height: 1.45; }
 .d-what { margin: 0; color: var(--ink); font-size: 13px; line-height: 1.55; }
 .d-what span { color: var(--muted); }
@@ -259,7 +278,7 @@ dialog::backdrop { background: rgb(9 9 11 / .55); backdrop-filter: blur(3px); }
     <nav class="nav" id="nav" aria-label="Topics"></nav>
     <div class="side-foot">
       <button type="button" class="theme" id="theme"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg><span>Dark mode</span></button>
-      <a href="scout.json">Open data</a><a href="https://nassirmajed.sa/">By Nassir Majed</a>
+      <a href="#" id="how-link">How Scout judges</a><a href="api/feed">Open data</a><a href="https://nassirmajed.sa/">By Nassir Majed</a>
     </div>
   </aside>
 
@@ -316,6 +335,21 @@ dialog::backdrop { background: rgb(9 9 11 / .55); backdrop-filter: blur(3px); }
     <p>Describe what you're building once. It stays in this browser, and every "Ask an AI" prompt uses it to judge each project for you.</p>
     <label>What it is, who uses it, your stack and team<textarea id="myproject2" placeholder="e.g. A Next.js marketplace for used phones, 2 developers, one small server, Arabic and English users."></textarea></label>
     <div class="acts"><button class="pillbtn" value="close">Save</button></div>
+  </form>
+</dialog>
+<dialog id="how" aria-labelledby="how-title">
+  <form method="dialog" class="dlg how">
+    <h3 id="how-title">How Scout judges a project</h3>
+    <p><b>Every review is written by an AI model (Google's Gemini) and checked by rules. No person reviews them.</b> Treat a verdict as a well-read first opinion, then use the links on each project to check it yourself.</p>
+    <ol>
+      <li><b>Gather.</b> Every hour Scout takes new and proven projects from GitHub (60 topics) and the trending models, datasets and Spaces on Hugging Face. Nothing is dropped.</li>
+      <li><b>Read.</b> The README or model card, the files that say how it runs, and health signals: releases, issues and pull requests closed in 90 days and how fast, contributors, published security advisories, licence changes, downloads, and whether a demo runs.</li>
+      <li><b>Review.</b> The model writes what it does and who it is for, the business gate and the technical gate, the setup effort and a verdict for a small team. A library, a model, a dataset and a demo are each judged by their own criteria.</li>
+      <li><b>Rules on top.</b> "Worth it" only ever comes from a full review. Models over 100B parameters are at most "Maybe", since few teams can run them. Commands are only ones the project's README really contains, or built from its setup files; lines that pipe a script into a shell carry a warning.</li>
+    </ol>
+    <p><b>Confidence</b> says how much the review had to go on: high when the README is solid, the project is active, the licence is clear and its health signals are good; lower when any of these is thin. A <b>quick card</b> (shown faded) is a first look from the project's own description, before its review.</p>
+    <p>Reviews are redone every week; up to 1,000 a day, hottest first. "Ask an AI for my project" turns any project into a prompt that judges it for <i>your</i> project.</p>
+    <div class="acts"><button class="pillbtn" value="close">Got it</button></div>
   </form>
 </dialog>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
@@ -376,6 +410,7 @@ dialog::backdrop { background: rgb(9 9 11 / .55); backdrop-filter: blur(3px); }
   var ov = null, rows = [], total = 0, page = 0, busy = false, sel = null, byId = {}, ask_n = 0, lookedUp = 0;
   var state = { topic: "all", source: "all", kind: "all", verdict: "all", q: "" };
   var SOURCE = { github: "GitHub", huggingface: "Hugging Face" };
+  var CONF = { high: "High confidence", medium: "Medium confidence", low: "Low confidence" };
   var SORT = { repo: "Repository", model: "Model", dataset: "Dataset", space: "Space" };
   function topicOf(id) { return (ov && ov.topics || []).filter(function (t) { return t.id === id; })[0] || { id: id, label: id, lane: "technical", color: "#888" }; }
   function remember(list) { list.forEach(function (c) { byId[c.id] = c; }); }
@@ -481,8 +516,11 @@ dialog::backdrop { background: rgb(9 9 11 / .55); backdrop-filter: blur(3px); }
       '<div class="d-body">' +
         '<div class="d-top">' + avatar(c) + "<div><h2>" + esc(c.name.split("/")[1] || c.name) + "</h2><small>by " + esc(owner(c)) + " · " + esc(t.label) + " · " + (hf ? "Hugging Face " + SORT[c.sort].toLowerCase() : "GitHub") + "</small></div>" +
           '<button type="button" class="iconbtn close" id="d-close" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>' +
-        '<div class="verdict ' + esc(c.verdict) + '"><span class="vpill ' + esc(c.verdict) + '">' + VERDICT[c.verdict] + (c.worded ? "" : " · quick card") + "</span><p>" + esc(c.reason) +
-          (c.worded ? "" : " The full review comes soon.") + "</p></div>" +
+        '<div class="verdict ' + esc(c.verdict) + '"><div class="v-top"><span class="vpill ' + esc(c.verdict) + '">' + VERDICT[c.verdict] + "</span>" +
+          '<span class="conf ' + esc(c.confidence) + '" title="' + esc(c.confidence_why) + '">' + CONF[c.confidence] + "</span>" +
+          '<button type="button" class="why" data-how>How is this judged?</button></div><p>' + esc(c.reason) + (c.worded ? "" : " The full review comes soon.") + "</p>" +
+          '<small class="by">' + (c.worded ? "AI review by Gemini" + (c.reviewed_at ? ", " + esc(c.reviewed_at) : "") + ". No person checked it." : "Quick card from rules and the project's own description.") +
+          " " + esc(c.confidence_why) + "</small></div>" +
         '<p class="d-what">' + esc(c.what) + (c.who ? " <span>Best for " + esc(c.who.replace(/[.\s]+$/, "")) + ".</span>" : "") + "</p>" +
         '<div class="facts">' +
           '<div class="fact"><b>' + starsOf(c) + "</b><small>" + (c.week > 0 ? "+" + k(c.week) + " this week" : unit(c)) + "</small></div>" +
@@ -494,13 +532,17 @@ dialog::backdrop { background: rgb(9 9 11 / .55); backdrop-filter: blur(3px); }
           ? '<div class="run"><div class="run-head"><span>Try it locally · ' + esc(c.run_note) + '</span><button type="button" class="mini" id="d-copy">Copy</button></div><pre>' + esc(c.run.join("\n")) + "</pre>" +
             (c.piped ? '<p class="warn">This runs a script downloaded from the internet. Open the link and read it before you run it.</p>' : "") + "</div>"
           : '<div class="run none"><p>' + esc(c.run_note || "Read it on " + (hf ? "Hugging Face." : "GitHub.")) + "</p></div>") +
+        (c.try && c.try.length ? '<div class="links try">' + c.try.map(function (l) { return '<a href="' + esc(l.url) + '" target="_blank" rel="noopener noreferrer">' + esc(l.label) + " ↗</a>"; }).join("") + "</div>" : "") +
+        (c.health && c.health.length ? '<div class="health"><b>Health</b><ul>' + c.health.map(function (h) { return '<li class="' + esc(h.tone) + '">' + esc(h.text) + "</li>"; }).join("") + "</ul></div>" : "") +
         '<div class="gates">' + (c.business ? '<div class="gate"><b>Business gate</b><p>' + esc(c.business) + "</p></div>" : "") +
           '<div class="gate"><b>Technical gate</b><p>' + esc(c.technical) + "</p></div></div>" +
+        (c.evidence && c.evidence.length ? '<div class="evidence"><b>Check it yourself</b><div class="links">' + c.evidence.map(function (l) { return '<a href="' + esc(l.url) + '" target="_blank" rel="noopener noreferrer">' + esc(l.label) + "</a>"; }).join("") + "</div></div>" : "") +
         '<div class="d-tags"><span class="d-tag">' + (c.kind === "rising" ? "Rising" : "Proven") + "</span>" + (c.new ? '<span class="d-tag new">New today</span>' : "") + '<span class="d-tag plain">' + esc(LANE[t.lane] || "") + "</span></div>" +
       "</div>" +
       '<div class="d-actions"><button type="button" class="pillbtn" id="d-ask"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>Ask an AI for my project</button>' +
         '<a class="textbtn" href="' + esc(c.url) + '" target="_blank" rel="noopener noreferrer">' + (hf ? "Hugging Face" : "GitHub") + " ↗</a></div>";
     $("d-ask").addEventListener("click", function () { ask(c); });
+    d.querySelector("[data-how]").addEventListener("click", function () { $("how").showModal(); });
     if ($("d-copy")) $("d-copy").addEventListener("click", function () { copy(c.run.join("\n")); });
     $("d-close").addEventListener("click", closeDetail);
   }
@@ -561,6 +603,7 @@ dialog::backdrop { background: rgb(9 9 11 / .55); backdrop-filter: blur(3px); }
     $("open-chatgpt").href = "https://chatgpt.com/?q=" + q;
   }
   function ask(c) { asking = c; $("dlg-name").textContent = c.name; $("myproject").value = mine(); refreshPrompt(); $("dlg").showModal(); }
+  $("how-link").addEventListener("click", function (e) { e.preventDefault(); $("how").showModal(); });
   $("myproject").addEventListener("input", function () { store("scout-my-project", this.value); label(); refreshPrompt(); });
   $("copy-prompt").addEventListener("click", function () { copy($("prompt").value); });
 

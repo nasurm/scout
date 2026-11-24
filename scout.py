@@ -169,6 +169,10 @@ CREATE VIRTUAL TABLE IF NOT EXISTS search USING fts5(id UNINDEXED, name, body, t
 def setup():
     with lock:
         db().executescript(SCHEMA)
+        have = {r["name"] for r in db().execute("PRAGMA table_info(items)")}
+        for col, kind in (("health", "TEXT"), ("readme_len", "INTEGER")):  # added after the catalog first shipped
+            if col not in have:
+                db().execute(f"ALTER TABLE items ADD COLUMN {col} {kind}")
         db().commit()
     migrate_old_shelf()
 
@@ -348,13 +352,17 @@ def hf_list(sort, kind="models", limit=60, search=None):
 
 def upsert(row, seen_at):
     """Insert a new project or refresh one we know: numbers and dates change, its card stays."""
-    hist_row = db().execute("SELECT hist, first_seen, card, files, topic, priority FROM items WHERE id=?", (row["id"],)).fetchone()
+    hist_row = db().execute("SELECT hist, first_seen, card, files, topic, priority, licence, health FROM items WHERE id=?", (row["id"],)).fetchone()
     hist = json.loads(hist_row["hist"]) if hist_row and hist_row["hist"] else {}
     hist[seen_at[:10]] = row["stars"] or 0
     for d in sorted(hist)[:-15]:
         del hist[d]
     row = {**row, "score": score_of(row, hist), "hist": json.dumps(hist), "verdict": verdict_rule(row)[0]}
     if hist_row:
+        if hist_row["licence"] and row["licence"] and hist_row["licence"] != row["licence"]:  # a licence change: worth a warning
+            h = json.loads(hist_row["health"] or "{}")
+            h["licence_change"] = {"from": hist_row["licence"], "to": row["licence"], "on": seen_at[:10]}
+            db().execute("UPDATE items SET health=? WHERE id=?", (json.dumps(h), row["id"]))
         db().execute("""UPDATE items SET stars=:stars, downloads=:downloads, pushed=:pushed, trend=:trend, score=:score,
                         hist=:hist, last_seen=:last_seen, lang=COALESCE(:lang, lang), licence=:licence, licence_kind=:licence_kind,
                         about=:about, tags=:tags, homepage=:homepage,
@@ -500,12 +508,67 @@ def hf_readme(it):
         return ""
 
 
-def hf_params(name):
+def hf_meta(it):
+    """Size and the Spaces that use a model; whether a Space's demo runs."""
+    health = {}
     try:
-        d = get_json(f"https://huggingface.co/api/models/{name}?expand[]=safetensors", timeout=12)
-        return (d.get("safetensors") or {}).get("total")
+        if it["sort"] == "model":
+            d = get_json(f"https://huggingface.co/api/models/{it['name']}?expand[]=safetensors&expand[]=spaces&expand[]=downloads", timeout=12)
+            spaces = d.get("spaces") or []
+            # demos to try it in: not "uncensored" remixes or tools that merely mention it
+            fit = [sp for sp in spaces if not re.search(r"uncensor|nsfw|jailbreak|abliterat|calculator|leaderboard|arena|compare", sp, re.I)]
+            health.update(spaces=len(spaces), demo_spaces=fit[:3])
+            return (d.get("safetensors") or {}).get("total"), health
+        if it["sort"] == "space":
+            rt = get_json(f"https://huggingface.co/api/spaces/{it['name']}/runtime", timeout=12)
+            health.update(stage=rt.get("stage"), hardware=(rt.get("hardware") or {}).get("current"))
     except Exception:
-        return None
+        pass
+    return None, health
+
+
+def gh_health(full):
+    """Signs of a healthy project, from GitHub's own records (a few calls, with the token)."""
+    if not os.environ.get("SCOUT_GITHUB_TOKEN"):
+        return {}
+    h, base = {}, f"https://api.github.com/repos/{full}"
+    try:
+        rel = get_json(base + "/releases?per_page=6", gh_headers(), timeout=15)
+        dates = sorted((r.get("published_at") or "")[:10] for r in rel if r.get("published_at") and not r.get("draft"))
+        if dates:
+            gaps = [(when(b) - when(a)).days for a, b in zip(dates, dates[1:])]
+            h["release_at"] = dates[-1]
+            h["release_every"] = round(sum(gaps) / len(gaps)) if gaps else None
+        h["releases"] = len(dates)
+    except Exception:
+        pass
+    try:
+        since = iso(now() - timedelta(days=90))
+        closed = get_json(base + f"/issues?state=closed&since={since}&per_page=100", gh_headers(), timeout=15)
+        closed = [i for i in closed if (i.get("closed_at") or "") >= since]
+        took = sorted((when(i["closed_at"]) - when(i["created_at"])).total_seconds() / 86400 for i in closed if i.get("created_at"))
+        h["closed_90"] = len(closed)
+        h["prs_90"] = sum(1 for i in closed if "pull_request" in i)
+        h["close_days"] = round(took[len(took) // 2], 1) if took else None
+    except Exception:
+        pass
+    try:
+        req = urllib.request.Request(base + "/contributors?per_page=1&anon=0", headers={"User-Agent": UA, **gh_headers()})
+        with urllib.request.urlopen(req, timeout=15) as r:
+            link = r.headers.get("Link") or ""
+            body = json.loads(r.read() or b"[]")
+        m = re.search(r'[?&]page=(\d+)>; rel="last"', link)
+        h["contributors"] = int(m.group(1)) if m else len(body)
+    except Exception:
+        pass
+    try:
+        adv = get_json(base + "/security-advisories?per_page=30", gh_headers(), timeout=15)
+        if isinstance(adv, list):
+            h["advisories"] = len(adv)
+            h["advisory_at"] = max(((a.get("published_at") or "")[:10] for a in adv), default=None)
+    except Exception:
+        pass
+    return h
 
 
 # checks, logins, placeholders, secrets, calls to a running local server, and lines cut in the middle of a pipe
@@ -588,13 +651,13 @@ def run_lines(it, files, picked):
 
 
 def read_item(it):
-    """README text and run files for one project."""
+    """README text, run files, size and health signals for one project."""
     if it["source"] == "github":
-        with ThreadPoolExecutor(2) as ex:
-            text, files = ex.submit(gh_readme, it["name"]), ex.submit(gh_files, it["name"])
-            return text.result(), files.result(), None
-    params = hf_params(it["name"]) if it["sort"] == "model" else None
-    return hf_readme(it), set(), params
+        with ThreadPoolExecutor(3) as ex:
+            text, files, health = ex.submit(gh_readme, it["name"]), ex.submit(gh_files, it["name"]), ex.submit(gh_health, it["name"])
+            return text.result(), files.result(), None, health.result()
+    params, health = hf_meta(it)
+    return hf_readme(it), set(), params, health
 
 
 # ---------- the model ----------
@@ -667,12 +730,27 @@ Return only JSON: {{"items": [{{
   "ours": "which ONE of these projects it could help and how, in a few words, or empty: {projects}"
 }}]}}
 
-Judge durability (activity, age, licence, stars or likes, downloads) and usability (setup, docs, hardware, fit).
+Judge each by its own "judge_by" criteria, using its "health" signals: durability (releases, issues closed, how fast
+maintainers respond, contributors, advisories, licence changes, activity) and usability (setup, docs, hardware, fit).
 "worth" only when the benefit is clear and the cost to adopt is low; "not" when it is abandoned, risky, needs
 hardware a small team rarely has, or the headache outweighs the gain.
 
 Projects:
 {repos}"""
+
+
+# A library, a model, a dataset and a demo are not judged by one yardstick.
+JUDGE_BY = {
+    "repo": "maintenance (releases, issues and pull requests closed, how fast, contributors), docs, setup, licence, security advisories",
+    "model": "size and the hardware it needs, licence and any use limits in its card, intended uses and limitations, how many apps (Spaces) already use it",
+    "dataset": "licence, where the data comes from and whether it may be used, size, documentation, known gaps or biases",
+    "space": "whether the demo runs, what model it wraps, whether it can be self-hosted, and what it costs to run",
+}
+
+
+def health_for_model(it):
+    h = json.loads(it.get("health") or "{}") if isinstance(it.get("health"), str) else (it.get("health") or {})
+    return {k: v for k, v in h.items() if k != "demo_spaces"}
 
 
 def word(ep, batch):
@@ -687,6 +765,7 @@ def word(ep, batch):
             "tags": (it["tags"] or "")[:200],
             "stars_or_likes": it["stars"], "downloads": it["downloads"], "language": it["lang"], "licence": it["licence"],
             "created": it["created"], "last_update": it["pushed"], "root_files": sorted(files),
+            "health": health_for_model(it), "judge_by": JUDGE_BY[it["sort"]],
             "commands": cmds, "readme": clean(re.sub(r"<[^>]+>", " ", text), 2500)}, ensure_ascii=False))
     try:
         text = ask(ep, PROMPT.format(projects=projects, repos="\n".join(parts)))
@@ -752,7 +831,10 @@ def work(read_limit, word_limit):
         return 0, 0
     with ThreadPoolExecutor(4) as ex:
         looked = list(ex.map(read_item, todo))
-    batch = [(it, text, files, readme_commands(text)) for it, (text, files, _p) in zip(todo, looked)][:n_words]
+    for it, (_t, _f, _p, health) in zip(todo, looked):  # the model sees this read's health signals
+        old = json.loads(it.get("health") or "{}")
+        it["health"] = json.dumps({**{k: v for k, v in old.items() if k == "licence_change"}, **health})
+    batch = [(it, text, files, readme_commands(text)) for it, (text, files, _p, _h) in zip(todo, looked)][:n_words]
     words = {}
     for i in range(0, len(batch), 5):
         got = word(ep, batch[i:i + 5])
@@ -761,7 +843,7 @@ def work(read_limit, word_limit):
         time.sleep(4)  # inside the free tier's requests per minute
     t = iso(now())
     with lock:
-        for it, (text, files, params) in zip(todo, looked):
+        for it, (text, files, params, _health) in zip(todo, looked):
             if params:
                 it["params"] = params
             before = json.loads(it["card"]) if it["card"] else {}
@@ -779,9 +861,9 @@ def work(read_limit, word_limit):
                 "ours": w.get("ours") or "",
             }
             db().execute("""UPDATE items SET card=?, files=?, read_at=?, params=COALESCE(?, params), priority=0, verdict=?,
-                            worded_at=CASE WHEN ? THEN ? ELSE worded_at END WHERE id=?""",
+                            health=?, readme_len=?, worded_at=CASE WHEN ? THEN ? ELSE worded_at END WHERE id=?""",
                          (json.dumps(card, ensure_ascii=False), json.dumps(sorted(files)), t, params, card["verdict"],
-                          1 if words.get(it["id"]) else 0, t, it["id"]))
+                          it["health"], len(text or ""), 1 if words.get(it["id"]) else 0, t, it["id"]))
             index(it["id"])
         db().commit()
     return len(todo), len(words)
@@ -878,6 +960,103 @@ def guess_topic(topics, text):
 
 # ---------- reading the catalog ----------
 
+def ago_days(d):
+    n = days_since(d)
+    return "today" if n <= 0 else "yesterday" if n == 1 else f"{n} days ago" if n < 60 else f"{n // 30} months ago"
+
+
+def health_lines(r, h):
+    """Health signals as short lines: (text, tone) with tone good / warn / plain."""
+    out = []
+    if h.get("licence_change"):
+        c = h["licence_change"]
+        out.append((f"Licence changed from {c['from']} to {c['to']} ({c['on']})", "warn"))
+    if r["source"] == "github":
+        if "releases" in h:
+            if h.get("release_at"):
+                every = f", about every {h['release_every']} days" if h.get("release_every") else ""
+                out.append((f"Last release {ago_days(h['release_at'])}{every}", "good" if days_since(h["release_at"]) < 90 else "warn"))
+            else:
+                out.append(("No releases published", "plain"))
+        if "closed_90" in h:
+            n = "100+" if h["closed_90"] >= 100 else str(h["closed_90"])
+            out.append((f"{n} issues and pull requests closed in 90 days", "good" if h["closed_90"] >= 10 else "warn" if h["closed_90"] == 0 else "plain"))
+        if h.get("close_days") is not None:
+            d = h["close_days"]
+            out.append(("Usually closes issues within a day" if d < 1 else "Usually closes issues in about a day" if d < 1.5 else f"Usually closes issues in about {round(d)} days",
+                        "good" if d < 14 else "plain"))
+        if h.get("contributors"):
+            out.append((f"{h['contributors']} contributor{'s' if h['contributors'] != 1 else ''}", "good" if h["contributors"] >= 5 else "warn"))
+        if h.get("advisories"):
+            out.append((f"{h['advisories']} security advisor{'ies' if h['advisories'] != 1 else 'y'} published (fixed issues, last {h.get('advisory_at') or '?'})", "plain"))
+    else:
+        if r["sort"] == "model" and "spaces" in h:
+            out.append((f"Used by {'100+' if h['spaces'] >= 100 else h['spaces']} Spaces", "good" if h["spaces"] else "plain"))
+        if r["sort"] == "space" and h.get("stage"):
+            st = h["stage"]
+            out.append(("Demo is running" if st == "RUNNING" else "Demo is asleep; it wakes when opened" if st in ("SLEEPING", "PAUSED") else f"Demo status: {st.lower()}",
+                        "good" if st == "RUNNING" else "plain" if st in ("SLEEPING", "PAUSED") else "warn"))
+        if r["downloads"]:
+            out.append((f"{r['downloads']:,} downloads last month", "good" if r["downloads"] > 1000 else "plain"))
+    pushed = days_since(r["pushed"])
+    out.append((f"Updated {ago_days(r['pushed'])}", "good" if pushed < 30 else "plain" if pushed < 180 else "warn"))
+    return out
+
+
+def confidence(r, h):
+    """How far to trust the verdict: (level, why)."""
+    if not r["worded_at"]:
+        return "low", "A quick card from the project's own description and rules, not yet reviewed."
+    points, why = 0, []
+    if (r["readme_len"] or 0) >= 1500:
+        points += 1
+    else:
+        why.append("a short README")
+    if days_since(r["pushed"]) < 90:
+        points += 1
+    else:
+        why.append("little recent activity")
+    if r["licence_kind"] in ("open", "copyleft"):
+        points += 1
+    else:
+        why.append("an unclear licence")
+    if r["source"] == "github":
+        if h.get("closed_90") or (h.get("release_at") and days_since(h["release_at"]) < 180):
+            points += 1
+        elif h:
+            why.append("few closed issues or releases")
+    elif (r["downloads"] or 0) > 1000 or h.get("spaces") or h.get("stage") == "RUNNING":
+        points += 1
+    else:
+        why.append("little real-world use yet")
+    level = "high" if points >= 4 else "medium" if points >= 2 else "low"
+    return level, ("Based on the README, activity, licence and health signals." if not why else "Lower because of " + ", ".join(why) + ".")
+
+
+def evidence(r):
+    u = r["url"]
+    if r["source"] == "github":
+        links = [("README", u + "#readme"), ("Releases", u + "/releases"), ("Issues", u + "/issues"), ("Pull requests", u + "/pulls"),
+                 ("Commits", u + "/commits"), ("Security", u + "/security")]
+        if r["licence_kind"] != "none":
+            links.append(("Licence", u + "#license"))
+        return links
+    if r["sort"] == "space":
+        return [("The app", u), ("Files", u + "/tree/main"), ("Community", u + "/discussions")]
+    return [("Card", u), ("Files", u + "/tree/main"), ("Community", u + "/discussions")]
+
+
+def try_links(r, h, files):
+    if r["source"] == "github":
+        links = [("Open in Codespaces", f"https://codespaces.new/{r['name']}")]
+        if "package.json" in files:
+            links.append(("Open in StackBlitz", f"https://stackblitz.com/github/{r['name']}"))
+        return links
+    if r["sort"] == "space":
+        return [("Open the demo", r["url"])]
+    return [(f"Try it in {sp.split('/')[-1]}", f"https://huggingface.co/spaces/{sp}") for sp in (h.get("demo_spaces") or [])[:3]]
+
+
 def out_item(r, day=None):
     card = json.loads(r["card"]) if r["card"] else {}
     v, why = verdict_rule(r)
@@ -886,6 +1065,9 @@ def out_item(r, day=None):
     week = (now() - timedelta(days=7)).strftime("%Y-%m-%d")
     base = next((hist[d] for d in sorted(hist) if d >= week), None)
     owner = r["name"].split("/")[0]
+    h = json.loads(r["health"] or "{}") if "health" in r.keys() else {}
+    files = json.loads(r["files"] or "[]") if r["files"] else []
+    conf = confidence(r, h) if "readme_len" in r.keys() else ("low", "")
     return {
         "id": r["id"], "name": r["name"], "url": r["url"], "source": r["source"], "sort": r["sort"], "topic": r["topic"],
         "kind": r["kind"], "stars": r["stars"] or 0, "downloads": r["downloads"] or 0,
@@ -900,6 +1082,11 @@ def out_item(r, day=None):
         "piped": any(PIPED.search(ln) for ln in run), "ours": card.get("ours", ""),
         "projects": projects_for(" ".join([r["name"], r["about"] or "", r["tags"] or ""])),
         "worded": bool(r["worded_at"]), "new": (r["first_seen"] or "") > (day or iso(now() - timedelta(days=1))),
+        "review": "ai" if r["worded_at"] else "rules", "reviewed_at": (r["worded_at"] or r["read_at"] or "")[:10],
+        "confidence": conf[0], "confidence_why": conf[1],
+        "health": [{"text": t, "tone": tone} for t, tone in health_lines(r, h)],
+        "evidence": [{"label": a, "url": b} for a, b in evidence(r)],
+        "try": [{"label": a, "url": b} for a, b in try_links(r, h, files)],
     }
 
 
@@ -1003,10 +1190,14 @@ def project_page(it):
 <style>body{{font:15px/1.6 system-ui,sans-serif;max-width:720px;margin:0 auto;padding:24px 16px;color:#18181b;background:#fff}}
 pre{{background:#f4f4f6;padding:12px;border-radius:10px;overflow:auto}}a{{color:#18181b}}small{{color:#71717a}}</style></head><body>
 <p><a href="{SITE}/">Scout</a> · GitHub and Hugging Face, explained</p>
-<h1>{e(it['name'])}</h1><p><b>{VERDICT_EN[it['verdict']]}.</b> {e(it['reason'])}</p><p>{e(it['what'])}</p>
+<h1>{e(it['name'])}</h1><p><b>{VERDICT_EN[it['verdict']]}</b> ({it['confidence']} confidence). {e(it['reason'])}</p>
+<p><small>{"AI review by Gemini, " + e(it['reviewed_at']) + ". No person checked it." if it['worded'] else "Quick card from rules, before its review."} {e(it['confidence_why'])}</small></p>
+<p>{e(it['what'])}</p>
 {f"<p><small>Best for: {e(it['who'])}</small></p>" if it['who'] else ""}
 {f"<h2>Business gate</h2><p>{e(it['business'])}</p>" if it['business'] else ""}<h2>Technical gate</h2><p>{e(it['technical'])}</p>
 {f"<h2>Try it locally</h2><pre>{e(run)}</pre>" if run else ""}
+{"<h2>Health</h2><ul>" + "".join(f"<li>{e(h['text'])}</li>" for h in it['health']) + "</ul>" if it['health'] else ""}
+<h2>Check it yourself</h2><p>{" · ".join(f'<a href="{e(l["url"])}">{e(l["label"])}</a>' for l in it['evidence'])}</p>
 <p><a href="{e(it['url'])}">Open it on {'GitHub' if it['source'] == 'github' else 'Hugging Face'}</a> · <a href="{e(app)}">Open in Scout</a></p>
 <script>location.replace({json.dumps(app)})</script></body></html>"""
 
