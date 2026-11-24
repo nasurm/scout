@@ -7,13 +7,14 @@ cd "$ROOT/src/deploy"
 
 if ! docker info >/dev/null 2>&1; then docker() { sudo -n "$(command -v docker)" "$@"; }; fi
 
-# The model keys arrive from the LLM_GATEWAY_KEY and GEMINI_API_KEY GitHub secrets; with neither, the cards use
-# GitHub's own words.
+# The keys arrive from the LLM_GATEWAY_KEY, GEMINI_API_KEY and SCOUT_GITHUB_TOKEN GitHub secrets. With no model key the
+# cards use the projects' own words; with no GitHub token, GitHub is searched three times slower.
 export PORT="${PORT:-8091}"
 (umask 077 && {
   echo "PORT=$PORT"
   [ -z "${LLM_GATEWAY_KEY:-}" ] || echo "SCOUT_LLM_KEY=$LLM_GATEWAY_KEY"
   [ -z "${GEMINI_API_KEY:-}" ] || echo "GEMINI_API_KEY=$GEMINI_API_KEY"
+  [ -z "${SCOUT_GITHUB_TOKEN:-}" ] || echo "SCOUT_GITHUB_TOKEN=$SCOUT_GITHUB_TOKEN"
 } > .env)
 if [ -n "${LLM_GATEWAY_KEY:-}" ]; then echo "Cards worded by the shared gateway."
 elif [ -n "${GEMINI_API_KEY:-}" ]; then echo "Cards worded by Gemini."

@@ -1,57 +1,65 @@
-# Scout · GitHub, explained
+# Scout · Open source, explained
 
-[scout.nassirmajed.sa](https://scout.nassirmajed.sa): every hour, the open-source projects on GitHub worth knowing
-about, in plain English, for anyone who wants to keep up without reading a hundred READMEs. It is also the shelf of
-books under Kalemat's card in the office at [nassirmajed.sa](https://nassirmajed.sa) (رف الاكتشافات).
+[scout.nassirmajed.sa](https://scout.nassirmajed.sa): a catalog of open-source projects from GitHub and models,
+datasets and Spaces from Hugging Face that grows every hour, each explained in plain English with a verdict, for
+anyone who wants to keep up without reading a hundred READMEs. It is also the shelf of books under Kalemat's card in the
+office at [nassirmajed.sa](https://nassirmajed.sa) (رف الاكتشافات).
 
 ## What each card says
 
 - **What it does**, in one plain sentence, and who it is best for.
 - **Business gate**: what it changes for a team or a company (time, money, risk, customers).
-- **Technical gate**: how it is built and what running it takes (stack, licence, upkeep, maturity).
-- **Verdict**: *Worth it*, *Maybe* or *Not worth it*, with the reason in one line (for example: a proven tool with a
-  clear win, or an onboarding headache for a small gain), and how hard it is to set up (easy / medium / hard).
+- **Technical gate**: how it is built and what running it takes (stack or model size, hardware, licence, upkeep).
+- **Verdict**: *Worth it*, *Maybe* or *Not worth it*, with the reason in one line, and how hard it is to set up.
+  "Worth it" only ever comes from a full review; models over 100B parameters are at most "Maybe".
 - **Try it locally**: a ready command, copied from the project's own README (only lines it really contains) or built
-  from the files at its root (Docker Compose, Dockerfile, package.json, pyproject / requirements, go.mod, Cargo.toml).
-- **Ask an AI about my project**: describe your project once and get a ready prompt, copied or opened straight in
-  Claude or ChatGPT, that asks for a business and technical review and a verdict for *your* project.
-- In the owner's office only: which of his projects (Preddy, Probensol, Kalemat, Seerah Atlas, Rafiq, Tessel, Walashy,
-  Beldor, WhatAuto, the server) it could help.
+  from what it is (Docker Compose, npm, Python, Go, Rust; `hf download`, `ollama run hf.co/…` for GGUF models, a
+  Space's app). Commands that pipe a downloaded script into a shell carry a warning.
+- **Ask an AI about my project**: a ready prompt, copied or opened in Claude or ChatGPT, that asks for a business and
+  technical review and a verdict for *your* project.
+- In the owner's office only: which of his projects it could help.
 
-## Where the repos come from
+## How the catalog grows
 
-Twelve topics across the two gates: AI & agents, Developer tools, Web & apps, Data & analytics, Self-hosting &
-DevOps, Security & privacy, 3D/games & media (technical); Business apps, Automation & no-code, Productivity & docs
-(business); Arabic & language, Learning & guides (both). For each, GitHub's search gives the **rising** repos (created
-in the last 45 days, most stars first) and the **proven** ones (well starred and pushed in the last month). Fake "free
-download" repos, forks, archived repos and descriptions it cannot word are left out. Each repo is read again every
-week; stars are kept for two weeks, for "+N this week".
+Every hour Scout gathers, without ever dropping anything:
 
-The words come from a model: the shared gateway ([freellmapi](https://github.com/nasurm/freellmapi)) when the
-`LLM_GATEWAY_KEY` secret is set, or else Google's Gemini (free tier, `gemini-flash-lite-latest`, the full model when
-that is busy) when the `GEMINI_API_KEY` secret is set. Without either they come from GitHub's own description and
-fixed rules, so the page never stops filling. Topics, projects and rules are at the top of [`scout.py`](scout.py).
+- **GitHub**: in 60 GitHub topics grouped into twelve (AI, developer tools, web, data, self-hosting, security, 3D and
+  media, business apps, automation, productivity, Arabic and language, learning), the rising repos (created in the
+  last 30 days) and the proven ones (1,000+ stars, pushed in the last month). Fake "free download" repos, forks,
+  archived repos and descriptions it cannot word are left out.
+- **Hugging Face**: the trending models, datasets and Spaces, and those most liked this week.
+
+New projects get a **quick card** from their own metadata at once. Then, hottest first, Scout reads them (README and
+the files that say how they run) and Gemini writes the **full review**: at most **1,000 a day**, spread over the
+hours, so the shared Gemini key stays free for the owner's other projects. Reviews are redone after a week.
+
+**Search** covers the whole catalog (SQLite full-text search). When it finds fewer than five, Scout asks GitHub and
+Hugging Face directly, adds what they return and reviews those first (a few lookups a minute per visitor).
+
+Every reviewed project has its own page at `/p/<id>` for search engines, listed in `/sitemap.xml`; `/feed.xml` is an
+RSS feed of the newest reviews.
 
 ## How it runs
 
 | | |
 |---|---|
 | Server | `/opt/apps/scout/production`, one `python:3.13-alpine` container on `127.0.0.1:8091` (bound to localhost) |
-| Serves | `/` (the page), `/scout.json` (open data, CORS open) and `/health` |
+| Serves | `/` (the page), `/api/overview`, `/api/feed` (paged, filtered, searched), `/api/item`, `/p/<id>`, `/sitemap.xml`, `/feed.xml`, `/scout.json` (the office's shelf) and `/health`; JSON is open to any site |
 | Address | [scout.nassirmajed.sa](https://scout.nassirmajed.sa), through Caddy in oci-edge, which asks the showcase service first (`/api/pass?tool=scout`) |
 | Read by | the office's showcase service (`oci-edge/ops/showcase.py`, `/server/api/scout`), which applies the shelf's public / private / hidden setting from the black box |
-| Data | the `scout_data` volume (`scout.json`: the cards, when each repo was first seen, and the model's words) |
+| Data | the `scout_data` volume: `scout.db`, the catalog (SQLite with full-text search) |
 | Model | Gemini (`GEMINI_API_KEY`), or `http://llm-shared:3001/v1` on the `ai-shared` network once `LLM_GATEWAY_KEY` is set |
 
 Standard library only, no build step. Pushes to `main` deploy it (`.github/workflows/deploy.yml`), using the same
 `OCI_SSH_KEY`, `OCI_HOST` and `OCI_USER` secrets as the other projects, plus `GEMINI_API_KEY` (Kalemat's second
-Gemini key, its own Google project and so its own free quota) and optional `LLM_GATEWAY_KEY`. For local runs the
+Gemini key, its own Google project and so its own free quota), `SCOUT_GITHUB_TOKEN` (a token with no permissions:
+GitHub search 30 a minute instead of 10) and optional `LLM_GATEWAY_KEY`. For local runs the
 key is in `.env.local` (not in Git).
 
 ## Locally
 
 ```bash
 python3 test_scout.py          # the rules
-python3 scout.py               # one refresh, printed (takes about two minutes: GitHub allows 10 searches a minute)
-python3 scout.py serve         # http://127.0.0.1:8080/ and /scout.json, refreshed every hour
+python3 scout.py once          # one cycle: gather, read, review; prints a summary
+python3 scout.py serve         # http://127.0.0.1:8080/, a cycle every hour
 ```

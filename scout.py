@@ -1,68 +1,79 @@
-"""Scout: GitHub, explained. Every hour, the open-source repos worth knowing about, in plain English, for everyone.
+"""Scout: GitHub and Hugging Face, explained. A catalog of open-source projects and models that grows every hour.
 
-For each of twelve topics it asks GitHub's search for two kinds of repo: rising ones (created in the last 45 days, most
-stars first) and proven ones (well starred and pushed in the last month). For every repo it reads the README and looks
-for the files that say how it runs (Docker, npm, Python, Go, Rust), then writes a card:
+Every hour it gathers, from GitHub's search, rising repos (created in the last 30 days) and proven ones (well starred
+and pushed in the last month) in 60 GitHub topics grouped into twelve, and from Hugging Face the trending models,
+datasets and Spaces. Nothing is replaced: the catalog only grows, and every project keeps its page.
 
-  - what it does, in one plain sentence, and who it is for;
-  - the business gate (what it changes for a team or a company) and the technical gate (stack, licence, upkeep);
-  - how hard it is to get going (easy / medium / hard) and a verdict: worth it, maybe, or not worth it, with the reason;
-  - a ready command to run it locally, taken from its own README or built from its files, never made up;
-  - for the owner's office only: which of his projects it could help.
+A project is first stored as a quick card from its own metadata. Then, most popular first, Scout reads it (README and
+the files that say how it runs) and a model writes the full card in plain English: what it does and who it is for,
+the business gate and the technical gate, how hard it is to set up, a verdict (worth it / maybe / not worth it) with
+its reason, and a command to try it locally, copied from its README or built from its files, never made up. At most
+WORDS_PER_DAY cards are written a day (1,000), spread over the hours, so the shared Gemini key stays free for the
+owner's other projects.
 
-A model writes the plain lines and the verdict: the shared gateway when SCOUT_LLM_KEY is set, else Google's Gemini
-when GEMINI_API_KEY is set (gemini-flash-lite-latest, the full one when that is busy), else a local Ollama. Without
-any, the lines come from GitHub's own words and the rules below, so the page never stops filling. Fake "free download"
-repos and descriptions in a script we cannot word are left out.
+Search covers the whole catalog; when it finds little, Scout asks GitHub and Hugging Face directly, adds what they
+return, and writes those cards first.
 
-Standard library only. `python3 scout.py serve` refreshes every hour and serves the page (index.html) at :8080/ and
-the data at :8080/scout.json; `python3 scout.py` runs one refresh and prints it.
-Optional: SCOUT_GITHUB_TOKEN (more search requests), SCOUT_LLM_URL / SCOUT_LLM_KEY / SCOUT_LLM_MODEL, GEMINI_API_KEY /
-GEMINI_MODEL, OLLAMA_URL.
+Standard library only. `python3 scout.py serve` runs it (page at /, data under /api/, scout.json for the office);
+`python3 scout.py once` runs one cycle and prints a summary.
+Settings: SCOUT_GITHUB_TOKEN (GitHub search 30 a minute instead of 10), GEMINI_API_KEY / GEMINI_MODEL, or the shared
+gateway SCOUT_LLM_KEY / SCOUT_LLM_URL / SCOUT_LLM_MODEL, OLLAMA_URL; STATE_DIRECTORY for the database.
 """
-import json, os, re, sys, threading, time, urllib.error, urllib.parse, urllib.request
+import html, json, math, os, re, sqlite3, sys, threading, time, urllib.error, urllib.parse, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 STATE = os.environ.get("STATE_DIRECTORY", "data")
-OUT = os.path.join(STATE, "scout.json")
+DB = os.path.join(STATE, "scout.db")
+OLD_JSON = os.path.join(STATE, "scout.json")  # the shelf before the catalog: its cards are kept
+SITE = os.environ.get("SCOUT_SITE", "https://scout.nassirmajed.sa")
 EVERY = 3600
-NEW_DAYS = 45       # rising: created within this many days
-ACTIVE_DAYS = 30    # proven: pushed within this many days
-RISING, PROVEN = 6, 4
-REDO_DAYS = 7       # a card is read and worded again after this long
-MODEL_CARDS = 60    # cards worded by the model per refresh, at most (about 12 calls)
-UA = "scout"        # a plain name: nothing about the owner leaves the server
+WORDS_PER_DAY = int(os.environ.get("SCOUT_WORDS_PER_DAY", "1000"))  # cards the model writes a day, at most
+WORDS_PER_HOUR = max(1, -(-WORDS_PER_DAY // 22))                    # spread over the day, a little ahead
+READS_PER_HOUR = 160
+UA = "scout"  # a plain name: nothing about the owner leaves the server
 
-# The twelve topics: id, colour, name, Arabic name (for the office), lane (business / technical / both), a verb, one
-# line about it, the GitHub search for rising repos, and the one for proven ones.
+# The twelve topics: id, colour, name, Arabic name (for the office), lane, a verb, one line about it, and the GitHub
+# topics gathered into it.
 TOPICS = [
     ("ai", "#C9A24A", "AI & agents", "الذكاء الاصطناعي", "technical", "Put AI to work",
-     "Models, agents and the tools around them.", "topic:llm", "topic:ai-agents"),
+     "Models, agents and the tools around them.", ["llm", "ai-agents", "agent-skills", "mcp", "rag"]),
     ("devtools", "#3F6E8C", "Developer tools", "أدوات المطورين", "technical", "Build faster",
-     "Editors, CLIs, testing and everything that speeds up making software.", "topic:developer-tools", "topic:cli"),
+     "Editors, CLIs, testing and everything that speeds up making software.", ["developer-tools", "cli", "claude-code", "vscode-extension", "testing"]),
     ("web", "#2E6F8E", "Web & apps", "تطبيقات الويب", "technical", "Ship the product",
-     "Frameworks, UI kits and starters for web and mobile apps.", "topic:nextjs", "topic:react"),
+     "Frameworks, UI kits and starters for web and mobile apps.", ["nextjs", "react", "tailwindcss", "svelte", "vue"]),
     ("data", "#8C3B2E", "Data & analytics", "البيانات والتحليل", "technical", "Know your numbers",
-     "Databases, dashboards and analysis.", "topic:data-visualization", "topic:database"),
+     "Databases, dashboards, analysis and datasets.", ["data-visualization", "database", "analytics", "postgresql", "etl"]),
     ("ops", "#4A4F57", "Self-hosting & DevOps", "الاستضافة والتشغيل", "technical", "Run it yourself",
-     "Servers, deployment, monitoring and backups you control.", "topic:self-hosted", "topic:devops"),
+     "Servers, deployment, monitoring and backups you control.", ["self-hosted", "devops", "docker", "kubernetes", "monitoring"]),
     ("security", "#6E2F3A", "Security & privacy", "الأمان والخصوصية", "technical", "Stay safe",
-     "Protecting apps, servers, accounts and data.", "topic:security", "topic:privacy"),
+     "Protecting apps, servers, accounts and data.", ["security", "privacy", "authentication", "pentesting", "encryption"]),
     ("creative", "#6B4E8C", "3D, games & media", "ثلاثي الأبعاد والوسائط", "technical", "Make it move",
-     "3D, game engines, images, video and audio.", "topic:threejs", "topic:game-engine"),
+     "3D, game engines, images, video and audio.", ["threejs", "game-engine", "image-generation", "video", "audio"]),
     ("biz", "#2F6B4F", "Business apps", "تطبيقات الأعمال", "business", "Run the company",
-     "CRM, ERP, invoices, accounting, HR: the systems a company runs on.", "topic:crm", "topic:erp"),
+     "CRM, ERP, invoices, accounting, shops: the systems a company runs on.", ["crm", "erp", "accounting", "ecommerce", "invoicing"]),
     ("auto", "#B86A2E", "Automation & no-code", "الأتمتة بلا كود", "business", "Automate the busywork",
-     "Workflows, bots and tools that join systems together without much code.", "topic:automation", "topic:no-code"),
+     "Workflows, bots and tools that join systems together without much code.", ["automation", "no-code", "workflow", "chatbot", "whatsapp"]),
     ("productivity", "#7A6A2E", "Productivity & docs", "الإنتاجية والمستندات", "business", "Work smoother",
-     "Notes, documents, knowledge bases and team tools.", "topic:productivity", "topic:knowledge-base"),
+     "Notes, documents, knowledge bases and team tools.", ["productivity", "knowledge-base", "notes", "markdown", "pdf"]),
     ("language", "#2F5B6B", "Arabic & language", "العربية واللغة", "both", "Speak the language",
-     "Arabic, translation, speech and text tools.", "topic:arabic", "topic:nlp"),
+     "Arabic, translation, speech and text tools.", ["arabic", "nlp", "translation", "speech-recognition", "text-to-speech"]),
     ("learn", "#5A3A22", "Learning & guides", "التعلم والمراجع", "both", "Learn the ground",
-     "Curated lists, courses and guides to read before you build.", "topic:awesome-list", "topic:tutorial"),
+     "Curated lists, courses and guides to read before you build.", ["awesome-list", "tutorial", "roadmap", "interview", "course"]),
 ]
+TOPIC = {t[0]: t for t in TOPICS}
+
+# Hugging Face tasks, to the topic they belong in.
+HF_TOPIC = {
+    "text-to-image": "creative", "image-to-image": "creative", "text-to-video": "creative", "image-to-video": "creative",
+    "text-to-audio": "creative", "audio-to-audio": "creative", "text-to-3d": "creative", "image-to-3d": "creative",
+    "unconditional-image-generation": "creative", "video-to-video": "creative",
+    "automatic-speech-recognition": "language", "text-to-speech": "language", "translation": "language",
+    "token-classification": "language", "fill-mask": "language", "text-classification": "language",
+    "summarization": "language", "sentence-similarity": "language", "feature-extraction": "language",
+    "tabular-classification": "data", "tabular-regression": "data", "time-series-forecasting": "data",
+}
 
 # The owner's projects (shown in his office only), what each would gain, and the words that tie a repo to it.
 PROJECTS = {
@@ -78,7 +89,8 @@ PROJECTS = {
     "The server": ("a safer, cheaper server", ["self-hosted", "selfhosted", "docker", "monitoring", "observability", "backup", "devops", "homelab", "proxy", "security", "caddy"]),
 }
 
-PERMISSIVE = {"mit", "apache-2.0", "bsd-2-clause", "bsd-3-clause", "isc", "0bsd", "unlicense", "mpl-2.0", "cc0-1.0", "zlib"}
+PERMISSIVE = {"mit", "apache-2.0", "bsd-2-clause", "bsd-3-clause", "isc", "0bsd", "unlicense", "mpl-2.0", "cc0-1.0", "zlib",
+              "cc-by-4.0", "openrail", "openrail++", "creativeml-openrail-m", "bigscience-openrail-m", "odc-by", "cc-by-sa-4.0"}
 COPYLEFT = {"gpl-2.0", "gpl-3.0", "agpl-3.0", "lgpl-2.1", "lgpl-3.0", "sspl-1.0"}
 NOT_CODE = {None, "", "Jupyter Notebook", "TeX", "Markdown"}
 
@@ -94,8 +106,11 @@ BRANDS = ("microsoft", "adobe", "autodesk", "tableau", "qlik", "power-bi", "phot
 RUN_FILES = ["docker-compose.yml", "compose.yaml", "docker-compose.yaml", "compose.yml", "Dockerfile", "package.json",
              "pyproject.toml", "requirements.txt", "go.mod", "Cargo.toml", "Makefile"]
 
-lock = threading.Lock()
+lock = threading.RLock()
+_local = threading.local()
 
+
+# ---------- time ----------
 
 def now():
     return datetime.now(timezone.utc)
@@ -106,42 +121,65 @@ def iso(t):
 
 
 def when(s):
-    return datetime.fromisoformat(s.replace("Z", "+00:00"))
+    t = datetime.fromisoformat(s.replace("Z", "+00:00"))
+    return t if t.tzinfo else t.replace(tzinfo=timezone.utc)  # a bare date is a UTC day
 
 
-def read():
+def days_since(s):
     try:
-        with open(OUT, encoding="utf-8") as f:
-            return json.load(f)
-    except Exception:
-        return {}
+        return (now() - when(s)).days if s else 9999
+    except ValueError:
+        return 9999
 
 
-def write(doc):
-    os.makedirs(os.path.dirname(OUT) or ".", exist_ok=True)
-    tmp = OUT + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(doc, f, ensure_ascii=False)
-    os.replace(tmp, OUT)
+# ---------- the database ----------
+
+def db():
+    """One connection per thread; writes are serialised by `lock`."""
+    c = getattr(_local, "c", None)
+    if c is None:
+        os.makedirs(STATE, exist_ok=True)
+        c = sqlite3.connect(DB, timeout=30, check_same_thread=False)
+        c.row_factory = sqlite3.Row
+        c.execute("PRAGMA journal_mode=WAL")
+        c.execute("PRAGMA synchronous=NORMAL")
+        _local.c = c
+    return c
 
 
-def fetch(url, headers=None, data=None, timeout=20, method=None):
-    req = urllib.request.Request(url, data=data, method=method, headers={"User-Agent": UA, **(headers or {})})
-    with urllib.request.urlopen(req, timeout=timeout) as r:
-        return r.read()
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS items (
+  id TEXT PRIMARY KEY,          -- gh:owner/name, hf:owner/name, hfd:owner/name (dataset), hfs:owner/name (Space)
+  source TEXT, sort TEXT,       -- github | huggingface ; repo | model | dataset | space
+  name TEXT, url TEXT, topic TEXT, kind TEXT,
+  stars INTEGER, downloads INTEGER, lang TEXT, task TEXT, params INTEGER,
+  licence TEXT, licence_kind TEXT, created TEXT, pushed TEXT, homepage TEXT, about TEXT, tags TEXT,
+  first_seen TEXT, last_seen TEXT, trend REAL, score REAL,
+  read_at TEXT, worded_at TEXT, priority INTEGER DEFAULT 0, verdict TEXT,
+  files TEXT, card TEXT, hist TEXT
+);
+CREATE INDEX IF NOT EXISTS items_score ON items(score DESC);
+CREATE INDEX IF NOT EXISTS items_topic ON items(topic, score DESC);
+CREATE INDEX IF NOT EXISTS items_worded ON items(worded_at, score DESC);
+CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT);
+CREATE VIRTUAL TABLE IF NOT EXISTS search USING fts5(id UNINDEXED, name, body, tokenize='unicode61 remove_diacritics 2');
+"""
 
 
-def get_json(url, headers=None, data=None, timeout=20):
-    return json.loads(fetch(url, headers, data, timeout))
+def setup():
+    with lock:
+        db().executescript(SCHEMA)
+        db().commit()
+    migrate_old_shelf()
 
 
-def search(q):
-    url = "https://api.github.com/search/repositories?" + urllib.parse.urlencode({"q": q, "sort": "stars", "order": "desc", "per_page": 20})
-    h = {"Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28"}
-    tok = os.environ.get("SCOUT_GITHUB_TOKEN")
-    if tok:
-        h["Authorization"] = "Bearer " + tok
-    return get_json(url, h).get("items", [])
+def meta(k, v=None):
+    if v is None:
+        r = db().execute("SELECT v FROM meta WHERE k=?", (k,)).fetchone()
+        return r["v"] if r else None
+    with lock:
+        db().execute("INSERT INTO meta(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v", (k, str(v)))
+        db().commit()
 
 
 # ---------- words and rules ----------
@@ -152,6 +190,11 @@ def clean(text, n):
     if len(text) > n:
         text = text[:n].rsplit(" ", 1)[0].rstrip(",;:") + "…"
     return text
+
+
+def cap(s):
+    s = (s or "").strip()
+    return s[:1].upper() + s[1:] + ("" if not s or s[-1] in ".!?…" else ".")
 
 
 def latin(text):
@@ -169,145 +212,300 @@ def lure(repo):
     return bool(LURE.search(d) or LURE_NAME.search(name) or brand or (no_code and repo.get("size", 0) < 50))
 
 
-def projects_for(repo):
-    words = " ".join([repo.get("description") or "", repo.get("name") or "", " ".join(repo.get("topics") or [])]).lower()
+def projects_for(text):
+    words = (text or "").lower()
     score = {p: sum(1 for w in kw if re.search(r"(^|[^a-z])" + re.escape(w) + r"($|[^a-z])", words)) for p, (_, kw) in PROJECTS.items()}
     return [p for p, s in sorted(score.items(), key=lambda x: -x[1]) if s > 0][:2]
 
 
-def licence(repo):
-    lic = ((repo.get("license") or {}).get("spdx_id") or "").lower()
+def ours(text):
+    """"Project: how", for one of the owner's projects the model named, or ""."""
+    text = clean(re.sub(r"\([^)]*\)", "", text or ""), 140)
+    name = next((p for p in PROJECTS if text.lower().startswith(p.lower())), None)
+    if not name:
+        return ""
+    rest = text[len(name):].strip(" :,-–—.")
+    return f"{name}: {rest}" if rest else name
+
+
+def licence_of(spdx):
+    lic = (spdx or "").lower()
     if lic in PERMISSIVE:
         return lic.upper(), "open"
     if lic in COPYLEFT:
         return lic.upper(), "copyleft"
-    if lic == "noassertion":  # a licence GitHub cannot name: usually custom or dual
+    if lic in ("noassertion", "other"):  # a licence that cannot be named: usually custom or dual
         return "Custom licence", "other"
     if not lic:
         return "No licence", "none"
     return lic.upper(), "other"
 
 
-def days_since(s):
-    return (now() - when(s)).days if s else 9999
+def licence(repo):  # a GitHub search result
+    return licence_of(((repo.get("license") or {}).get("spdx_id")))
 
 
-def technical(repo, files):
-    lang = repo.get("language") or "Mixed"
-    name, kind = licence(repo)
+def size_name(n):
+    if not n:
+        return ""
+    return f"{n / 1e9:.1f}B" if n >= 1e9 else f"{n / 1e6:.0f}M"
+
+
+def technical_rule(it, files):
+    if it["source"] == "huggingface":
+        bits = [it["task"] or it["sort"], size_name(it["params"]) and size_name(it["params"]) + " parameters"]
+        use = {"open": "free to use", "copyleft": "copyleft", "none": "no licence stated", "other": "check its licence"}[it["licence_kind"]]
+        return "; ".join(b for b in bits + [use] if b) + "."
+    lang = it["lang"] or "Mixed"
     use = {"open": "free to use and change", "copyleft": "copyleft: share your changes if you ship it",
-           "none": "no licence yet, so read it but don't copy it", "other": "check its licence before use"}[kind]
-    pushed = days_since(repo.get("pushed_at"))
+           "none": "no licence yet, so read it but don't copy it", "other": "check its licence before use"}[it["licence_kind"]]
+    pushed = days_since(it["pushed"])
     life = "updated this week" if pushed < 7 else f"updated {pushed} days ago" if pushed < 60 else "quiet for months"
     how = "runs with Docker" if any("compose" in f or f == "Dockerfile" for f in files) else ""
     return "; ".join(x for x in [lang, use, life, how] if x) + "."
 
 
-def effort(repo, files):
+def effort_rule(it, files):
+    if it["source"] == "huggingface":
+        return "easy" if it["sort"] in ("space", "dataset") or (it["params"] or 0) < 4e9 else "medium" if (it["params"] or 0) < 3e10 else "hard"
     if any("compose" in f for f in files):
         return "easy"
-    if files & {"Dockerfile", "package.json", "pyproject.toml", "requirements.txt", "go.mod", "Cargo.toml"}:
+    if set(files) & {"Dockerfile", "package.json", "pyproject.toml", "requirements.txt", "go.mod", "Cargo.toml"}:
         return "medium"
-    return "hard" if repo.get("language") not in NOT_CODE else "easy"
+    return "hard" if it["lang"] not in NOT_CODE else "easy"
 
 
-def verdict(repo, files):
-    """A rule-based verdict, used when no model answers: (verdict, reason)."""
-    stars, pushed = repo["stargazers_count"], days_since(repo.get("pushed_at"))
-    _, kind = licence(repo)
-    if repo.get("archived") or pushed > 365:
+def verdict_rule(it):
+    """A rule-based verdict, used until the model has written the card: (verdict, reason)."""
+    stars, pushed, kind = it["stars"] or 0, days_since(it["pushed"]), it["licence_kind"]
+    if pushed > 365:
         return "not", "No longer maintained, so you would be on your own."
-    if kind == "none" and repo.get("language") not in NOT_CODE:
+    if kind == "none" and it["source"] == "github" and it["lang"] not in NOT_CODE:
         return "maybe", "No licence yet, so you can try it but not build on it."
-    if stars >= 2000 and pushed < 30 and kind in ("open", "copyleft"):
-        return "worth", "Widely used, actively maintained and free to use."
-    if days_since(repo.get("created_at")) < 60:
+    if stars >= (2000 if it["source"] == "github" else 500) and pushed < 30 and kind in ("open", "copyleft"):
+        return "maybe", "Popular, active and free to use; the full review says whether it is worth it."  # "worth it" only from a review
+    if days_since(it["created"]) < 60:
         return "maybe", "Promising but young; try it on the side before you depend on it."
     return "maybe", "Solid, but check it fits your stack before you commit."
 
 
-# ---------- reading a repo: README and run files (raw.githubusercontent.com, outside the API's rate limit) ----------
+def score_of(it, hist):
+    """How hot a project is: its size, and how fast it is growing."""
+    stars = it["stars"] or 0
+    days = sorted(hist)
+    week = (now() - timedelta(days=7)).strftime("%Y-%m-%d")
+    base = next((hist[d] for d in days if d >= week), None)
+    span = max(1, (now() - datetime.fromisoformat(next((d for d in days if d >= week), days[-1]) + "T00:00:00+00:00")).days) if days else 1
+    velocity = (stars - base) / span if base is not None and len(days) > 1 else stars / max(3, days_since(it["created"]))
+    if it["trend"]:
+        velocity = max(velocity, it["trend"])
+    return round(math.log10(1 + stars) + 2 * math.log10(1 + max(0, velocity)) + 0.3 * math.log10(1 + (it["downloads"] or 0)), 4)
 
-def raw(full, path, timeout=10):
+
+# ---------- the network ----------
+
+def fetch(url, headers=None, data=None, timeout=20, method=None):
+    req = urllib.request.Request(url, data=data, method=method, headers={"User-Agent": UA, **(headers or {})})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return r.read()
+
+
+def get_json(url, headers=None, data=None, timeout=20):
+    return json.loads(fetch(url, headers, data, timeout))
+
+
+def gh_headers():
+    h = {"Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28"}
+    tok = os.environ.get("SCOUT_GITHUB_TOKEN")
+    if tok:
+        h["Authorization"] = "Bearer " + tok
+    return h
+
+
+SEARCH_GAP = 2.2 if os.environ.get("SCOUT_GITHUB_TOKEN") else 6.5  # GitHub allows 30 searches a minute with a token, 10 without
+_last_search = [0.0]
+_search_lock = threading.Lock()
+
+
+def gh_search(q, per_page=30):
+    with _search_lock:  # one search at a time, spaced to stay inside GitHub's limit
+        wait = SEARCH_GAP - (time.time() - _last_search[0])
+        if wait > 0:
+            time.sleep(wait)
+        _last_search[0] = time.time()
+    url = "https://api.github.com/search/repositories?" + urllib.parse.urlencode({"q": q, "sort": "stars", "order": "desc", "per_page": per_page})
+    return get_json(url, gh_headers()).get("items", [])
+
+
+def hf_list(sort, kind="models", limit=60, search=None):
+    q = {"sort": sort, "limit": limit, "full": "true"}
+    if search:
+        q["search"] = search
+    return get_json(f"https://huggingface.co/api/{kind}?" + urllib.parse.urlencode(q), timeout=25)
+
+
+# ---------- adding to the catalog ----------
+
+def upsert(row, seen_at):
+    """Insert a new project or refresh one we know: numbers and dates change, its card stays."""
+    hist_row = db().execute("SELECT hist, first_seen, card, files, topic, priority FROM items WHERE id=?", (row["id"],)).fetchone()
+    hist = json.loads(hist_row["hist"]) if hist_row and hist_row["hist"] else {}
+    hist[seen_at[:10]] = row["stars"] or 0
+    for d in sorted(hist)[:-15]:
+        del hist[d]
+    row = {**row, "score": score_of(row, hist), "hist": json.dumps(hist), "verdict": verdict_rule(row)[0]}
+    if hist_row:
+        db().execute("""UPDATE items SET stars=:stars, downloads=:downloads, pushed=:pushed, trend=:trend, score=:score,
+                        hist=:hist, last_seen=:last_seen, lang=COALESCE(:lang, lang), licence=:licence, licence_kind=:licence_kind,
+                        about=:about, tags=:tags, homepage=:homepage,
+                        verdict=CASE WHEN worded_at IS NULL THEN :verdict ELSE verdict END WHERE id=:id""", {**row, "last_seen": seen_at})
+        return False
+    cols = ["id", "source", "sort", "name", "url", "topic", "kind", "stars", "downloads", "lang", "task", "params", "licence",
+            "licence_kind", "created", "pushed", "homepage", "about", "tags", "trend", "score", "hist", "verdict"]
+    db().execute(f"INSERT INTO items({','.join(cols)}, first_seen, last_seen) VALUES({','.join(':' + c for c in cols)}, :seen, :seen)",
+                 {**{c: row.get(c) for c in cols}, "seen": seen_at})
+    index(row["id"])
+    return True
+
+
+def index(item_id):
+    r = db().execute("SELECT id, name, about, tags, task, card, topic FROM items WHERE id=?", (item_id,)).fetchone()
+    if not r:
+        return
+    card = json.loads(r["card"]) if r["card"] else {}
+    body = " ".join([r["about"] or "", r["tags"] or "", r["task"] or "", TOPIC[r["topic"]][2] if r["topic"] in TOPIC else "",
+                     card.get("what", ""), card.get("who", ""), card.get("business", ""), card.get("technical", "")])
+    db().execute("DELETE FROM search WHERE id=?", (item_id,))
+    db().execute("INSERT INTO search(id, name, body) VALUES(?,?,?)", (item_id, r["name"].replace("/", " ").replace("-", " ") + " " + r["name"], body))
+
+
+def gh_row(repo, topic, kind):
+    name, kind_l = licence(repo)
+    return {"id": "gh:" + repo["full_name"], "source": "github", "sort": "repo", "name": repo["full_name"], "url": repo["html_url"],
+            "topic": topic, "kind": kind, "stars": repo["stargazers_count"], "downloads": 0, "lang": repo.get("language"),
+            "task": None, "params": None, "licence": name, "licence_kind": kind_l,
+            "created": (repo.get("created_at") or "")[:10], "pushed": (repo.get("pushed_at") or "")[:10],
+            "homepage": repo.get("homepage") or "", "about": clean(repo.get("description"), 300),
+            "tags": " ".join(repo.get("topics") or []), "trend": None}
+
+
+def hf_row(m, sort):
+    tags = m.get("tags") or []
+    lic = next((t.split(":", 1)[1] for t in tags if t.startswith("license:")), "")
+    name, kind_l = licence_of(lic)
+    pid = m["id"]
+    prefix, path = {"model": ("hf", ""), "dataset": ("hfd", "datasets/"), "space": ("hfs", "spaces/")}[sort]
+    task = m.get("pipeline_tag") or (m.get("sdk") and f"{m['sdk']} app") or ""
+    topic = "data" if sort == "dataset" else HF_TOPIC.get(m.get("pipeline_tag") or "", "ai")
+    if sort == "space" and any(t in tags for t in ("image-generation", "text-to-image", "video-generation")):
+        topic = "creative"
+    about = (m.get("cardData") or {}).get("short_description") or ""
+    created = (m.get("createdAt") or "")[:10]
+    return {"id": f"{prefix}:{pid}", "source": "huggingface", "sort": sort, "name": pid, "url": f"https://huggingface.co/{path}{pid}",
+            "topic": topic, "kind": "rising" if days_since(created) <= 45 else "proven", "stars": m.get("likes") or 0,
+            "downloads": m.get("downloads") or 0, "lang": m.get("library_name") or (m.get("sdk") or None), "task": task,
+            "params": None, "licence": name, "licence_kind": kind_l, "created": created, "pushed": (m.get("lastModified") or "")[:10],
+            "homepage": "", "about": clean(about, 300),
+            "tags": " ".join(t for t in tags if ":" not in t)[:400] + (" gguf" if any((s.get("rfilename") or "").endswith(".gguf") for s in m.get("siblings") or []) else ""),
+            "trend": m.get("trendingScore")}
+
+
+def gather_github(errors):
+    t = now()
+    month = (t - timedelta(days=30)).strftime("%Y-%m-%d")
+    added = 0
+    for tid, *_rest in TOPICS:
+        for gtopic in TOPIC[tid][7]:
+            for kind, q in (("rising", f"topic:{gtopic} created:>{month} stars:>10"), ("proven", f"topic:{gtopic} stars:>1000 pushed:>{month}")):
+                try:
+                    found = gh_search(q + " archived:false fork:false")
+                except Exception as e:
+                    errors.append(f"github {q}: {e}")
+                    continue
+                with lock:
+                    for r in found:
+                        if not r.get("description") or lure(r) or not latin(r["description"]):
+                            continue
+                        added += upsert(gh_row(r, tid, kind), iso(t))
+                    db().commit()
+    return added
+
+
+def gather_hf(errors):
+    t = now()
+    added = 0
+    for kind, sort, n in (("models", "model", 100), ("datasets", "dataset", 40), ("spaces", "space", 40)):
+        for order in ("trendingScore", "likes7d"):
+            try:
+                found = hf_list(order, kind, n)
+            except Exception as e:
+                errors.append(f"huggingface {kind} {order}: {e}")
+                continue
+            with lock:
+                for m in found:
+                    if m.get("private") or m.get("disabled"):
+                        continue
+                    added += upsert(hf_row(m, sort), iso(t))
+                db().commit()
+    return added
+
+
+# ---------- reading: README and run files ----------
+
+def raw_gh(full, path):
     return f"https://raw.githubusercontent.com/{full}/HEAD/{urllib.parse.quote(path)}"
 
 
-def has(full, path):
-    try:
-        fetch(raw(full, path), method="HEAD", timeout=8)
-        return True
-    except Exception:
-        return False
-
-
-def readme(full):
+def gh_readme(full):
     for name in ("README.md", "readme.md", "Readme.md", "README.rst", "README"):
         try:
-            return fetch(raw(full, name), timeout=10)[:60000].decode("utf-8", "replace")
+            return fetch(raw_gh(full, name), timeout=10)[:60000].decode("utf-8", "replace")
         except Exception:
             continue
     return ""
 
 
+def gh_files(full):
+    """The run files at the repo's root: one listing with a token, else a look at each."""
+    if os.environ.get("SCOUT_GITHUB_TOKEN"):
+        try:
+            names = {f["name"] for f in get_json(f"https://api.github.com/repos/{full}/contents/", gh_headers(), timeout=15) if isinstance(f, dict)}
+            return {f for f in RUN_FILES if f in names}
+        except Exception:
+            pass
+
+    def has(path):
+        try:
+            fetch(raw_gh(full, path), method="HEAD", timeout=8)
+            return True
+        except Exception:
+            return False
+    with ThreadPoolExecutor(6) as ex:
+        return {f for f, ok in zip(RUN_FILES, ex.map(has, RUN_FILES)) if ok}
+
+
 def package_scripts(full):
     try:
-        pkg = json.loads(fetch(raw(full, "package.json"), timeout=10))
+        pkg = json.loads(fetch(raw_gh(full, "package.json"), timeout=10))
         return pkg.get("scripts") or {}, pkg.get("packageManager") or ""
     except Exception:
         return {}, ""
 
 
-def run_from_files(repo, files):
-    """A command built from the files at the repo's root: (lines, note)."""
-    full, name = repo["full_name"], repo["name"]
-    head = [f"git clone https://github.com/{full}.git", f"cd {name}"]
-    compose = next((f for f in RUN_FILES if "compose" in f and f in files), None)
-    if compose:
-        return head + ["docker compose up -d" if compose in ("compose.yaml", "compose.yml", "docker-compose.yml") else f"docker compose -f {compose} up -d"], \
-            "Starts it with Docker Compose. Check the README for the address it serves."
-    if "package.json" in files:
-        scripts, pm = package_scripts(full)
-        tool = "pnpm" if pm.startswith("pnpm") else "yarn" if pm.startswith("yarn") else "bun" if pm.startswith("bun") else "npm"
-        go = "dev" if "dev" in scripts else "start" if "start" in scripts else None
-        run = f"{tool} run {go}" if go else "# see package.json for how to start it"
-        return head + [f"{tool} install", run], "Needs Node.js."
-    if "pyproject.toml" in files or "requirements.txt" in files:
-        inst = "pip install -r requirements.txt" if "requirements.txt" in files else "pip install -e ."
-        return head + ["python3 -m venv .venv && . .venv/bin/activate", inst], "Needs Python 3. The README says what to run next."
-    if "go.mod" in files:
-        return head + ["go run ."], "Needs Go."
-    if "Cargo.toml" in files:
-        return head + ["cargo run --release"], "Needs Rust."
-    if "Dockerfile" in files:
-        return head + [f"docker build -t {name.lower()} .", f"docker run --rm -it {name.lower()}"], "Builds and runs its Docker image."
-    if repo.get("language") in NOT_CODE:
-        return [], "A list or guide: read it on GitHub, nothing to install."
-    return head, "No standard setup file at its root; follow the README."
+def hf_readme(it):
+    path = {"model": "", "dataset": "datasets/", "space": "spaces/"}[it["sort"]]
+    try:
+        return fetch(f"https://huggingface.co/{path}{it['name']}/raw/main/README.md", timeout=12)[:60000].decode("utf-8", "replace")
+    except Exception:
+        return ""
 
 
-SELF_CONTAINED = ("git clone", "docker run", "docker pull", "npx ", "bunx ", "pnpm dlx", "pip install", "pipx", "uv tool", "uvx",
-                  "brew ", "curl ", "wget ", "npm install -g", "npm i -g", "go install", "cargo install", "helm ")
-
-
-def run_lines(repo, files, picked):
-    """The commands on the card: the README's own (picked by the model from what it really says), with a clone first
-    when they assume the code is already there; else the ones built from its files."""
-    if picked:
-        # "cd" only into the repo or a folder a clone above it made, never into an example folder from the README
-        dirs = {repo["name"]} | {c.split()[-1].removesuffix(".git").rsplit("/", 1)[-1] for c in picked if c.startswith("git clone")}
-        picked = [c for c in picked if not c.startswith("cd ") or c[3:].strip().split()[0].rstrip("/") in dirs or "&&" in c]
-    if picked:
-        head = [] if picked[0].startswith(SELF_CONTAINED) else [f"git clone https://github.com/{repo['full_name']}.git", f"cd {repo['name']}"]
-        return head + picked, "From its README."
-    return run_from_files(repo, files)
-
-
-def look(repo):
-    """README excerpt and the run files present, for one repo."""
-    full = repo["full_name"]
-    with ThreadPoolExecutor(6) as ex:
-        found = list(ex.map(lambda f: f if has(full, f) else None, RUN_FILES))
-    return readme(full), {f for f in found if f}
+def hf_params(name):
+    try:
+        d = get_json(f"https://huggingface.co/api/models/{name}?expand[]=safetensors", timeout=12)
+        return (d.get("safetensors") or {}).get("total")
+    except Exception:
+        return None
 
 
 # checks, logins, placeholders, secrets, calls to a running local server, and lines cut in the middle of a pipe
@@ -327,9 +525,76 @@ def readme_commands(text):
     for block in re.findall(r"```[ \t]*(?:bash|sh|shell|console|zsh|cmd|powershell)?[^\n]*\n(.*?)```", text, re.S):
         for ln in block.splitlines():
             ln = ln.strip().lstrip("$> ").strip()
-            if 3 < len(ln) < 160 and not ln.startswith("#") and not ln.endswith(("\\", "^", "`")) and not CHECK.search(ln) and re.match(r"(git|docker|npm|npx|pnpm|yarn|bun|pip|pipx|uv|uvx|python|python3|go|cargo|brew|curl|wget|make|deno|helm|kubectl|composer|php|dotnet|java|mvn|gradle|cd)\b", ln):
+            if 3 < len(ln) < 160 and not ln.startswith("#") and not ln.endswith(("\\", "^", "`")) and usable(ln) and re.match(
+                    r"(git|docker|npm|npx|pnpm|yarn|bun|pip|pipx|uv|uvx|python|python3|go|cargo|brew|curl|wget|make|deno|helm|kubectl|composer|php|dotnet|java|mvn|gradle|cd|hf|huggingface-cli|ollama|llama-cli|llama-server|vllm)\b", ln):
                 lines.append(ln)
     return list(dict.fromkeys(lines))[:40]
+
+
+SELF_CONTAINED = ("git clone", "docker run", "docker pull", "npx ", "bunx ", "pnpm dlx", "pip install", "pipx", "uv tool", "uvx",
+                  "brew ", "curl ", "wget ", "npm install -g", "npm i -g", "go install", "cargo install", "helm ", "hf ", "ollama ")
+
+
+def run_from_files(it, files):
+    """A command built from what the project is: (lines, note)."""
+    name = it["name"]
+    if it["source"] == "huggingface":
+        short = name.split("/")[-1]
+        if it["sort"] == "space":
+            return [f"git clone https://huggingface.co/spaces/{name}", f"cd {short}", "pip install -r requirements.txt", "python app.py"], \
+                "Or try the demo online, no install needed."
+        if it["sort"] == "dataset":
+            return ["pip install -U huggingface_hub", f"hf download {name} --repo-type dataset --local-dir {short}"], "Downloads the dataset files."
+        if "gguf" in (it["tags"] or "").split():
+            return [f"ollama run hf.co/{name}"], "Runs it with Ollama; pick a smaller quantisation for small machines."
+        return ["pip install -U huggingface_hub", f"hf download {name} --local-dir {short}"], \
+            "Downloads the weights; the model card shows the code to run it."
+    full, short = name, name.split("/")[1]
+    head = [f"git clone https://github.com/{full}.git", f"cd {short}"]
+    compose = next((f for f in RUN_FILES if "compose" in f and f in files), None)
+    if compose:
+        return head + ["docker compose up -d" if compose in ("compose.yaml", "compose.yml", "docker-compose.yml") else f"docker compose -f {compose} up -d"], \
+            "Starts it with Docker Compose. Check the README for the address it serves."
+    if "package.json" in files:
+        scripts, pm = package_scripts(full)
+        tool = "pnpm" if pm.startswith("pnpm") else "yarn" if pm.startswith("yarn") else "bun" if pm.startswith("bun") else "npm"
+        go = "dev" if "dev" in scripts else "start" if "start" in scripts else None
+        return head + [f"{tool} install", f"{tool} run {go}" if go else "# see package.json for how to start it"], "Needs Node.js."
+    if "pyproject.toml" in files or "requirements.txt" in files:
+        inst = "pip install -r requirements.txt" if "requirements.txt" in files else "pip install -e ."
+        return head + ["python3 -m venv .venv && . .venv/bin/activate", inst], "Needs Python 3. The README says what to run next."
+    if "go.mod" in files:
+        return head + ["go run ."], "Needs Go."
+    if "Cargo.toml" in files:
+        return head + ["cargo run --release"], "Needs Rust."
+    if "Dockerfile" in files:
+        return head + [f"docker build -t {short.lower()} .", f"docker run --rm -it {short.lower()}"], "Builds and runs its Docker image."
+    if it["lang"] in NOT_CODE:
+        return [], "A list or guide: read it on GitHub, nothing to install."
+    return head, "No standard setup file at its root; follow the README."
+
+
+def run_lines(it, files, picked):
+    """The README's own commands (picked by the model from what it really says), with a clone first when they assume
+    the code is already there; else the ones built from what the project is."""
+    if picked and it["source"] == "github":
+        dirs = {it["name"].split("/")[1]} | {c.split()[-1].removesuffix(".git").rsplit("/", 1)[-1] for c in picked if c.startswith("git clone")}
+        picked = [c for c in picked if not c.startswith("cd ") or c[3:].strip().split()[0].rstrip("/") in dirs or "&&" in c]
+    if picked:
+        head = [] if picked[0].startswith(SELF_CONTAINED) or it["source"] == "huggingface" else \
+            [f"git clone https://github.com/{it['name']}.git", f"cd {it['name'].split('/')[1]}"]
+        return head + picked, "From its README."
+    return run_from_files(it, files)
+
+
+def read_item(it):
+    """README text and run files for one project."""
+    if it["source"] == "github":
+        with ThreadPoolExecutor(2) as ex:
+            text, files = ex.submit(gh_readme, it["name"]), ex.submit(gh_files, it["name"])
+            return text.result(), files.result(), None
+    params = hf_params(it["name"]) if it["sort"] == "model" else None
+    return hf_readme(it), set(), params
 
 
 # ---------- the model ----------
@@ -385,56 +650,43 @@ def ask(ep, prompt):
                                                                "response_format": {"type": "json_object"}}).encode(), 120)["choices"][0]["message"]["content"]
 
 
-PROMPT = """You explain GitHub repositories to busy people who are not experts. For each repo below, judge it as an
-outside reviewer would for a small team or company thinking of using it. Plain, short English: no hype, no emoji,
-no marketing words, at most 22 words per line.
+PROMPT = """You explain open-source projects (GitHub repositories and Hugging Face models, datasets and Spaces) to busy
+people who are not experts. For each project below, judge it as an outside reviewer would for a small team or company
+thinking of using it. Plain, short English: no hype, no emoji, no marketing words, at most 22 words per line.
 
 Return only JSON: {{"items": [{{
-  "id": "<repo id as given>",
+  "id": "<project id as given>",
   "what": "what it does, in one plain sentence",
   "who": "who it is for (a role or kind of team), a few words",
   "business": "what it changes for a team or company: time, money, risk or customers",
-  "technical": "how it is built and what running it takes: stack, hosting, upkeep, maturity",
+  "technical": "how it is built and what running it takes: stack or size, hardware, hosting, upkeep, maturity",
   "effort": "easy | medium | hard (to get running and keep running)",
   "verdict": "worth | maybe | not",
   "reason": "why that verdict, one line: e.g. a proven tool with a clear win, or onboarding headache for a small gain",
-  "run": ["only commands copied exactly from the repo's own commands list below, in order, to try it locally; [] if none fit"],
+  "run": ["only commands copied exactly from the project's own commands list below, in order, to try it locally; [] if none fit"],
   "ours": "which ONE of these projects it could help and how, in a few words, or empty: {projects}"
 }}]}}
 
-Judge durability (activity, age, licence, stars) and usability (setup, docs, fit). "worth" only when the benefit is
-clear and the cost to adopt is low; "not" when it is abandoned, risky, or the headache outweighs the gain.
+Judge durability (activity, age, licence, stars or likes, downloads) and usability (setup, docs, hardware, fit).
+"worth" only when the benefit is clear and the cost to adopt is low; "not" when it is abandoned, risky, needs
+hardware a small team rarely has, or the headache outweighs the gain.
 
-Repos:
+Projects:
 {repos}"""
 
 
-def cap(s):
-    s = (s or "").strip()
-    return s[:1].upper() + s[1:] + ("" if not s or s[-1] in ".!?…" else ".")
-
-
-def ours(text):
-    """"Project: how", for one of the owner's projects the model named, or ""."""
-    text = clean(re.sub(r"\([^)]*\)", "", text or ""), 140)
-    name = next((p for p in PROJECTS if text.lower().startswith(p.lower())), None)
-    if not name:
-        return ""
-    rest = text[len(name):].strip(" :,-–—.")
-    return f"{name}: {rest}" if rest else name
-
-
 def word(ep, batch):
-    """{full_name: {...}} from the model for a few repos, or {} if it fails."""
+    """{id: {...}} from the model for a few projects, or {} if it fails."""
     projects = "; ".join(f"{p} ({g})" for p, (g, _) in PROJECTS.items())
     parts = []
-    for r, text, files, cmds in batch:
-        name, _ = licence(r)
+    for it, text, files, cmds in batch:
         parts.append(json.dumps({
-            "id": r["full_name"], "about": clean(r.get("description"), 300), "topics": (r.get("topics") or [])[:10],
-            "stars": r["stargazers_count"], "language": r.get("language"), "licence": name,
-            "created": (r.get("created_at") or "")[:10], "last_push": (r.get("pushed_at") or "")[:10],
-            "open_issues": r.get("open_issues_count"), "archived": r.get("archived"), "root_files": sorted(files),
+            "id": it["id"], "kind": f"{it['source']} {it['sort']}", "name": it["name"], "about": it["about"],
+            "task": it["task"], "size": size_name(it["params"]),
+            "gpu_memory_to_run_gb": round((it["params"] or 0) * 2 / 1e9) or None,  # about 2 bytes a parameter
+            "tags": (it["tags"] or "")[:200],
+            "stars_or_likes": it["stars"], "downloads": it["downloads"], "language": it["lang"], "licence": it["licence"],
+            "created": it["created"], "last_update": it["pushed"], "root_files": sorted(files),
             "commands": cmds, "readme": clean(re.sub(r"<[^>]+>", " ", text), 2500)}, ensure_ascii=False))
     try:
         text = ask(ep, PROMPT.format(projects=projects, repos="\n".join(parts)))
@@ -446,172 +698,371 @@ def word(ep, batch):
     for i in items:
         if not isinstance(i, dict) or not i.get("id") or not i.get("what"):
             continue
-        allowed = next((c for r, _, _, c in batch if r["full_name"] == i["id"]), [])
+        allowed = next((c for it, _, _, c in batch if it["id"] == i["id"]), [])
         out[i["id"]] = {
             "what": cap(clean(i.get("what"), 160)), "who": clean(i.get("who"), 90),
             "business": cap(clean(i.get("business"), 170)), "technical": cap(clean(i.get("technical"), 170)),
             "effort": i.get("effort") if i.get("effort") in ("easy", "medium", "hard") else None,
             "verdict": i.get("verdict") if i.get("verdict") in ("worth", "maybe", "not") else None,
             "reason": cap(clean(i.get("reason"), 160)),
-            # a command is kept only if the README really has it
-            "run": [c for c in (i.get("run") or []) if isinstance(c, str) and c.strip() in allowed][:5],
+            **too_big(next((it for it, *_ in batch if it["id"] == i["id"]), None), i),
+            "run": [c for c in (i.get("run") or []) if isinstance(c, str) and c.strip() in allowed][:5],  # only what the README has
             "ours": ours(i.get("ours")),
         }
     return out
 
 
-# ---------- one refresh ----------
-
-def gather(errors):
-    """[(topic, kind, repo)] for every topic: rising first, then proven, no repo twice."""
-    t = now()
-    since, active = (t - timedelta(days=NEW_DAYS)).strftime("%Y-%m-%d"), (t - timedelta(days=ACTIVE_DAYS)).strftime("%Y-%m-%d")
-    taken, out = set(), []
-    for tp in TOPICS:
-        tid, q1, q2 = tp[0], tp[7], tp[8]
-        for kind, qs, n in (("rising", [f"{q} created:>{since} stars:>15" for q in (q1, q2)], RISING),
-                            ("proven", [f"{q1} stars:>1500 pushed:>{active}"], PROVEN)):
-            found = []
-            for q in qs:
-                try:
-                    found += search(q + " archived:false fork:false")
-                except Exception as e:
-                    errors.append(str(e))
-                    print(f"scout: search failed: {q} ({e})", flush=True)
-                time.sleep(7)  # GitHub allows 10 searches a minute without a token
-            kept = 0
-            for r in sorted({r["full_name"]: r for r in found}.values(), key=lambda r: -r["stargazers_count"]):
-                if kept >= n:
-                    break
-                if r["full_name"] in taken or not r.get("description") or lure(r) or not latin(r["description"]):
-                    continue
-                taken.add(r["full_name"])
-                out.append((tid, kind, r))
-                kept += 1
-    return out
+def too_big(it, i):
+    """A model no small team can run on its own hardware (over 100B parameters) is at most a "maybe", whatever the review says."""
+    if it and (it.get("params") or 0) > 1e11 and i.get("verdict") == "worth":
+        return {"verdict": "maybe", "reason": f"Strong, but at {size_name(it['params'])} parameters it needs data-centre GPUs; most teams use it through a hosted API."}
+    return {}
 
 
-def refresh():
-    old = read()
-    seen, cards, stars = old.get("seen", {}), old.get("cards", {}), old.get("stars", {})
-    t, errors = now(), []
-    found = gather(errors)
-    if not found:
-        old.update(ok=False, tried=iso(t))
-        write(old)
-        return old
-    # read again the repos not read lately, and the ones still waiting for the model's words (a few each hour)
+def words_today():
+    day = now().strftime("%Y-%m-%d")
+    return int(meta("words:" + day) or 0)
+
+
+def count_words(n):
+    day = now().strftime("%Y-%m-%d")
+    meta("words:" + day, words_today() + n)
+
+
+# ---------- reading and wording, most important first ----------
+
+def to_do(read_limit, words):
+    """What to read next. First the projects the model will word now (asked-for ones, then the hottest without a full
+    card); then, without words, the hottest unread or stale ones, so their quick cards get a command and real facts."""
+    stale = iso(now() - timedelta(days=7))
+    first = [dict(r) for r in db().execute(
+        "SELECT * FROM items WHERE worded_at IS NULL ORDER BY priority DESC, score DESC LIMIT ?", (words,)).fetchall()] if words else []
+    have = {i["id"] for i in first}
+    rest = [dict(r) for r in db().execute(
+        "SELECT * FROM items WHERE (read_at IS NULL OR read_at < ?) ORDER BY priority DESC, score DESC LIMIT ?", (stale, read_limit + len(first))).fetchall()]
+    return first + [i for i in rest if i["id"] not in have][:max(0, read_limit - len(first))], len(first)
+
+
+def work(read_limit, word_limit):
+    """Read up to read_limit projects and word up to word_limit of them (inside today's allowance)."""
     ep = llm_endpoint()
-    due = [r for _, _, r in found if days_since(cards.get(r["full_name"], {}).get("read")) >= REDO_DAYS]
-    waiting = [r for _, _, r in found if ep and r not in due and not cards[r["full_name"]].get("model")]
-    todo = due + waiting[:max(0, MODEL_CARDS - len(due))]
-    looked = {}
+    allowance = max(0, min(word_limit, WORDS_PER_DAY - words_today())) if ep else 0
+    todo, n_words = to_do(read_limit, allowance)
+    if not todo:
+        return 0, 0
     with ThreadPoolExecutor(4) as ex:
-        for r, got in zip(todo, ex.map(look, todo)):
-            looked[r["full_name"]] = got
-    batch = [(r, *looked[r["full_name"]], readme_commands(looked[r["full_name"]][0])) for r in todo][:MODEL_CARDS]
+        looked = list(ex.map(read_item, todo))
+    batch = [(it, text, files, readme_commands(text)) for it, (text, files, _p) in zip(todo, looked)][:n_words]
     words = {}
-    for i in range(0, len(batch), 5) if ep else ():
-        words.update(word(ep, batch[i:i + 5]))
+    for i in range(0, len(batch), 5):
+        got = word(ep, batch[i:i + 5])
+        words.update(got)
+        count_words(len(got))
         time.sleep(4)  # inside the free tier's requests per minute
-    for r in todo:
-        full = r["full_name"]
-        text, files = looked[full]
-        before = cards.get(full, {})
-        w = words.get(full) or (before if before.get("model") else {})  # a failed batch keeps the last good words
-        v, why = verdict(r, files)
-        lines, note = run_lines(r, files, w.get("run") if words.get(full) else None)
-        cards[full] = {
-            "read": iso(t), "files": sorted(files), "model": bool(w),
-            "what": w.get("what") or clean(r.get("description"), 160),
-            "who": w.get("who") or "",
-            "business": w.get("business") or "",
-            "technical": w.get("technical") or technical(r, files),
-            "effort": w.get("effort") or effort(r, files),
-            "verdict": w.get("verdict") or v, "reason": w.get("reason") or why,
-            "run": lines if words.get(full) or not before.get("run") else before["run"],
-            "run_note": note if words.get(full) or not before.get("run") else before.get("run_note", ""),
-            "ours": w.get("ours") or "",
-        }
-    # stars over time, for "+N this week"
-    day = t.strftime("%Y-%m-%d")
-    for _, _, r in found:
-        hist = stars.setdefault(r["full_name"], {})
-        hist[day] = r["stargazers_count"]
-        for d in sorted(hist)[:-15]:
-            del hist[d]
-    out = []
-    for tp in TOPICS:
-        tid, color, label, ar, lane, verb, blurb = tp[:7]
-        items = []
-        for ttid, kind, r in found:
-            if ttid != tid:
-                continue
-            c, full = cards[r["full_name"]], r["full_name"]
-            seen.setdefault(full, iso(t))
-            hist = stars.get(full, {})
-            week = (t - timedelta(days=7)).strftime("%Y-%m-%d")
-            base = next((hist[d] for d in sorted(hist) if d >= week), None)
-            name, lic_kind = licence(r)
-            items.append({
-                "name": full, "url": r["html_url"], "kind": kind, "stars": r["stargazers_count"],
-                "week": r["stargazers_count"] - base if base is not None and len(hist) > 1 else None,
-                "lang": r.get("language"), "licence": name, "licence_kind": lic_kind,
-                "created": (r.get("created_at") or "")[:10], "pushed": (r.get("pushed_at") or "")[:10],
-                "homepage": r.get("homepage") or "", "since": seen[full],
-                "projects": projects_for(r),
-                **{k: c[k] for k in ("what", "who", "business", "technical", "effort", "verdict", "reason", "run", "run_note", "ours")},
-            })
-        out.append({"id": tid, "color": color, "label": label, "ar": ar, "lane": lane, "verb": verb, "blurb": blurb, "items": items})
-    keep = {r["full_name"] for _, _, r in found}
-    doc = {"v": 2, "at": iso(t), "ok": not errors, "next": iso(t + timedelta(seconds=EVERY)), "model": bool(words) or old.get("model", False),
-           "topics": out,
-           "seen": {k: v for k, v in seen.items() if k in keep or v > iso(t - timedelta(days=30))},
-           # cards kept a while, so a repo that drops off and comes back is not read and worded again at once
-           "cards": {k: v for k, v in cards.items() if k in keep or days_since(v.get("read")) < REDO_DAYS},
-           "stars": {k: v for k, v in stars.items() if k in keep}}
-    write(doc)
-    return doc
+    t = iso(now())
+    with lock:
+        for it, (text, files, params) in zip(todo, looked):
+            if params:
+                it["params"] = params
+            before = json.loads(it["card"]) if it["card"] else {}
+            w = words.get(it["id"]) or (before if it["worded_at"] else {})
+            lines, note = run_lines(it, files, w.get("run") if words.get(it["id"]) else None)
+            v, why = verdict_rule(it)
+            card = {
+                "what": w.get("what") or cap(clean(it["about"], 160)) or "",
+                "who": w.get("who") or "", "business": w.get("business") or "",
+                "technical": w.get("technical") or technical_rule(it, files),
+                "effort": w.get("effort") or effort_rule(it, files),
+                "verdict": w.get("verdict") or v, "reason": w.get("reason") or why,
+                "run": lines if words.get(it["id"]) or not before.get("run") else before["run"],
+                "run_note": note if words.get(it["id"]) or not before.get("run") else before.get("run_note", ""),
+                "ours": w.get("ours") or "",
+            }
+            db().execute("""UPDATE items SET card=?, files=?, read_at=?, params=COALESCE(?, params), priority=0, verdict=?,
+                            worded_at=CASE WHEN ? THEN ? ELSE worded_at END WHERE id=?""",
+                         (json.dumps(card, ensure_ascii=False), json.dumps(sorted(files)), t, params, card["verdict"],
+                          1 if words.get(it["id"]) else 0, t, it["id"]))
+            index(it["id"])
+        db().commit()
+    return len(todo), len(words)
 
 
-def public(doc=None):
-    """The page's data: topics and cards, with "new" for repos first seen in the last day."""
-    doc = doc or read()
-    if doc.get("v") != 2 or not doc.get("topics"):
-        return {"at": None, "topics": [], "next": doc.get("next")}
-    day = iso(now() - timedelta(days=1))
-    return {"at": doc["at"], "next": doc.get("next"), "ok": doc.get("ok", True),
-            "topics": [{**tp, "items": [card_out(c, day) for c in tp["items"]]} for tp in doc["topics"]]}
+def cycle():
+    """One hour's work: gather from both sources, then read and word the most important."""
+    errors = []
+    t0 = time.time()
+    added = gather_github(errors) + gather_hf(errors)
+    read, worded = work(READS_PER_HOUR, WORDS_PER_HOUR)
+    t = now()
+    meta("at", iso(t))
+    meta("next", iso(t + timedelta(seconds=EVERY)))
+    meta("ok", "0" if errors and not added else "1")
+    print(f"scout: cycle {time.time() - t0:.0f}s, {added} new, {read} read, {worded} worded "
+          f"({words_today()}/{WORDS_PER_DAY} today), {len(errors)} errors", flush=True)
+    return {"added": added, "read": read, "worded": worded, "errors": errors[:5]}
 
 
-def card_out(c, day):
-    """A card as served: "new" for the last day, unusable command lines dropped (also from cards read before a rule
-    was added), and a flag when a line pipes a script from the internet into a shell."""
-    run = [ln for ln in c.get("run") or [] if usable(ln)]
-    return {**c, "run": run, "piped": any(PIPED.search(ln) for ln in run), "new": c["since"] > day}
-
-
-def refresh_forever():
-    # A shelf saved by an older version, or without a model now that one is set: refresh at once.
-    first = read()
-    redo = first.get("v") != 2 or bool(first.get("topics") and not first.get("model") and (os.environ.get("SCOUT_LLM_KEY") or os.environ.get("GEMINI_API_KEY")))
+def run_forever():
     while True:
-        doc = read()
-        last = max(filter(None, [doc.get("at"), doc.get("tried")]), default=None)
+        last = meta("at")
         wait = EVERY - (now() - when(last)).total_seconds() if last else 0
-        if redo:
-            wait, redo = 0, False
         if wait > 0:
-            time.sleep(min(wait, EVERY))
+            # in between: projects someone searched for, a few at a time
+            end = time.time() + min(wait, EVERY)
+            while time.time() < end:
+                try:
+                    if db().execute("SELECT 1 FROM items WHERE priority>0 LIMIT 1").fetchone():
+                        work(10, 10)
+                except Exception as e:
+                    print(f"scout: quick work failed ({type(e).__name__}: {e})", flush=True)
+                time.sleep(min(120, max(1, end - time.time())))
             continue
         try:
-            with lock:
-                refresh()
+            cycle()
         except Exception as e:
-            print(f"scout: refresh failed ({type(e).__name__}: {e})", flush=True)
-            d = read(); d["tried"] = iso(now())
-            write(d)
+            print(f"scout: cycle failed ({type(e).__name__}: {e})", flush=True)
+            meta("at", iso(now()))
 
+
+# ---------- live lookups, when search finds little ----------
+
+_live = {}           # query -> time looked up
+_live_ip = {}        # address -> [times]
+
+
+def live_lookup(q, addr):
+    """Ask GitHub and Hugging Face for q, add what they return, and put it first in line for a full card."""
+    key, t = q.lower().strip(), time.time()
+    if len(key) < 3 or t - _live.get(key, 0) < 3600:
+        return 0
+    recent = [x for x in _live_ip.get(addr, []) if t - x < 60]
+    if len(recent) >= 4 or sum(1 for x in _live.values() if t - x < 60) >= 12:  # a few a minute per visitor, and overall
+        return 0
+    _live_ip[addr] = recent + [t]
+    _live[key] = t
+    found, seen_at = [], iso(now())
+    try:
+        found += [("gh", r) for r in gh_search(f"{q} in:name,description,topics archived:false fork:false", 10)]
+    except Exception as e:
+        print(f"scout: live github failed ({e})", flush=True)
+    try:
+        found += [("hf", m) for m in hf_list("likes", "models", 6, q)]
+    except Exception as e:
+        print(f"scout: live huggingface failed ({e})", flush=True)
+    added = 0
+    with lock:
+        for src, r in found:
+            if src == "gh":
+                if not r.get("description") or lure(r) or not latin(r["description"]):
+                    continue
+                row = gh_row(r, guess_topic(r.get("topics") or [], r.get("description") or ""),
+                             "rising" if days_since((r.get("created_at") or "")[:10]) <= 45 else "proven")
+            else:
+                row = hf_row(m=r, sort="model")
+            new = upsert(row, seen_at)
+            added += new
+            db().execute("UPDATE items SET priority=1 WHERE id=? AND worded_at IS NULL", (row["id"],))
+        db().commit()
+    return added
+
+
+def guess_topic(topics, text):
+    best, n = "devtools", 0
+    words = set(topics) | set(re.findall(r"[a-z0-9-]+", text.lower()))
+    for tid, *_r in TOPICS:
+        k = len(words & set(TOPIC[tid][7]))
+        if k > n:
+            best, n = tid, k
+    return best
+
+
+# ---------- reading the catalog ----------
+
+def out_item(r, day=None):
+    card = json.loads(r["card"]) if r["card"] else {}
+    v, why = verdict_rule(r)
+    run = [ln for ln in card.get("run") or [] if usable(ln)]
+    hist = json.loads(r["hist"]) if r["hist"] else {}
+    week = (now() - timedelta(days=7)).strftime("%Y-%m-%d")
+    base = next((hist[d] for d in sorted(hist) if d >= week), None)
+    owner = r["name"].split("/")[0]
+    return {
+        "id": r["id"], "name": r["name"], "url": r["url"], "source": r["source"], "sort": r["sort"], "topic": r["topic"],
+        "kind": r["kind"], "stars": r["stars"] or 0, "downloads": r["downloads"] or 0,
+        "week": (r["stars"] or 0) - base if base is not None and len(hist) > 1 else None,
+        "lang": r["lang"], "task": r["task"], "params": size_name(r["params"]), "licence": r["licence"], "licence_kind": r["licence_kind"],
+        "created": r["created"], "pushed": r["pushed"],
+        "avatar": f"https://github.com/{owner}.png?size=96" if r["source"] == "github" else None,
+        "what": card.get("what") or cap(r["about"] or "") or (r["task"] or "").replace("-", " ").capitalize(),
+        "who": card.get("who", ""), "business": card.get("business", ""), "technical": card.get("technical") or technical_rule(r, []),
+        "effort": card.get("effort") or effort_rule(r, []), "verdict": card.get("verdict") or v, "reason": card.get("reason") or why,
+        "run": run, "run_note": card.get("run_note") or ("Not read yet: a full card comes soon." if not r["read_at"] else ""),
+        "piped": any(PIPED.search(ln) for ln in run), "ours": card.get("ours", ""),
+        "projects": projects_for(" ".join([r["name"], r["about"] or "", r["tags"] or ""])),
+        "worded": bool(r["worded_at"]), "new": (r["first_seen"] or "") > (day or iso(now() - timedelta(days=1))),
+    }
+
+
+def fts_query(q):
+    words = re.findall(r"[\w؀-ۿ]+", q.lower())[:8]
+    return " ".join(f'"{w}"*' for w in words)
+
+
+def feed(params, addr="?"):
+    """A page of the catalog: filtered, searched and ranked."""
+    q = (params.get("q") or "").strip()[:80]
+    where, args = [], []
+    for col, key, allowed in (("topic", "topic", TOPIC), ("source", "source", ("github", "huggingface")), ("kind", "kind", ("rising", "proven"))):
+        v = params.get(key)
+        if v in allowed:
+            where.append(f"{col}=?")
+            args.append(v)
+    lane = params.get("lane")
+    if lane in ("business", "technical"):
+        ids = [t[0] for t in TOPICS if t[4] in (lane, "both")]
+        where.append(f"topic IN ({','.join('?' * len(ids))})")
+        args += ids
+    verdict = params.get("verdict")
+    if verdict in ("worth", "maybe", "not"):
+        where.append("verdict=?")
+        args.append(verdict)
+    page, per = max(0, int(params.get("page") or 0)), min(60, max(10, int(params.get("per") or 40)))
+    looked_up, ids = 0, None
+    if q:
+        fq = fts_query(q)
+        if not fq:
+            return {"items": [], "total": 0, "page": page}
+        hits = lambda: [r["id"] for r in db().execute("SELECT id FROM search WHERE search MATCH ? ORDER BY rank LIMIT 400", (fq,)).fetchall()]
+        ids = hits()
+        if len(ids) < 5 and page == 0:  # little in the catalog: ask GitHub and Hugging Face
+            looked_up = live_lookup(q, addr)
+            if looked_up:
+                ids = hits()
+        if not ids:
+            return {"items": [], "total": 0, "page": page, "looked_up": looked_up}
+        where.append(f"id IN ({','.join('?' * len(ids))})")
+        args += ids
+    cond = " WHERE " + " AND ".join(where) if where else ""
+    day = iso(now() - timedelta(days=1))
+    if ids is None:
+        total = db().execute("SELECT COUNT(*) n FROM items" + cond, args).fetchone()["n"]
+        rows = db().execute("SELECT * FROM items" + cond + " ORDER BY (worded_at IS NOT NULL) DESC, score DESC LIMIT ? OFFSET ?",
+                            args + [per, page * per]).fetchall()
+        return {"items": [out_item(r, day) for r in rows], "total": total, "page": page, "per": per}
+    rows = db().execute("SELECT * FROM items" + cond, args).fetchall()  # search: how well it matches, then full cards, then how hot
+    rank = {i: n for n, i in enumerate(ids)}
+    rows = sorted(rows, key=lambda r: (rank.get(r["id"], 999) // 10, r["worded_at"] is None, -(r["score"] or 0)))
+    return {"items": [out_item(r, day) for r in rows[page * per:(page + 1) * per]], "total": len(rows), "page": page, "per": per,
+            "looked_up": looked_up}
+
+
+def overview():
+    c = db()
+    day = iso(now() - timedelta(days=1))
+    total = c.execute("SELECT COUNT(*) n FROM items").fetchone()["n"]
+    worded = c.execute("SELECT COUNT(*) n FROM items WHERE worded_at IS NOT NULL").fetchone()["n"]
+    worth = c.execute("SELECT COUNT(*) n FROM items WHERE verdict='worth'").fetchone()["n"]
+    fresh = c.execute("SELECT COUNT(*) n FROM items WHERE first_seen > ?", (day,)).fetchone()["n"]
+    hf = c.execute("SELECT COUNT(*) n FROM items WHERE source='huggingface'").fetchone()["n"]
+    counts = {r["topic"]: r["n"] for r in c.execute("SELECT topic, COUNT(*) n FROM items GROUP BY topic")}
+    feat = c.execute("""SELECT * FROM items WHERE kind='rising' AND worded_at IS NOT NULL AND verdict!='not'
+                        ORDER BY score DESC LIMIT 12""").fetchall()
+    return {"at": meta("at"), "next": meta("next"), "ok": meta("ok") != "0", "total": total, "worded": worded, "worth": worth,
+            "new": fresh, "github": total - hf, "huggingface": hf, "words_today": words_today(), "words_per_day": WORDS_PER_DAY,
+            "topics": [{"id": t[0], "color": t[1], "label": t[2], "ar": t[3], "lane": t[4], "verb": t[5], "blurb": t[6], "count": counts.get(t[0], 0)} for t in TOPICS],
+            "featured": [out_item(r, day) for r in feat]}
+
+
+def office_shelf():
+    """The shelf for the office (showcase reads it): the ten best full cards in each topic, as before."""
+    day = iso(now() - timedelta(days=1))
+    topics = []
+    for t in TOPICS:
+        rows = db().execute("SELECT * FROM items WHERE topic=? AND worded_at IS NOT NULL ORDER BY score DESC LIMIT 10", (t[0],)).fetchall()
+        topics.append({"id": t[0], "color": t[1], "label": t[2], "ar": t[3], "lane": t[4], "verb": t[5], "blurb": t[6],
+                       "items": [out_item(r, day) for r in rows]})
+    return {"at": meta("at"), "next": meta("next"), "ok": meta("ok") != "0", "topics": topics}
+
+
+def item(item_id):
+    r = db().execute("SELECT * FROM items WHERE id=?", (item_id,)).fetchone()
+    return out_item(r) if r else None
+
+
+# ---------- pages that search engines can read, a sitemap and a feed ----------
+
+def project_page(it):
+    e = html.escape
+    title = f"{it['name']}: {VERDICT_EN[it['verdict']]} · Scout"
+    desc = f"{it['what']} {it['reason']}"
+    app = f"{SITE}/#{it['id']}"
+    run = "\n".join(it["run"])
+    return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{e(title)}</title><meta name="description" content="{e(desc[:300])}"><link rel="canonical" href="{SITE}/p/{e(it['id'])}">
+<meta property="og:title" content="{e(title)}"><meta property="og:description" content="{e(desc[:300])}">
+<style>body{{font:15px/1.6 system-ui,sans-serif;max-width:720px;margin:0 auto;padding:24px 16px;color:#18181b;background:#fff}}
+pre{{background:#f4f4f6;padding:12px;border-radius:10px;overflow:auto}}a{{color:#18181b}}small{{color:#71717a}}</style></head><body>
+<p><a href="{SITE}/">Scout</a> · GitHub and Hugging Face, explained</p>
+<h1>{e(it['name'])}</h1><p><b>{VERDICT_EN[it['verdict']]}.</b> {e(it['reason'])}</p><p>{e(it['what'])}</p>
+{f"<p><small>Best for: {e(it['who'])}</small></p>" if it['who'] else ""}
+{f"<h2>Business gate</h2><p>{e(it['business'])}</p>" if it['business'] else ""}<h2>Technical gate</h2><p>{e(it['technical'])}</p>
+{f"<h2>Try it locally</h2><pre>{e(run)}</pre>" if run else ""}
+<p><a href="{e(it['url'])}">Open it on {'GitHub' if it['source'] == 'github' else 'Hugging Face'}</a> · <a href="{e(app)}">Open in Scout</a></p>
+<script>location.replace({json.dumps(app)})</script></body></html>"""
+
+
+VERDICT_EN = {"worth": "Worth it", "maybe": "Maybe", "not": "Not worth it"}
+
+
+def sitemap():
+    rows = db().execute("SELECT id, worded_at FROM items WHERE worded_at IS NOT NULL ORDER BY score DESC LIMIT 45000").fetchall()
+    urls = "".join(f"<url><loc>{SITE}/p/{html.escape(urllib.parse.quote(r['id'], safe=':/'))}</loc><lastmod>{r['worded_at'][:10]}</lastmod></url>" for r in rows)
+    return f'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>{SITE}/</loc></url>{urls}</urlset>'
+
+
+def rss():
+    rows = db().execute("SELECT * FROM items WHERE worded_at IS NOT NULL ORDER BY worded_at DESC, score DESC LIMIT 60").fetchall()
+    e = html.escape
+    items = "".join(
+        f"<item><title>{e(i['name'])}: {VERDICT_EN[i['verdict']]}</title><link>{SITE}/p/{e(i['id'])}</link><guid>{SITE}/p/{e(i['id'])}</guid>"
+        f"<description>{e(i['what'] + ' ' + i['reason'])}</description></item>" for i in (out_item(r) for r in rows))
+    return f'<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>Scout</title><link>{SITE}/</link>' \
+           f"<description>The newest open-source projects and models, explained, with a verdict.</description>{items}</channel></rss>"
+
+
+# ---------- the shelf before the catalog ----------
+
+def migrate_old_shelf():
+    """Cards written before the catalog (scout.json) become catalog entries, so no word is lost."""
+    if meta("migrated") or not os.path.exists(OLD_JSON):
+        return
+    try:
+        old = json.load(open(OLD_JSON, encoding="utf-8"))
+    except Exception:
+        return
+    cards, seen = old.get("cards", {}), old.get("seen", {})
+    with lock:
+        for tp in old.get("topics", []):
+            for c in tp.get("items", []):
+                lic_kind = c.get("licence_kind") or "none"
+                row = {"id": "gh:" + c["name"], "source": "github", "sort": "repo", "name": c["name"], "url": c["url"], "topic": tp["id"],
+                       "kind": c.get("kind", "rising"), "stars": c.get("stars", 0), "downloads": 0, "lang": c.get("lang"), "task": None,
+                       "params": None, "licence": c.get("licence", ""), "licence_kind": lic_kind, "created": c.get("created", ""),
+                       "pushed": c.get("pushed", ""), "homepage": c.get("homepage", ""), "about": c.get("what", ""), "tags": "", "trend": None}
+                upsert(row, seen.get(c["name"]) or iso(now()))
+                full = cards.get(c["name"], {})
+                card = {k: c.get(k, "") for k in ("what", "who", "business", "technical", "effort", "verdict", "reason", "run", "run_note", "ours")}
+                worded = full.get("model") or bool(c.get("who"))
+                db().execute("UPDATE items SET card=?, files=?, read_at=?, worded_at=?, first_seen=?, verdict=? WHERE id=?",
+                             (json.dumps(card, ensure_ascii=False), json.dumps(full.get("files", [])), full.get("read") or iso(now()),
+                              (full.get("read") or iso(now())) if worded else None, seen.get(c["name"]) or iso(now()),
+                              card.get("verdict") or "maybe", row["id"]))
+                index(row["id"])
+        db().commit()
+    meta("migrated", iso(now()))
+
+
+# ---------- the server ----------
 
 class Handler(BaseHTTPRequestHandler):
     server_version = "scout"
@@ -619,45 +1070,60 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):
         pass
 
-    def do_GET(self):
-        path = self.path.split("?")[0]
-        if path in ("/", "/index.html"):  # the page, at scout.nassirmajed.sa
-            try:
-                with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "index.html"), "rb") as f:
-                    page = f.read()
-            except OSError:
-                return self.send_error(404)
-            self.send_response(200)
-            self.send_header("Content-Type", "text/html; charset=utf-8")
-            self.send_header("Cache-Control", "no-cache")
-            self.send_header("Content-Length", str(len(page)))
-            self.end_headers()
-            return self.wfile.write(page)
-        if path == "/scout.json":
-            body = public()
-        elif path == "/health":
-            d = read()
-            body = {"ok": True, "v": d.get("v"), "at": d.get("at"), "tried": d.get("tried"), "topics": len(d.get("topics") or []),
-                    "worded": sum(1 for c in (d.get("cards") or {}).values() if c.get("model"))}
-        else:
-            return self.send_error(404)
-        data = json.dumps(body, ensure_ascii=False, separators=(",", ":")).encode()
-        self.send_response(200)
-        self.send_header("Content-Type", "application/json; charset=utf-8")
-        self.send_header("Cache-Control", "no-store")
-        self.send_header("Access-Control-Allow-Origin", "*")  # open data: anyone may build on it
+    def addr(self):
+        return (self.headers.get("X-Forwarded-For") or self.client_address[0]).split(",")[-1].strip()
+
+    def send(self, code, body, ctype="application/json; charset=utf-8", cache="no-store"):
+        data = body if isinstance(body, bytes) else (body if isinstance(body, str) else json.dumps(body, ensure_ascii=False, separators=(",", ":"))).encode()
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Cache-Control", cache)
+        if ctype.startswith("application/json"):
+            self.send_header("Access-Control-Allow-Origin", "*")  # open data: anyone may build on it
         self.send_header("Content-Length", str(len(data)))
         self.end_headers()
         self.wfile.write(data)
 
+    def do_GET(self):
+        path, _, qs = self.path.partition("?")
+        params = {k: v[0] for k, v in urllib.parse.parse_qs(qs).items()}
+        try:
+            if path in ("/", "/index.html"):
+                with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "index.html"), "rb") as f:
+                    return self.send(200, f.read(), "text/html; charset=utf-8", "no-cache")
+            if path == "/api/overview":
+                return self.send(200, overview())
+            if path == "/api/feed":
+                return self.send(200, feed(params, self.addr()))
+            if path == "/api/item":
+                it = item(params.get("id", ""))
+                return self.send(200 if it else 404, it or {"error": "not found"})
+            if path == "/scout.json":
+                return self.send(200, office_shelf())
+            if path.startswith("/p/"):
+                it = item(urllib.parse.unquote(path[3:]))
+                return self.send(200, project_page(it), "text/html; charset=utf-8", "public, max-age=3600") if it else self.send(404, {"error": "not found"})
+            if path == "/sitemap.xml":
+                return self.send(200, sitemap(), "application/xml; charset=utf-8", "public, max-age=3600")
+            if path == "/feed.xml":
+                return self.send(200, rss(), "application/rss+xml; charset=utf-8", "public, max-age=1800")
+            if path == "/robots.txt":
+                return self.send(200, f"User-agent: *\nAllow: /\nSitemap: {SITE}/sitemap.xml\n", "text/plain; charset=utf-8", "public, max-age=86400")
+            if path == "/health":
+                o = db().execute("SELECT COUNT(*) n, SUM(worded_at IS NOT NULL) w, SUM(source='huggingface') h FROM items").fetchone()
+                return self.send(200, {"ok": True, "v": 3, "at": meta("at"), "items": o["n"], "worded": o["w"] or 0, "huggingface": o["h"] or 0,
+                                       "words_today": words_today(), "words_per_day": WORDS_PER_DAY})
+        except Exception as e:
+            print(f"scout: {path} failed ({type(e).__name__}: {e})", flush=True)
+            return self.send(500, {"error": "failed"})
+        self.send(404, {"error": "not found"})
 
-if __name__ == "__main__" and sys.argv[1:] == ["serve"]:
-    threading.Thread(target=refresh_forever, daemon=True, name="refresh").start()
-    ThreadingHTTPServer(("0.0.0.0", int(os.environ.get("PORT", "8080"))), Handler).serve_forever()
-elif __name__ == "__main__":  # one refresh by hand: python3 scout.py
-    d = refresh()
-    for tp in d.get("topics", []):
-        print(f"\n## {tp['label']} ({tp['lane']})")
-        for c in tp["items"]:
-            print(f"- [{c['kind']}] {c['name']} ★{c['stars']} · {c['verdict']} ({c['effort']}): {c['what']}\n"
-                  f"  reason: {c['reason']}\n  run: {' && '.join(c['run'])}")
+
+if __name__ == "__main__":
+    setup()
+    if sys.argv[1:] == ["serve"]:
+        threading.Thread(target=run_forever, daemon=True, name="work").start()
+        ThreadingHTTPServer(("0.0.0.0", int(os.environ.get("PORT", "8080"))), Handler).serve_forever()
+    elif sys.argv[1:] == ["once"]:
+        print(json.dumps(cycle(), indent=1))
+        print(json.dumps({k: v for k, v in overview().items() if k not in ("topics", "featured")}, indent=1))

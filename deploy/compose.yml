@@ -24,6 +24,7 @@ services:
       SCOUT_LLM_KEY: "${SCOUT_LLM_KEY:-}"
       SCOUT_LLM_MODEL: "${SCOUT_LLM_MODEL:-gpt-oss-120b}"
       SCOUT_GITHUB_TOKEN: "${SCOUT_GITHUB_TOKEN:-}"
+      SCOUT_WORDS_PER_DAY: "1000"  # cards the model writes a day: the Gemini key is shared with other projects
     networks:
       default: {}
       ai-shared: {}
@@ -42,8 +43,8 @@ services:
       timeout: 5s
       start_period: 15s
       retries: 3
-    # Small and capped: it sleeps most of the hour.
-    mem_limit: 96m
+    # Small and capped: it works a few minutes an hour (the catalog is a SQLite file in the data volume).
+    mem_limit: 256m
     cpus: 0.25
 
 volumes:

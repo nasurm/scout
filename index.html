@@ -3,11 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Scout · GitHub, explained</title>
-<meta name="description" content="Every hour, the open-source projects on GitHub worth knowing about, in plain English: what each does, its business and technical gates, a verdict, and a command to try it.">
-<meta property="og:title" content="Scout · GitHub, explained">
+<title>Scout · Open source, explained</title>
+<meta name="description" content="Every hour, the open-source projects on GitHub and the models, datasets and Spaces on Hugging Face worth knowing about, in plain English: what each does, its business and technical gates, a verdict, and a command to try it.">
+<meta property="og:title" content="Scout · Open source, explained">
 <meta property="og:description" content="The open-source projects worth knowing, every hour, in plain English, with a verdict and a command to try each one.">
 <meta name="color-scheme" content="light dark">
+<link rel="alternate" type="application/rss+xml" title="Scout" href="feed.xml">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%2318181B'/%3E%3Cpath d='M9 22V11m5 11V9m5 13v-8m5 8V12' stroke='%23fff' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -131,6 +132,11 @@ svg { flex: none; }
 .row .nm small { display: block; font-size: 11.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .row .num b { display: block; font-size: 12.5px; font-weight: 600; }
 .row .num small { font-size: 10.5px; color: var(--muted); white-space: nowrap; }
+.row .src { font-size: 9px; font-weight: 700; letter-spacing: .04em; color: #B45309; background: #FEF3C7; border-radius: 4px; padding: 1px 5px; margin-left: 6px; vertical-align: 2px; }
+.av.letter { display: grid; place-items: center; font-weight: 700; font-size: 14px; color: var(--ink2); background: var(--soft); }
+.av.letter.hf { background: #FEF3C7; color: #B45309; }
+.vpill.quick { opacity: .75; }
+.list .note { margin: 0 0 6px; padding: 8px 10px; border-radius: 10px; background: var(--lav); color: var(--ink2); font-size: 12.5px; }
 .row .new { font-size: 9px; font-weight: 700; letter-spacing: .06em; color: #fff; background: #E4572E; border-radius: 4px; padding: 1px 5px; margin-left: 6px; vertical-align: 2px; }
 .empty { text-align: center; color: var(--muted); padding: 32px 0; }
 .foot { color: var(--muted); font-size: 11.5px; line-height: 1.6; padding: 12px 10px 0; margin: 0; }
@@ -248,7 +254,7 @@ dialog::backdrop { background: rgb(9 9 11 / .55); backdrop-filter: blur(3px); }
   <aside class="side">
     <a class="logo" href="./" aria-label="Scout home">
       <span class="mk"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 18V9m4 9V6m4 12v-6m4 6V8"/></svg></span>
-      <span><b>Scout</b><small>GitHub, explained</small></span>
+      <span><b>Scout</b><small>Open source, explained</small></span>
     </a>
     <nav class="nav" id="nav" aria-label="Topics"></nav>
     <div class="side-foot">
@@ -277,7 +283,7 @@ dialog::backdrop { background: rgb(9 9 11 / .55); backdrop-filter: blur(3px); }
       <div class="list-head">
         <h2 id="l-title">All projects <small id="l-count"></small></h2>
         <div class="filters">
-          <div class="seg" role="group" aria-label="Gate" id="lanes"><button data-v="all" aria-pressed="true">Everything</button><button data-v="business" aria-pressed="false">Business</button><button data-v="technical" aria-pressed="false">Technical</button></div>
+          <div class="seg" role="group" aria-label="Source" id="sources"><button data-v="all" aria-pressed="true">All sources</button><button data-v="github" aria-pressed="false">GitHub</button><button data-v="huggingface" aria-pressed="false">Hugging Face</button></div>
           <div class="seg" role="group" aria-label="Kind" id="kinds"><button data-v="all" aria-pressed="true">All</button><button data-v="rising" aria-pressed="false">Rising</button><button data-v="proven" aria-pressed="false">Proven</button></div>
           <div class="seg" role="group" aria-label="Verdict" id="verdicts"><button data-v="all" aria-pressed="true">Any verdict</button><button data-v="worth" aria-pressed="false">Worth it</button><button data-v="maybe" aria-pressed="false">Maybe</button><button data-v="not" aria-pressed="false">Not worth it</button></div>
         </div>
@@ -317,8 +323,6 @@ dialog::backdrop { background: rgb(9 9 11 / .55); backdrop-filter: blur(3px); }
 <script>
 (function () {
   "use strict";
-  var data = null, items = [], sel = null;
-  var state = { topic: "all", lane: "all", kind: "all", verdict: "all", q: "" };
   var VERDICT = { worth: "Worth it", maybe: "Maybe", not: "Not worth it" };
   var LANE = { business: "Business gate", technical: "Technical gate", both: "Both gates" };
   var wide = matchMedia("(min-width: 1181px)");
@@ -346,7 +350,6 @@ dialog::backdrop { background: rgb(9 9 11 / .55); backdrop-filter: blur(3px); }
   function ago(iso) { var m = Math.max(0, (Date.now() - Date.parse(iso)) / 60000); return m < 2 ? "just now" : m < 60 ? Math.round(m) + " min ago" : m < 1440 ? Math.round(m / 60) + " h ago" : Math.round(m / 1440) + " d ago"; }
   function days(d) { if (!d) return "–"; var n = Math.floor((Date.now() - Date.parse(d)) / 864e5); return n <= 0 ? "today" : n === 1 ? "yesterday" : n < 60 ? n + " days ago" : Math.round(n / 30) + " months ago"; }
   function owner(c) { return c.name.split("/")[0]; }
-  function avatar(c, cls) { return '<img class="av' + (cls ? " " + cls : "") + '" src="https://github.com/' + encodeURIComponent(owner(c)) + '.png?size=96" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.visibility=\'hidden\'">'; }
   function toast(t) { var el = $("toast"); el.textContent = t; el.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(function () { el.classList.remove("on"); }, 1600); }
   function copy(text) {
     (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(function () { toast("Copied"); }, function () {
@@ -369,122 +372,159 @@ dialog::backdrop { background: rgb(9 9 11 / .55); backdrop-filter: blur(3px); }
   // ---------- greeting ----------
   (function () { var h = new Date().getHours(); $("hello").textContent = h < 5 ? "Up late? Here's what's new" : h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening"; })();
 
-  // ---------- data ----------
-  function topics() { return (data && data.topics || []).filter(function (t) { return t.items.length; }); }
-  function flatten() {
-    items = [];
-    topics().forEach(function (t) { t.items.forEach(function (c) { items.push(Object.assign({ topic: t }, c)); }); });
+  // ---------- data: the catalog lives on the server; the page asks for one page of it at a time ----------
+  var ov = null, rows = [], total = 0, page = 0, busy = false, sel = null, byId = {}, ask_n = 0, lookedUp = 0;
+  var state = { topic: "all", source: "all", kind: "all", verdict: "all", q: "" };
+  var SOURCE = { github: "GitHub", huggingface: "Hugging Face" };
+  var SORT = { repo: "Repository", model: "Model", dataset: "Dataset", space: "Space" };
+  function topicOf(id) { return (ov && ov.topics || []).filter(function (t) { return t.id === id; })[0] || { id: id, label: id, lane: "technical", color: "#888" }; }
+  function remember(list) { list.forEach(function (c) { byId[c.id] = c; }); }
+  function avatar(c) {
+    if (c.avatar) return '<img class="av" src="' + esc(c.avatar) + '" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.outerHTML=\'<span class=&quot;av letter&quot;>' + esc((owner(c)[0] || "?").toUpperCase()) + '</span>\'">';
+    return '<span class="av letter hf" aria-hidden="true">' + esc((owner(c)[0] || "?").toUpperCase()) + "</span>";
   }
-  function laneOk(t) { return state.lane === "all" || t.lane === state.lane || t.lane === "both"; }
-  function ok(c) {
-    if (state.topic !== "all" && c.topic.id !== state.topic) return false;
-    if (!laneOk(c.topic)) return false;
-    if (state.kind !== "all" && c.kind !== state.kind) return false;
-    if (state.verdict !== "all" && c.verdict !== state.verdict) return false;
-    if (!state.q) return true;
-    var hay = [c.name, c.what, c.who, c.business, c.technical, c.reason, c.lang, c.topic.label].join(" ").toLowerCase();
-    return state.q.toLowerCase().split(/\s+/).every(function (w) { return hay.indexOf(w) !== -1; });
-  }
+  function starsOf(c) { return c.source === "huggingface" ? "♥ " + k(c.stars) : "★ " + k(c.stars); }
+  function unit(c) { return c.source === "huggingface" ? "likes" : "stars"; }
 
   // ---------- drawing ----------
   function nav() {
-    var groups = [["", [{ id: "all", label: "Everything", n: items.length }]]];
+    if (!ov) return;
+    var groups = [["", [{ id: "all", label: "Everything", n: ov.total }]]];
     [["business", "Business gate"], ["technical", "Technical gate"], ["both", "Both gates"]].forEach(function (g) {
-      var ts = topics().filter(function (t) { return t.lane === g[0]; }).map(function (t) { return { id: t.id, label: t.label, n: t.items.length }; });
+      var ts = ov.topics.filter(function (t) { return t.lane === g[0]; }).map(function (t) { return { id: t.id, label: t.label, n: t.count }; });
       if (ts.length) groups.push([g[1], ts]);
     });
     $("nav").innerHTML = groups.map(function (g) {
       return (g[0] ? "<h4>" + g[0] + "</h4>" : "") + g[1].map(function (t) {
-        return '<button type="button" data-t="' + esc(t.id) + '" aria-current="' + (state.topic === t.id) + '">' + ic(t.id) + "<span>" + esc(t.label) + "</span><em>" + t.n + "</em></button>";
+        return '<button type="button" data-t="' + esc(t.id) + '" aria-current="' + (state.topic === t.id) + '">' + ic(t.id) + "<span>" + esc(t.label) + "</span><em>" + k(t.n) + "</em></button>";
       }).join("");
     }).join("");
   }
   function stats() {
-    if (!data) return;
-    if (!data.at) { $("kpis").textContent = "The shelf is filling for the first time. Come back in a few minutes."; return; }
-    var total = items.length, worth = items.filter(function (c) { return c.verdict === "worth"; }).length;
-    var fresh = items.filter(function (c) { return c.new; }).length;
-    var next = data.next ? Math.max(0, Math.round((Date.parse(data.next) - Date.now()) / 60000)) : null;
-    $("kpis").innerHTML = "<b>" + total + "</b> projects · <b class=\"w\">" + worth + "</b> worth it · <b>" + fresh + "</b> new today · updated " + esc(ago(data.at)) + (data.ok === false ? " · GitHub didn't answer last time" : "");
-    $("kpis").title = total + " projects in " + topics().length + " topics" + (next !== null ? " · next check in " + (next < 1 ? "a moment" : next + " min") : "");
+    if (!ov) return;
+    if (!ov.at) { $("kpis").textContent = "The catalog is filling for the first time. Come back in a few minutes."; return; }
+    var next = ov.next ? Math.max(0, Math.round((Date.parse(ov.next) - Date.now()) / 60000)) : null;
+    $("kpis").innerHTML = "<b>" + k(ov.total) + "</b> projects · <b class=\"w\">" + k(ov.worth) + "</b> worth it · <b>" + k(ov.new) + "</b> new today · updated " + esc(ago(ov.at)) + (ov.ok === false ? " · a source didn't answer last time" : "");
+    $("kpis").title = k(ov.github) + " from GitHub, " + k(ov.huggingface) + " from Hugging Face · " + k(ov.worded) + " fully reviewed (" + ov.words_today + " of " + ov.words_per_day + " today)" +
+      (next !== null ? " · next check in " + (next < 1 ? "a moment" : next + " min") : "");
   }
   function featured() {
-    // new projects climbing fastest: this week's stars when known, else stars for their age; worth it or maybe only
-    var pool = items.filter(function (c) { return c.kind === "rising" && c.verdict !== "not" && laneOk(c.topic) && (state.topic === "all" || c.topic.id === state.topic); });
-    var score = function (c) { return c.week != null ? c.week : c.stars / Math.max(1, (Date.now() - Date.parse(c.created)) / 864e5); };
-    pool.sort(function (a, b) { return score(b) - score(a); });
-    var top = pool.slice(0, 3), max = top.length ? score(top[0]) : 1;
+    // the rising projects climbing fastest (the server ranks them); worth it or maybe only
+    var pool = (ov && ov.featured || []).filter(function (c) {
+      return (state.topic === "all" || c.topic === state.topic) && (state.source === "all" || c.source === state.source);
+    });
+    remember(pool);
+    var top = pool.slice(0, 3);
+    var pace = function (c) { return c.week != null && c.week > 0 ? "+" + k(c.week) + " " + unit(c) + " this week" : k(Math.round(c.stars / Math.max(1, (Date.now() - Date.parse(c.created)) / 864e5))) + " " + unit(c) + " a day"; };
+    var val = function (c) { return c.week != null && c.week > 0 ? c.week : c.stars / Math.max(1, (Date.now() - Date.parse(c.created)) / 864e5); };
+    var max = top.length ? Math.max.apply(null, top.map(val)) : 1;
     $("feat").innerHTML = top.length ? top.map(function (c, i) {
-      var pace = c.week != null ? "+" + k(c.week) + " stars this week" : k(Math.round(score(c))) + " stars a day";
-      return '<button type="button" class="fcard s' + i + '" data-n="' + esc(c.name) + '">' +
-        '<div class="fhead">' + avatar(c) + "<h3>" + esc(c.name.split("/")[1]) + "</h3></div>" +
+      return '<button type="button" class="fcard s' + i + '" data-n="' + esc(c.id) + '">' +
+        '<div class="fhead">' + avatar(c) + "<h3>" + esc(c.name.split("/")[1] || c.name) + "</h3></div>" +
         "<p>" + esc(c.what) + "</p>" +
-        '<div class="meter"><small><span>' + pace + '</span><span class="vpill ' + esc(c.verdict) + '">' + VERDICT[c.verdict] + '</span></small><div><i style="width:' + Math.max(8, Math.round(score(c) / max * 100)) + '%"></i></div></div></button>';
+        '<div class="meter"><small><span>' + pace(c) + '</span><span class="vpill ' + esc(c.verdict) + '">' + VERDICT[c.verdict] + '</span></small><div><i style="width:' + Math.max(8, Math.round(val(c) / max * 100)) + '%"></i></div></div></button>';
     }).join("") : '<p class="empty" style="grid-column:1/-1;padding:12px 0">Nothing rising here yet.</p>';
   }
-  function list() {
-    var shown = items.filter(ok);
-    $("l-count").textContent = items.length ? shown.length + " of " + items.length + (state.topic !== "all" ? " · " + (topics().filter(function (t) { return t.id === state.topic; })[0] || {}).label : "") : "";
-    $("list").innerHTML = shown.length ? shown.map(function (c) {
-      return '<button type="button" class="row" role="listitem" data-n="' + esc(c.name) + '" aria-current="' + (sel && sel.name === c.name) + '">' + avatar(c) +
-        '<span class="nm"><b>' + esc(c.name) + (c.new ? '<span class="new">NEW</span>' : "") + "</b><small>" + esc(c.what) + "</small></span>" +
-        '<span class="num"><b>★ ' + k(c.stars) + "</b><small>" + (c.week > 0 ? "+" + k(c.week) + " this week" : esc(c.lang || "–")) + "</small></span>" +
-        '<span class="num eff"><b style="text-transform:capitalize">' + esc(c.effort) + "</b><small>setup</small></span>" +
-        '<span><span class="vpill ' + esc(c.verdict) + '">' + VERDICT[c.verdict] + "</span></span></button>";
-    }).join("") + FOOT : '<p class="empty">' + (items.length ? "Nothing matches. Try fewer words or another filter." : "The shelf is filling for the first time. Come back in a few minutes.") + "</p>";
+  function row(c) {
+    var t = topicOf(c.topic);
+    var sub = c.week > 0 ? "+" + k(c.week) + " this week" : c.source === "huggingface" ? (c.downloads ? k(c.downloads) + " downloads" : SORT[c.sort]) : esc(c.lang || "–");
+    return '<button type="button" class="row" role="listitem" data-n="' + esc(c.id) + '" aria-current="' + (sel && sel.id === c.id) + '">' + avatar(c) +
+      '<span class="nm"><b>' + esc(c.name) + (c.new ? '<span class="new">NEW</span>' : "") + (c.source === "huggingface" ? '<span class="src">HF ' + esc(SORT[c.sort]) + "</span>" : "") +
+      "</b><small>" + esc(c.what) + "</small></span>" +
+      '<span class="num"><b>' + starsOf(c) + "</b><small>" + sub + "</small></span>" +
+      '<span class="num eff"><b style="text-transform:capitalize">' + esc(c.effort) + "</b><small>" + (state.topic === "all" ? esc(t.label) : "setup") + "</small></span>" +
+      '<span><span class="vpill ' + esc(c.verdict) + (c.worded ? "" : " quick") + '" title="' + (c.worded ? "Full review" : "Quick card: the full review comes soon") + '">' + VERDICT[c.verdict] + "</span></span></button>";
   }
-  var FOOT = '<p class="foot">Every hour Scout asks GitHub for the newest rising projects and the proven, active ones in twelve topics, reads each README and the files that say how it runs, and an AI model writes the plain lines and a verdict for a small team. Commands come from the project\'s own README or its setup files, never made up; read the code before you run it. Open data: <a href="scout.json">scout.json</a>.</p>';
-  function fact(icon, value, label) { return '<div class="fact"><span class="fi">' + icon + "</span><span><b>" + esc(value) + "</b><small>" + esc(label) + "</small></span></div>"; }
-  var FI = {
-    star: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z"/></svg>',
-    clock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
-    lic: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg>',
-    gear: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>'
-  };
+  var FOOT = '<p class="foot">Scout gathers new and proven projects from GitHub and the trending models, datasets and Spaces on Hugging Face every hour, and never drops them. The hottest get a full review first: an AI model reads each README and the files that say how it runs, and writes the plain lines and a verdict for a small team; the rest show a quick card until their turn. Commands come from the project\'s own README or its files, never made up; read the code before you run it. Open data: <a href="api/feed">api/feed</a> · <a href="feed.xml">RSS</a>.</p>';
+  function drawRows() {
+    var label = state.topic !== "all" ? " · " + topicOf(state.topic).label : "";
+    $("l-count").textContent = ov ? k(total) + (state.q ? " found" : " of " + k(ov.total)) + label : "";
+    var more = rows.length < total;
+    $("list").innerHTML = (lookedUp ? '<p class="note">Looked on GitHub and Hugging Face too: ' + lookedUp + " new " + (lookedUp === 1 ? "project" : "projects") + " added. Their full reviews come within minutes.</p>" : "") +
+      (rows.length ? rows.map(row).join("") + (more ? '<p class="empty" id="more">Loading more…</p>' : FOOT)
+        : '<p class="empty">' + (busy ? "Looking…" : state.q ? "Nothing found, here or on GitHub and Hugging Face. Try other words." : "Nothing matches. Try another filter.") + "</p>");
+  }
+  function query(p) {
+    var q = ["page=" + p, "per=40"];
+    if (state.topic !== "all") q.push("topic=" + encodeURIComponent(state.topic));
+    if (state.source !== "all") q.push("source=" + state.source);
+    if (state.kind !== "all") q.push("kind=" + state.kind);
+    if (state.verdict !== "all") q.push("verdict=" + state.verdict);
+    if (state.q) q.push("q=" + encodeURIComponent(state.q));
+    return "api/feed?" + q.join("&");
+  }
+  function loadRows(reset) {
+    if (reset) { page = 0; rows = []; total = 0; lookedUp = 0; $("list").scrollTop = 0; }
+    else if (busy || rows.length >= total) return;
+    var mine = ++ask_n;
+    busy = true;
+    if (reset) drawRows();
+    fetch(query(page), { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : Promise.reject(); }).then(function (d) {
+      if (mine !== ask_n) return; // a newer filter or search is on its way
+      busy = false;
+      remember(d.items); rows = rows.concat(d.items); total = d.total; page += 1;
+      if (d.looked_up) lookedUp = d.looked_up;
+      if (!sel && wide.matches && rows.length) { sel = (ov && ov.featured && ov.featured[0]) || rows[0]; detail(); }
+      drawRows();
+    }).catch(function () { if (mine === ask_n) { busy = false; $("list").innerHTML = '<p class="empty">Couldn\'t reach Scout just now. Try again in a minute.</p>'; } });
+  }
+  $("list").addEventListener("scroll", function () { if (this.scrollTop + this.clientHeight > this.scrollHeight - 300) loadRows(false); });
+  // on phones the whole page scrolls, so watch the window too
+  addEventListener("scroll", function () { if (!wide.matches && innerHeight + scrollY > document.body.scrollHeight - 400) loadRows(false); }, { passive: true });
+
   function detail() {
     var d = $("detail");
     if (!sel) { d.innerHTML = '<div class="d-body"><p class="empty">Pick a project to see its verdict, both gates and how to try it.</p></div>'; return; }
-    var c = sel;
-    var licNote = c.licence_kind === "open" ? "free to use" : c.licence_kind === "copyleft" ? "share changes" : c.licence_kind === "none" ? "read only" : "check terms";
+    var c = sel, t = topicOf(c.topic), hf = c.source === "huggingface";
+    var licNote = c.licence_kind === "open" ? "free to use" : c.licence_kind === "copyleft" ? "share changes" : c.licence_kind === "none" ? "not stated" : "check terms";
     d.innerHTML =
       '<div class="d-body">' +
-        '<div class="d-top">' + avatar(c) + "<div><h2>" + esc(c.name.split("/")[1]) + "</h2><small>by " + esc(owner(c)) + " · " + esc(c.topic.label) + "</small></div>" +
+        '<div class="d-top">' + avatar(c) + "<div><h2>" + esc(c.name.split("/")[1] || c.name) + "</h2><small>by " + esc(owner(c)) + " · " + esc(t.label) + " · " + (hf ? "Hugging Face " + SORT[c.sort].toLowerCase() : "GitHub") + "</small></div>" +
           '<button type="button" class="iconbtn close" id="d-close" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>' +
-        '<div class="verdict ' + esc(c.verdict) + '"><span class="vpill ' + esc(c.verdict) + '">' + VERDICT[c.verdict] + "</span><p>" + esc(c.reason) + "</p></div>" +
+        '<div class="verdict ' + esc(c.verdict) + '"><span class="vpill ' + esc(c.verdict) + '">' + VERDICT[c.verdict] + (c.worded ? "" : " · quick card") + "</span><p>" + esc(c.reason) +
+          (c.worded ? "" : " The full review comes soon.") + "</p></div>" +
         '<p class="d-what">' + esc(c.what) + (c.who ? " <span>Best for " + esc(c.who.replace(/[.\s]+$/, "")) + ".</span>" : "") + "</p>" +
         '<div class="facts">' +
-          '<div class="fact"><b>★ ' + k(c.stars) + "</b><small>" + (c.week > 0 ? "+" + k(c.week) + " this week" : "stars") + "</small></div>" +
-          '<div class="fact"><b>' + esc(days(c.pushed)) + "</b><small>last update</small></div>" +
+          '<div class="fact"><b>' + starsOf(c) + "</b><small>" + (c.week > 0 ? "+" + k(c.week) + " this week" : unit(c)) + "</small></div>" +
+          (hf ? '<div class="fact"><b>' + (c.params || k(c.downloads)) + "</b><small>" + (c.params ? "parameters" : "downloads") + "</small></div>"
+              : '<div class="fact"><b>' + esc(days(c.pushed)) + "</b><small>last update</small></div>") +
           '<div class="fact"><b>' + esc(c.licence) + "</b><small>" + licNote + "</small></div>" +
-          '<div class="fact"><b style="text-transform:capitalize">' + esc(c.effort) + "</b><small>setup" + (c.lang ? " · " + esc(c.lang) : "") + "</small></div></div>" +
+          '<div class="fact"><b style="text-transform:capitalize">' + esc(c.effort) + "</b><small>setup" + (hf ? (c.task ? " · " + esc(c.task) : "") : c.lang ? " · " + esc(c.lang) : "") + "</small></div></div>" +
         (c.run && c.run.length
           ? '<div class="run"><div class="run-head"><span>Try it locally · ' + esc(c.run_note) + '</span><button type="button" class="mini" id="d-copy">Copy</button></div><pre>' + esc(c.run.join("\n")) + "</pre>" +
             (c.piped ? '<p class="warn">This runs a script downloaded from the internet. Open the link and read it before you run it.</p>' : "") + "</div>"
-          : '<div class="run none"><p>' + esc(c.run_note || "Read it on GitHub.") + "</p></div>") +
+          : '<div class="run none"><p>' + esc(c.run_note || "Read it on " + (hf ? "Hugging Face." : "GitHub.")) + "</p></div>") +
         '<div class="gates">' + (c.business ? '<div class="gate"><b>Business gate</b><p>' + esc(c.business) + "</p></div>" : "") +
           '<div class="gate"><b>Technical gate</b><p>' + esc(c.technical) + "</p></div></div>" +
-        '<div class="d-tags"><span class="d-tag">' + (c.kind === "rising" ? "Rising" : "Proven") + "</span>" + (c.new ? '<span class="d-tag new">New today</span>' : "") + '<span class="d-tag plain">' + esc(LANE[c.topic.lane]) + "</span></div>" +
+        '<div class="d-tags"><span class="d-tag">' + (c.kind === "rising" ? "Rising" : "Proven") + "</span>" + (c.new ? '<span class="d-tag new">New today</span>' : "") + '<span class="d-tag plain">' + esc(LANE[t.lane] || "") + "</span></div>" +
       "</div>" +
       '<div class="d-actions"><button type="button" class="pillbtn" id="d-ask"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>Ask an AI for my project</button>' +
-        '<a class="textbtn" href="' + esc(c.url) + '" target="_blank" rel="noopener noreferrer">GitHub ↗</a></div>';
+        '<a class="textbtn" href="' + esc(c.url) + '" target="_blank" rel="noopener noreferrer">' + (hf ? "Hugging Face" : "GitHub") + " ↗</a></div>";
     $("d-ask").addEventListener("click", function () { ask(c); });
     if ($("d-copy")) $("d-copy").addEventListener("click", function () { copy(c.run.join("\n")); });
     $("d-close").addEventListener("click", closeDetail);
   }
-  function draw() { nav(); stats(); featured(); list(); detail(); }
 
   // ---------- choosing a project ----------
-  function pick(name, open) {
-    sel = items.filter(function (c) { return c.name === name; })[0] || null;
-    try { history.replaceState(null, "", sel ? "#" + sel.name : location.pathname); } catch (e) {}
-    list(); detail();
-    if (open !== false && !wide.matches) { $("detail").classList.add("open"); $("scrim").classList.add("open"); var db = $("detail").querySelector(".d-body"); if (db) db.scrollTop = 0; setTimeout(function () { var b = $("d-close"); if (b) b.focus(); }, 50); }
+  function pick(id, open) {
+    var show = function (c) {
+      sel = c || null;
+      try { history.replaceState(null, "", sel ? "#" + sel.id : location.pathname + location.search); } catch (e) {}
+      document.querySelectorAll('.row[aria-current="true"]').forEach(function (r) { r.setAttribute("aria-current", "false"); });
+      var r = sel && document.querySelector('.row[data-n="' + CSS.escape(sel.id) + '"]'); if (r) r.setAttribute("aria-current", "true");
+      detail();
+      if (sel && open !== false && !wide.matches) { $("detail").classList.add("open"); $("scrim").classList.add("open"); var b = $("detail").querySelector(".d-body"); if (b) b.scrollTop = 0; setTimeout(function () { var x = $("d-close"); if (x) x.focus(); }, 50); }
+    };
+    if (byId[id]) return show(byId[id]);
+    fetch("api/item?id=" + encodeURIComponent(id)).then(function (r) { return r.ok ? r.json() : null; }).then(function (c) { if (c) { remember([c]); show(c); } }).catch(function () {});
   }
   function closeDetail() { $("detail").classList.remove("open"); $("scrim").classList.remove("open"); }
   $("scrim").addEventListener("click", closeDetail);
   addEventListener("keydown", function (e) { if (e.key === "Escape") closeDetail(); });
   $("list").addEventListener("click", function (e) { var b = e.target.closest("[data-n]"); if (b) pick(b.dataset.n); });
   $("feat").addEventListener("click", function (e) { var b = e.target.closest("[data-n]"); if (b) pick(b.dataset.n); });
+  function hashId() { var h = decodeURIComponent((location.hash || "").slice(1)); return !h ? "" : /^(gh|hf|hfd|hfs):/.test(h) ? h : "gh:" + h; }
+  addEventListener("hashchange", function () { var id = hashId(); if (id && (!sel || sel.id !== id)) pick(id); });
 
   // ---------- my project, and the prompt ----------
   function mine() { return store("scout-my-project") || ""; }
@@ -494,20 +534,21 @@ dialog::backdrop { background: rgb(9 9 11 / .55); backdrop-filter: blur(3px); }
   $("dlg2").addEventListener("close", function () { store("scout-my-project", $("myproject2").value.trim()); label(); });
   var asking = null;
   function prompt(c) {
-    var m = $("myproject").value.trim();
+    var m = $("myproject").value.trim(), hf = c.source === "huggingface";
     return [
-      "I'm deciding whether to adopt an open-source project. Please review it for my project and be direct.",
+      "I'm deciding whether to adopt an open-source " + (hf ? "Hugging Face " + SORT[c.sort].toLowerCase() : "project") + ". Please review it for my project and be direct.",
       "",
-      "Repository: " + c.url,
+      (hf ? "Link: " : "Repository: ") + c.url,
       "What it says it does: " + c.what,
-      "Facts: " + c.stars + " stars, " + (c.lang || "mixed languages") + ", " + c.licence + ", created " + c.created + ", last updated " + c.pushed + ".",
+      "Facts: " + c.stars + " " + unit(c) + (hf && c.downloads ? ", " + c.downloads + " downloads" : "") + (c.params ? ", " + c.params + " parameters" : "") +
+        (c.task ? ", " + c.task : "") + (c.lang ? ", " + c.lang : "") + ", " + c.licence + ", created " + c.created + ", last updated " + c.pushed + ".",
       "",
       "My project: " + (m || "[describe your project: what it does, team size, stack, where it runs, who uses it]"),
       "",
       "Please:",
-      "1. Read the repository first: README, docs, open issues and recent commits.",
+      "1. Read it first: " + (hf ? "the model card, its files, and the community discussions." : "README, docs, open issues and recent commits."),
       "2. Business gate: what would it change for my project in time, money, risk or customers? Is the gain real or marginal?",
-      "3. Technical gate: fit with my stack, setup effort, hosting, security, how healthy its maintenance is, and what its licence requires of me.",
+      "3. Technical gate: fit with my stack, setup effort, " + (hf ? "the hardware it needs, " : "") + "hosting, security, how healthy its maintenance is, and what its licence requires of me.",
       "4. Usability: how long to a first working result, and what usually goes wrong.",
       "5. Verdict for my project: Worth it, Maybe, or Not worth it (stay where you are) if the onboarding headache outweighs the benefit. Give the reason in one line.",
       "6. If it is worth it or maybe: the first three steps to try it safely, and how to undo it if it doesn't work out."
@@ -523,40 +564,37 @@ dialog::backdrop { background: rgb(9 9 11 / .55); backdrop-filter: blur(3px); }
   $("myproject").addEventListener("input", function () { store("scout-my-project", this.value); label(); refreshPrompt(); });
   $("copy-prompt").addEventListener("click", function () { copy($("prompt").value); });
 
-  // ---------- filters ----------
-  $("q").addEventListener("input", function () { state.q = this.value.trim(); list(); });
-  [["lanes", "lane"], ["kinds", "kind"], ["verdicts", "verdict"]].forEach(function (p) {
+  // ---------- filters and search ----------
+  var typing = null;
+  $("q").addEventListener("input", function () {
+    var v = this.value.trim();
+    clearTimeout(typing);
+    typing = setTimeout(function () { if (v === state.q) return; state.q = v; loadRows(true); }, 350);
+  });
+  [["sources", "source"], ["kinds", "kind"], ["verdicts", "verdict"]].forEach(function (p) {
     $(p[0]).addEventListener("click", function (e) {
       var b = e.target.closest("button[data-v]"); if (!b) return;
       state[p[1]] = b.dataset.v;
       this.querySelectorAll("button").forEach(function (x) { x.setAttribute("aria-pressed", String(x === b)); });
-      if (p[1] === "lane") featured();
-      list();
+      if (p[1] === "source") featured();
+      loadRows(true);
     });
   });
   $("nav").addEventListener("click", function (e) {
     var b = e.target.closest("button[data-t]"); if (!b) return;
-    state.topic = b.dataset.t; nav(); featured(); list();
+    state.topic = b.dataset.t; nav(); featured(); loadRows(true);
   });
 
-  function load() {
-    fetch("scout.json", { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : Promise.reject(); }).then(function (d) {
-      data = d; flatten();
-      var want = decodeURIComponent((location.hash || "").slice(1));
-      if (!sel || !items.some(function (c) { return c.name === sel.name; })) sel = items.filter(function (c) { return c.name === want; })[0] || null;
-      else sel = items.filter(function (c) { return c.name === sel.name; })[0];
-      if (!sel && wide.matches) { featured(); var f = $("feat").querySelector("[data-n]"); if (f) sel = items.filter(function (c) { return c.name === f.dataset.n; })[0]; }
-      draw();
-      if (want && sel && sel.name === want && !wide.matches) pick(want);
-    }).catch(function () { $("status").textContent = "Couldn't reach Scout just now. Try again in a minute."; });
+  function loadOverview() {
+    return fetch("api/overview", { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : Promise.reject(); }).then(function (d) {
+      ov = d; nav(); stats(); featured();
+    }).catch(function () { $("kpis").textContent = "Couldn't reach Scout just now. Try again in a minute."; });
   }
-  // a shared link (#owner/name) opens that project, also when only the link's # part changes
-  addEventListener("hashchange", function () {
-    var want = decodeURIComponent((location.hash || "").slice(1));
-    if (want && (!sel || sel.name !== want) && items.some(function (c) { return c.name === want; })) pick(want);
+  loadOverview().then(function () {
+    loadRows(true);
+    var id = hashId(); if (id) pick(id, !wide.matches);
   });
-  load();
-  setInterval(load, 10 * 60 * 1000);
+  setInterval(loadOverview, 10 * 60 * 1000);
   setInterval(stats, 60 * 1000);
 
 })();
