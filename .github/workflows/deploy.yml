@@ -28,7 +28,7 @@ jobs:
       - name: Scripts parse
         run: |
           bash -n deploy/deploy.sh
-          python3 -m py_compile tophub.py newsletter.py
+          python3 -m py_compile tophub.py newsletter.py insights.py
       - name: Rules behave
         run: python3 test_tophub.py
 

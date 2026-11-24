@@ -4,6 +4,7 @@ name: Ops
 # `gh workflow run ops.yml -f task=first-briefing`). Same server and secrets as the deploy; nothing is rebuilt.
 #   first-briefing: the admins' own first briefing now (NEXTFIT_ADMIN_EMAILS), through the normal delivery path
 #   briefings:      one pass of the delivery path for everyone due, now
+#   preview-briefing: each admin gets a preview of their next edition, marked [Preview], not recorded as delivered
 on:
   workflow_dispatch:
     inputs:
@@ -11,7 +12,7 @@ on:
         description: What to run
         required: true
         type: choice
-        options: [first-briefing, briefings]
+        options: [preview-briefing, first-briefing, briefings]
 
 concurrency:
   group: deploy

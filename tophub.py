@@ -1415,6 +1415,8 @@ if __name__ == "__main__":
         ThreadingHTTPServer(("0.0.0.0", int(os.environ.get("PORT", "8080"))), Handler).serve_forever()
     elif sys.argv[1:] == ["first-briefing"]:  # the admins' own first briefing, now (the ops workflow runs this)
         print(json.dumps(newsletter().first_briefing(), indent=1))
+    elif sys.argv[1:] == ["preview-briefing"]:  # the admins get a preview of their next edition (not recorded)
+        newsletter().preview_briefing()
     elif sys.argv[1:] == ["briefings"]:  # one pass of the delivery path, now
         print(json.dumps(newsletter().run_briefings(), indent=1))
     elif sys.argv[1:] == ["once"]:

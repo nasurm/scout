@@ -915,6 +915,7 @@ addEventListener("DOMContentLoaded", function () {
       d.addEventListener("toggle", function () {
         if (!d.open || d.dataset.loaded) return;
         d.dataset.loaded = "1";
+        signal("topic", { topic: d.dataset.cat });
         var body = d.querySelector(".cat-body"), id = d.dataset.cat, tp = topicOf(id);
         body.innerHTML = '<p class="empty" style="padding:14px 0">' + t("more") + "</p>";
         fetch("api/feed?topic=" + encodeURIComponent(id) + "&per=10", { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : Promise.reject(); }).then(function (x) {
@@ -926,7 +927,7 @@ addEventListener("DOMContentLoaded", function () {
   }
   $("list").addEventListener("click", function (e) {
     var b = e.target.closest("[data-all]"); if (!b) return;
-    state.topic = b.dataset.all; nav(); featured(); syncFilters(); loadRows(true); scrollTo(0, 0);
+    state.topic = b.dataset.all; signal("topic", { topic: state.topic }); nav(); featured(); syncFilters(); loadRows(true); scrollTo(0, 0);
   });
   wide.addEventListener("change", function () { if (ov) loadRows(true); });
   function drawRows() {
@@ -1113,6 +1114,7 @@ addEventListener("DOMContentLoaded", function () {
       if (!c) return;
       if (!document.body.classList.contains("viewing")) listScroll = wide.matches ? $("list-wrap").scrollTop : scrollY;
       sel = c;
+      signal("view", { item: c.id });
       try {
         if (push === false) history.replaceState({ p: c.id }, "", "#" + c.id);
         else history.pushState({ p: c.id }, "", "#" + c.id);
@@ -1238,6 +1240,7 @@ addEventListener("DOMContentLoaded", function () {
   });
   $("f-topic").addEventListener("change", function () {
     state.topic = this.value;
+    if (state.topic !== "all") signal("topic", { topic: state.topic });
     if (state.q) { state.q = ""; $("q").value = ""; }
     nav(); featured(); syncFilters(); if (document.body.classList.contains("viewing")) leave(); loadRows(true);
   });
@@ -1254,6 +1257,7 @@ addEventListener("DOMContentLoaded", function () {
   $("nav").addEventListener("click", function (e) {
     var b = e.target.closest("button[data-t]"); if (!b) return;
     state.topic = b.dataset.t;
+    if (state.topic !== "all") signal("topic", { topic: state.topic });
     if (state.q) { state.q = ""; $("q").value = ""; }  // a topic shows the whole topic, not the old search inside it
     nav(); featured(); syncFilters(); if (document.body.classList.contains("viewing")) leave(); loadRows(true);
   });
@@ -1277,10 +1281,19 @@ addEventListener("DOMContentLoaded", function () {
     $("why").onclose = function () { if ($("why").returnValue === "save") send(pick, $("why-note").value.trim()); };
     $("why").returnValue = ""; $("why").showModal();
   }
+  // what a known person does here (signed in, or arriving from their own briefing): a visit, a project opened, a topic
+  // explored. Nothing is sent for anyone else; the server counts each once per half hour.
+  function signal(kind, extra) {
+    if (!me || !me.track) return;
+    var b = { kind: kind }; for (var x in extra || {}) b[x] = extra[x];
+    try { post("api/track", b).catch(function () {}); } catch (e) {}
+  }
   function beacon(kind) { post("api/onboarding/event", { kind: kind }).catch(function () {}); }
   fetch("api/me", { cache: "no-store", credentials: "same-origin" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
     if (!d) return;
     me = d;
+    signal("visit");
+    if (sel && document.body.classList.contains("viewing")) signal("view", { item: sel.id });  // a briefing link opened this project before we knew
     ["acct-d", "acct-m"].forEach(function (id) {
       var a = $(id);
       a.classList.toggle("on", !!d.signed_in);

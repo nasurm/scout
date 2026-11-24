@@ -43,6 +43,7 @@ services:
       - ../tophub.py:/app/tophub.py:ro
       - ../index.html:/app/index.html:ro
       - ../newsletter.py:/app/newsletter.py:ro
+      - ../insights.py:/app/insights.py:ro
       - ../account.html:/app/account.html:ro
       - ../admin.html:/app/admin.html:ro
       - ../brand:/app/brand:ro

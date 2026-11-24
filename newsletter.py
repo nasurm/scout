@@ -31,9 +31,18 @@ OUTBOX = os.path.join(hub.STATE, "outbox")
 PERSONAS = ("vibecoder", "developer", "founder", "explorer")
 LEVELS = ("simple", "practical", "technical")
 FREQ_DAYS = {"daily": 1, "weekly": 7, "monthly": 30}
-MAX_ITEMS = {"daily": 4, "weekly": 6, "monthly": 8}   # at most; an edition carries only what qualifies
+MAX_ITEMS = {"daily": 3, "weekly": 5, "monthly": 6}   # at most; an edition carries only what qualifies, never padded
 ACTIONS = ("saved", "tried", "using", "not_relevant", "cleared")
 REASONS = ("wrong_topic", "too_advanced", "too_basic", "not_useful", "have_alternative")
+UNSUB_REASONS = ("too_often", "not_relevant", "too_basic", "too_advanced", "other")
+
+# What people do, weighed by how much it says about them. A click or a view is a light signal; coming back to a topic,
+# saving, trying and adopting say much more; "not relevant" counts against. Each signal counts once per project (or
+# topic) per day, so repeated clicks or reloads never inflate it.
+SIGNAL = {"click": 1.0, "view": 1.0, "topic": 1.5, "saved": 3.0, "tried": 4.0, "using": 5.0, "not_relevant": -3.0}
+WRONG_TOPIC = -4.0
+TRACK_KINDS = ("visit", "view", "topic")   # what the site reports, only for signed-in subscribers or a briefing's arrival
+ARRIVAL_MIN = 30                            # minutes a briefing click keeps attributing what happens next on the site
 NEW_DAYS = 30            # "genuinely new": first discovered by Nextfit in the last 30 days
 PENDING_DAYS = 7         # an address that never confirmed is forgotten after a week
 
@@ -86,8 +95,9 @@ CREATE INDEX IF NOT EXISTS feedback_sub ON feedback(subscriber_id, item_id, id);
 CREATE INDEX IF NOT EXISTS feedback_at ON feedback(created_at);
 CREATE TABLE IF NOT EXISTS events (
   id INTEGER PRIMARY KEY, at TEXT NOT NULL, kind TEXT NOT NULL,  -- invite_shown | invite_dismissed | flow_started (no
-  subscriber_id INTEGER, item_id TEXT, detail TEXT               -- subscriber: anonymous counts) | signup | subscribe |
-);                                                              -- unsubscribe | prefs | frequency | click
+  subscriber_id INTEGER, item_id TEXT, detail TEXT               -- subscriber: anonymous counts) | register | signup (email
+);                                                              -- verified) | onboarded | subscribe | unsubscribe | prefs |
+                                                                -- frequency | click | visit | view | topic (detail: topic id)
 CREATE INDEX IF NOT EXISTS events_at ON events(kind, at);
 CREATE INDEX IF NOT EXISTS events_sub ON events(subscriber_id, at);
 CREATE TABLE IF NOT EXISTS admin_log (
@@ -99,6 +109,10 @@ CREATE TABLE IF NOT EXISTS admin_log (
 def setup():
     with hub.lock:
         hub.db().executescript(SCHEMA)
+        for table in ("events", "feedback"):  # which briefing an event or a mark came from (added after the first release)
+            if "briefing_id" not in {r["name"] for r in hub.db().execute(f"PRAGMA table_info({table})")}:
+                hub.db().execute(f"ALTER TABLE {table} ADD COLUMN briefing_id INTEGER")
+        hub.db().execute("CREATE INDEX IF NOT EXISTS events_kind_sub ON events(subscriber_id, kind, at)")
         hub.db().commit()
 
 
@@ -241,7 +255,11 @@ def send_mail(to, subject, html_body, text, headers=None):
                 s.send_message(m)
             return True, ""
         return False, "no email provider configured"
+    except smtplib.SMTPRecipientsRefused:
+        return False, "bounced: the address was refused"
     except urllib.error.HTTPError as e:
+        if e.code == 422:
+            return False, "bounced: the address was refused"
         return False, f"{via} HTTP {e.code}"
     except Exception as e:
         return False, f"{via} {type(e).__name__}"
@@ -270,9 +288,9 @@ def clean_prefs(p):
     return out
 
 
-def event(kind, sid=None, item_id=None, detail=None, at=None):
-    db().execute("INSERT INTO events(at, kind, subscriber_id, item_id, detail) VALUES(?,?,?,?,?)",
-                 (at or now_iso(), kind, sid, item_id, json.dumps(detail) if isinstance(detail, (dict, list)) else detail))
+def event(kind, sid=None, item_id=None, detail=None, at=None, briefing_id=None):
+    db().execute("INSERT INTO events(at, kind, subscriber_id, item_id, detail, briefing_id) VALUES(?,?,?,?,?,?)",
+                 (at or now_iso(), kind, sid, item_id, json.dumps(detail) if isinstance(detail, (dict, list)) else detail, briefing_id))
 
 
 def subscriber(sid):
@@ -307,16 +325,19 @@ def apply_prefs(sid, prefs, actor_event=True):
             sets += ["newsletter=0", "unsubscribed_at=?"]; args.append(t)
             event("unsubscribe", sid)
     db().execute(f"UPDATE subscribers SET {', '.join(sets)} WHERE id=?", args + [sid])
-    if actor_event and any(k in prefs for k in ("persona", "interests", "level")):
-        event("prefs", sid, detail={k: prefs[k] for k in ("persona", "interests", "level") if k in prefs})
+    if actor_event:
+        before = {"persona": s["persona"], "interests": json.loads(s["interests"] or "[]"), "level": s["level"]}
+        changed = {k: {"from": before[k], "to": prefs[k]} for k in ("persona", "interests", "level") if k in prefs and prefs[k] != before[k]}
+        if changed:
+            event("prefs", sid, detail=changed)
 
 
-def unsubscribe(sid, how):
+def unsubscribe(sid, how, reason=None):
     with hub.lock:
         s = subscriber(sid)
         if s and s["newsletter"]:
             db().execute("UPDATE subscribers SET newsletter=0, unsubscribed_at=?, updated_at=? WHERE id=?", (now_iso(), now_iso(), sid))
-            event("unsubscribe", sid, detail=how)
+            event("unsubscribe", sid, detail={"how": how, "reason": reason if reason in UNSUB_REASONS else None})
         db().commit()
     return bool(s)
 
@@ -343,7 +364,8 @@ def request_code(email, prefs, addr):
                      (email, code_hash(email, code), t + 600, t, json.dumps(clean_prefs(prefs)) if prefs else None,
                       t if fresh else row["window_start"], 1 if fresh else row["sent"] + 1))
         if not db().execute("SELECT 1 FROM subscribers WHERE email=?", (email,)).fetchone():
-            db().execute("INSERT INTO subscribers(email, created_at) VALUES(?,?)", (email, now_iso()))  # pending until confirmed
+            cur = db().execute("INSERT INTO subscribers(email, created_at) VALUES(?,?)", (email, now_iso()))  # pending until confirmed
+            event("register", cur.lastrowid)
         db().commit()
     spaced = code[:3] + " " + code[3:]
     if not mail_via():
@@ -385,6 +407,8 @@ def verify_code(email, code):
         prefs = json.loads(row["prefs"]) if row["prefs"] else {}
         if prefs:
             apply_prefs(s["id"], prefs, actor_event=not new)
+            if new and any(k in prefs for k in ("persona", "interests", "level", "newsletter")):
+                event("onboarded", s["id"], detail={k: prefs[k] for k in ("persona", "level", "frequency") if k in prefs})
         db().commit()
     return s["id"], new
 
@@ -405,7 +429,7 @@ def item_states(sid):
     return {r["item_id"]: r for r in rows}
 
 
-def record_feedback(sid, item_id, action, reason=None, note=None, via="account"):
+def record_feedback(sid, item_id, action, reason=None, note=None, via="account", briefing_id=None):
     if action not in ACTIONS or not db().execute("SELECT 1 FROM items WHERE id=?", (item_id,)).fetchone():
         return False
     if action == "not_relevant":
@@ -414,34 +438,78 @@ def record_feedback(sid, item_id, action, reason=None, note=None, via="account")
     else:
         reason = note = None
     with hub.lock:
-        db().execute("INSERT INTO feedback(subscriber_id, item_id, created_at, action, reason, note, via) VALUES(?,?,?,?,?,?,?)",
-                     (sid, item_id, now_iso(), action, reason, note, via))
+        db().execute("INSERT INTO feedback(subscriber_id, item_id, created_at, action, reason, note, via, briefing_id) VALUES(?,?,?,?,?,?,?,?)",
+                     (sid, item_id, now_iso(), action, reason, note, via, briefing_id))
         db().commit()
     return True
 
 
+def observed(sid):
+    """What this person's behaviour says about each topic, from stored events and marks (facts, not guesses):
+    {topic: {"score", "items" (projects with a positive signal), "strong" (saved / tried / using), "wrong_topic", "days"}}.
+    Clicks, views and topic visits count once per project (or topic) per day; marks count by their latest state."""
+    out = {}
+
+    def at(tp):
+        return out.setdefault(tp, {"score": 0.0, "items": set(), "strong": 0, "wrong_topic": 0, "days": set()})
+    seen = set()
+    for r in db().execute("""SELECT e.kind, e.item_id, e.detail, substr(e.at, 1, 10) day, i.topic FROM events e
+                             LEFT JOIN items i ON i.id = e.item_id
+                             WHERE e.subscriber_id=? AND e.kind IN ('click', 'view', 'topic') ORDER BY e.id DESC LIMIT 2000""", (sid,)):
+        tp = r["detail"] if r["kind"] == "topic" else r["topic"]
+        key = (r["kind"] == "topic", r["item_id"] or tp, r["day"])
+        if not tp or tp not in hub.TOPIC or key in seen:
+            continue
+        seen.add(key)
+        o = at(tp)
+        o["score"] += SIGNAL[r["kind"]]
+        o["days"].add(r["day"])
+        if r["item_id"]:
+            o["items"].add(r["item_id"])
+    states = item_states(sid)
+    if states:
+        topics = {r["id"]: r["topic"] for r in db().execute(f"SELECT id, topic FROM items WHERE id IN ({','.join('?' * len(states))})", list(states))}
+        for iid, f in states.items():
+            tp = topics.get(iid)
+            if not tp or f["action"] == "cleared":
+                continue
+            o = at(tp)
+            if f["action"] == "not_relevant":
+                o["score"] += WRONG_TOPIC if f["reason"] == "wrong_topic" else SIGNAL["not_relevant"]
+                o["wrong_topic"] += f["reason"] == "wrong_topic"
+            else:
+                o["score"] += SIGNAL[f["action"]]
+                o["strong"] += 1
+                o["items"].add(iid)
+    for o in out.values():
+        o["items"], o["days"] = len(o["items"]), len(o["days"])
+        o["score"] = round(o["score"], 1)
+    return out
+
+
+def emerging(obs, declared):
+    """Topics the person did not pick but keeps choosing: a strong mark and positive signals on two projects or more.
+    An inference, shown as one; it widens the next briefing a little and never changes what they declared."""
+    return {tp for tp, o in obs.items() if tp not in declared and o["score"] >= 5 and o["items"] >= 2 and o["strong"] >= 1}
+
+
 def taste(sid):
-    """What this subscriber's feedback says, as small nudges per topic and per setup effort. Never touches the review."""
-    topic, effort = {}, {}
-    for r in db().execute("""SELECT f.action, f.reason, i.topic, i.card FROM feedback f JOIN items i ON i.id=f.item_id
-                             WHERE f.subscriber_id=? ORDER BY f.id DESC LIMIT 300""", (sid,)):
-        tp = r["topic"]
-        ef = (json.loads(r["card"]) if r["card"] else {}).get("effort") or ""
-        if r["action"] in ("tried", "using", "saved"):
-            topic[tp] = topic.get(tp, 0) + 0.4
-        elif r["action"] == "not_relevant":
-            if r["reason"] == "wrong_topic":
-                topic[tp] = topic.get(tp, 0) - 1.0
-            elif r["reason"] in ("not_useful", None):
-                topic[tp] = topic.get(tp, 0) - 0.4
-            elif r["reason"] == "have_alternative":
-                topic[tp] = topic.get(tp, 0) - 0.2
-            elif r["reason"] == "too_advanced":
-                effort["hard"] = effort.get("hard", 0) - 1.0
-                effort["medium"] = effort.get("medium", 0) - 0.3
-            elif r["reason"] == "too_basic":
-                effort["easy"] = effort.get("easy", 0) - 1.0
-    return {k: max(-3, min(2, v)) for k, v in topic.items()}, {k: max(-3, min(1, v)) for k, v in effort.items()}
+    """Nudges for matching, from the combination of signals: per topic, per setup effort, the topics to leave out
+    ("wrong topic" said twice or more) and the topics they seem to be growing into. Never touches the review."""
+    obs = observed(sid)
+    by_topic = {tp: max(-3.0, min(2.0, o["score"] * 0.15)) for tp, o in obs.items()}
+    effort = {}
+    for r in db().execute("""SELECT f.reason FROM feedback f JOIN (SELECT item_id, MAX(id) m FROM feedback WHERE subscriber_id=? GROUP BY item_id) x
+                             ON f.id = x.m WHERE f.action='not_relevant'""", (sid,)):
+        if r["reason"] == "too_advanced":
+            effort["hard"] = effort.get("hard", 0) - 1.0
+            effort["medium"] = effort.get("medium", 0) - 0.3
+        elif r["reason"] == "too_basic":
+            effort["easy"] = effort.get("easy", 0) - 1.0
+    s = subscriber(sid)
+    declared = set(json.loads(s["interests"] or "[]")) if s else set()
+    left_out = {tp for tp, o in obs.items() if o["wrong_topic"] >= 2}
+    return by_topic, {k: max(-3.0, min(1.0, v)) for k, v in effort.items()}, left_out, emerging(obs, declared)
 
 
 # ---------- matching ----------
@@ -460,38 +528,71 @@ def qualifying(at=None):
     return out
 
 
+VARIANT = re.compile(r"[-_.](gguf|ggml|awq|gptq|mlx|exl2|onnx|openvino|fp8|fp16|bf16|int4|int8|nf4|[2-8]bit|q[2-8](_k(_[msl])?)?|"
+                     r"uncensored|abliterated|instruct|it|chat|hf|dpo|sft|i1|imatrix)$", re.I)
+
+
+def family(it):
+    """What makes two catalog entries the same discovery: for Hugging Face, the model's base name without its formats and
+    quantisations (whoever published it); for GitHub, the repository itself."""
+    if it["source"] != "huggingface":
+        return it["id"]
+    name = it["name"].split("/")[-1].lower()
+    while True:
+        new = VARIANT.sub("", name)
+        if new == name:
+            return "hf:" + name
+        name = new
+
+
 def relevance(s, r, it, tastes):
-    """How well a qualifying project matches this subscriber, or None when it does not match at all."""
+    """How well a qualifying project matches this subscriber, or None when it does not match at all. Their declared
+    interests decide; a topic they keep choosing without having picked it may come in too (and is said so)."""
     interests = json.loads(s["interests"] or "[]")
     leaning = PERSONA_TOPICS.get(s["persona"] or "", ())
-    if interests and r["topic"] not in interests:
+    by_topic, by_effort, left_out, growing = tastes
+    tp = r["topic"]
+    if tp in left_out:
         return None
-    if not interests and leaning and r["topic"] not in leaning:
+    if interests and tp not in interests and tp not in growing:
         return None
-    by_topic, by_effort = tastes
-    if by_topic.get(r["topic"], 0) <= -2:  # they said "wrong topic" about this topic more than once
+    if not interests and leaning and tp not in leaning and tp not in growing:
         return None
-    score = (r["score"] or 0) + (1.0 if r["topic"] in leaning else 0)
+    score = (r["score"] or 0) + (1.0 if tp in leaning else 0)
     score += PERSONA_EFFORT.get(s["persona"] or "", {}).get(it["effort"], 0)
-    score += by_topic.get(r["topic"], 0) + by_effort.get(it["effort"], 0)
+    score += by_topic.get(tp, 0) + by_effort.get(it["effort"], 0)
     return round(score, 3)
 
 
 def pick_for(s, pool=None, at=None):
-    """The projects for this subscriber's next edition, best first: new to them, not acted on, matching their interests."""
+    """The discoveries for this subscriber's next edition, best first: new to them (no project, and no other format of
+    a project, sent before), not acted on, matching what they said and what they do. Each carries why it is there and
+    the other formats of the same project in the pool."""
     pool = pool if pool is not None else qualifying(at)
-    gone = {r["item_id"] for r in db().execute("SELECT item_id FROM recommendations WHERE subscriber_id=?", (s["id"],))}
-    gone |= {r["item_id"] for r in db().execute("SELECT DISTINCT item_id FROM feedback WHERE subscriber_id=?", (s["id"],))}
+    sent = db().execute("""SELECT i.id, i.name, i.source FROM recommendations r JOIN items i ON i.id = r.item_id
+                           WHERE r.subscriber_id=?""", (s["id"],)).fetchall()
+    gone = {r["id"] for r in sent} | {r["item_id"] for r in db().execute("SELECT DISTINCT item_id FROM feedback WHERE subscriber_id=?", (s["id"],))}
+    gone_families = {family(r) for r in sent}
     tastes = taste(s["id"])
-    scored = []
+    interests = set(json.loads(s["interests"] or "[]"))
+    best = {}
+    variants = {}
     for r, it in pool:
-        if r["id"] in gone:
+        fam = family(it)
+        if r["id"] in gone or fam in gone_families:
             continue
         rel = relevance(s, r, it, tastes)
-        if rel is not None:
-            scored.append((rel, it))
-    scored.sort(key=lambda x: -x[0])
-    return scored[:MAX_ITEMS.get(s["frequency"] or "weekly", 6)]
+        if rel is None:
+            continue
+        variants.setdefault(fam, []).append(it)
+        if fam not in best or rel > best[fam][0]:
+            best[fam] = (rel, it)
+    picks = sorted(best.values(), key=lambda x: -x[0])[:MAX_ITEMS.get(s["frequency"] or "weekly", 5)]
+    for rel, it in picks:
+        fam = family(it)
+        it["_variants"] = [v["name"] for v in variants[fam] if v["id"] != it["id"]]
+        it["_why"] = "growing" if it["topic"] in tastes[3] else "declared" if it["topic"] in interests else "persona"
+    return picks
 
 
 EFFORT_EN = {"easy": "Easy to set up", "medium": "Some setup", "hard": "A serious setup"}
@@ -549,14 +650,16 @@ SOURCE_EN = {"github": "GitHub", "huggingface": "Hugging Face"}
 
 
 def why_you(s, it):
-    """One honest line on why this project is in this person's briefing."""
-    interests = json.loads(s["interests"] or "[]")
+    """Why a group of discoveries is in this person's briefing, said once per topic, never on every item."""
     topic = hub.TOPIC[it["topic"]][2]
-    if it["topic"] in interests:
-        return f"You follow {topic}"
-    if it["topic"] in PERSONA_TOPICS.get(s["persona"] or "", ()):
-        return f"A {topic} pick for {PERSONA_EN[s['persona']]}"
-    return f"New in {topic}"
+    why = it.get("_why")
+    if why == "growing":
+        return f"You've been exploring {topic} lately"
+    if why == "declared" or it["topic"] in json.loads(s["interests"] or "[]"):
+        return f"{topic}, which you follow"
+    if s["persona"] in PERSONA_EN:
+        return f"{topic}, popular with {PERSONA_EN[s['persona']]}"
+    return topic
 
 
 def short(n):
@@ -564,124 +667,114 @@ def short(n):
     return f"{n / 1e6:.1f}M" if n >= 1e6 else f"{n / 1000:.1f}k".replace(".0k", "k") if n >= 1000 else str(n)
 
 
+def teaser(txt, n=150):
+    """The first sentence of the review, cut at a word: enough to be curious, not the review itself."""
+    t = first_sentence(txt or "").strip()
+    return t if len(t) <= n else t[:n].rsplit(" ", 1)[0].rstrip(",;:") + "…"
+
+
 def render(s, picks, bid):
-    """The briefing as an email: built from tables and inline styles so it holds up in Gmail, Outlook and Apple Mail,
-    on a phone and on a desktop. Light, calm, one accent colour; every word of each project comes from its review."""
+    """The briefing: a short, personal invitation. Each discovery gets a name, what it does in a sentence, why it may
+    matter to this person, its verdict, and one clear way to the full review on Nextfit. The review itself (fit,
+    confidence, setup, health, commands) stays on the site. Tables and inline styles, so it holds up in every mail app."""
     e = html.escape
     level = s["level"] or "practical"
     freq = s["frequency"] or "weekly"
     period = {"daily": "today", "weekly": "this week", "monthly": "this month"}[freq]
-    edition = {"daily": "Daily", "weekly": "Weekly", "monthly": "Monthly"}[freq] + " briefing"
-    d = hub.now()
-    today = f"{d.day} {d.strftime('%b %Y')}"
     unsub = f"{hub.SITE}/unsubscribe?t={token({'s': s['id'], 'a': 'unsub'})}"
     manage = f"{hub.SITE}/account"
-    interests = json.loads(s["interests"] or "[]")
-    profile = " · ".join(x for x in (
-        (s["persona"] or "").capitalize().replace("Explorer", "Curious explorer"),
-        ", ".join(hub.TOPIC[t][2] for t in interests[:3]) + (f" +{len(interests) - 3}" if len(interests) > 3 else "") if interests and len(interests) < len(hub.TOPICS) else "All topics",
-        LEVEL_EN.get(level, "") + " explanations") if x)
-    ink, ink2, muted, line, soft, accent, green, greenbg = "#111827", "#364152", "#667085", "#E3E8F0", "#F4F6FA", "#2563EB", "#13834F", "#EAF7EF"
+    ink, ink2, muted, line, bg, accent, green, greenbg = "#111827", "#364152", "#667085", "#E6EAF0", "#F4F6FA", "#2563EB", "#13834F", "#EAF7EF"
     font = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif"
-    mono = "'SFMono-Regular',Menlo,Consolas,monospace"
+    who = {"vibecoder": "a vibecoder", "developer": "a developer", "founder": "a founder", "explorer": "a curious explorer"}.get(s["persona"] or "", "you")
 
-    def chip(text, fg=ink2, bg=soft):
-        return f'<span style="display:inline-block;font-size:11px;font-weight:700;color:{fg};background:{bg};border-radius:6px;padding:3px 8px;margin:0 4px 4px 0">{e(text)}</span>'
+    def go(it):
+        return f"{hub.SITE}/go?t={token({'s': s['id'], 'i': it['id'], 'b': bid}, 365)}"
 
-    def link(a, it):
-        return f"{hub.SITE}/account?act={token({'s': s['id'], 'i': it['id'], 'a': a}, 90)}"
+    def act(it, a):
+        return f"{hub.SITE}/account?act={token({'s': s['id'], 'i': it['id'], 'a': a, 'b': bid}, 90)}"
 
-    def card(n, rel, it, top):
-        go = f"{hub.SITE}/go?t={token({'s': s['id'], 'i': it['id'], 'b': bid}, 365)}"
-        name = it["name"].split("/", 1)[-1] if it["source"] == "github" else it["name"]
-        owner = it["name"].split("/", 1)[0]
-        facts = " · ".join(x for x in (
-            ("★ " if it["source"] == "github" else "♥ ") + short(it["stars"]),
-            it.get("lang") or it.get("task") or "", it.get("licence") or "") if x)
-        details = ""
-        for k, v in explain(it, level)[1:]:
-            if k == "Try it":
-                details += (f'<tr><td style="padding:10px 0 0"><div style="font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:{muted};margin:0 0 6px">Try it</div>'
-                            f'<div style="background:#0F141D;color:#E5E9F2;border-radius:10px;padding:10px 12px;font:12px/1.6 {mono};white-space:pre-wrap;word-break:break-all">{e(v)}</div></td></tr>')
-            else:
-                details += (f'<tr><td style="padding:8px 0 0;font-size:14px;line-height:1.55;color:{ink2}">'
-                            f'<span style="color:{muted};font-weight:700">{e(k)}</span>&nbsp; {e(v)}</td></tr>')
-        actions = " &nbsp;·&nbsp; ".join(f'<a href="{link(a, it)}" style="color:{muted};text-decoration:none;font-weight:600">{lbl}</a>' for a, lbl in (
-            ("saved", "Save for later"), ("tried", "Tried"), ("using", "Already using"), ("not_relevant", "Not relevant")))
-        label = "Top pick" if top else f"{n:02d}"
-        border = f"2px solid {accent}" if top else f"1px solid {line}"
+    def card(it, first):
+        hf = it["source"] == "huggingface"
+        name = it["name"].split("/", 1)[-1]
+        bits = [("♥ " if hf else "★ ") + short(it["stars"]) + (" likes" if hf else " stars")]
+        if it.get("week"):
+            bits.append(f"+{short(it['week'])} this week")
+        if level != "simple":
+            bits.append({"easy": "easy to try", "medium": "some setup", "hard": "serious setup"}.get(it["effort"], ""))
+        if level == "technical":
+            bits.append(it.get("params") and f"{it['params']} params" or it.get("lang") or it.get("task") or "")
+        meta = " · ".join(b for b in bits if b)
+        matters = teaser(it.get("who") or "", 110)
+        variants = it.get("_variants") or []
+        also = (f'<div style="font-size:12.5px;color:{muted};padding:8px 0 0">Also out as {len(variants)} other format{"s" if len(variants) > 1 else ""} '
+                f'(like {e(variants[0].split("/")[-1])}): compared on Nextfit.</div>') if variants else ""
         return f'''
-<tr><td style="padding:0 0 16px">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#FFFFFF;border:{border};border-radius:16px">
-<tr><td style="padding:20px 22px 18px">
+<tr><td style="padding:0 0 12px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#FFFFFF;border:1px solid {line};border-radius:16px"><tr><td style="padding:18px 20px">
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
-    <td style="font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:{accent if top else muted}">{label}</td>
-    <td align="right" style="font-size:12px;color:{muted}">{e(why_you(s, it))}</td>
+    <td style="font-size:12px;color:{muted}">{"🤗 Hugging Face" if hf else "GitHub"} · {e(meta)}</td>
+    <td align="right"><span style="display:inline-block;font-size:11px;font-weight:800;color:{green};background:{greenbg};border-radius:999px;padding:3px 9px;white-space:nowrap">Worth it</span></td>
   </tr></table>
-  <div style="padding:10px 0 2px">{chip(hub.TOPIC[it["topic"]][2])}{chip(SOURCE_EN.get(it["source"], it["source"]))}{chip("Worth it", green, greenbg)}</div>
-  <a href="{go}" style="display:block;font-size:{22 if top else 19}px;line-height:1.25;font-weight:800;color:{ink};text-decoration:none;letter-spacing:-.01em">{e(name)}</a>
-  <div style="font-size:12.5px;color:{muted};padding:2px 0 10px">by {e(owner)} · {e(facts)}</div>
-  <div style="font-size:15px;line-height:1.55;color:{ink}">{e(it["what"])}</div>
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0">{details}</table>
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:14px 0 0;background:{greenbg};border-radius:10px"><tr>
-    <td style="padding:10px 12px;font-size:13.5px;line-height:1.5;color:{green}"><b>Why it's worth it:</b> {e(it["reason"])}</td></tr></table>
+  <a href="{go(it)}" style="display:block;padding:8px 0 4px;font-size:{21 if first else 19}px;line-height:1.25;font-weight:800;color:{ink};text-decoration:none;letter-spacing:-.01em">{e(name)}</a>
+  <div style="font-size:15px;line-height:1.5;color:{ink2}">{e(teaser(it["what"]))}</div>
+  {f'<div style="font-size:14px;line-height:1.5;color:{ink};padding:10px 0 0"><span style="color:{accent};font-weight:700">Why it may matter to you:</span> made for {e(matters[0].lower() + matters[1:])}</div>' if matters else ""}
+  {also}
   <table role="presentation" cellpadding="0" cellspacing="0" style="margin:16px 0 0"><tr>
-    <td style="background:{accent if top else ink};border-radius:10px"><a href="{go}" style="display:inline-block;padding:11px 18px;font-size:14px;font-weight:700;color:#FFFFFF;text-decoration:none">Open the review &rarr;</a></td>
+    <td style="background:{accent};border-radius:10px"><a href="{go(it)}" style="display:inline-block;padding:12px 20px;font-size:15px;font-weight:700;color:#FFFFFF;text-decoration:none;white-space:nowrap">Explore this discovery &rarr;</a></td>
   </tr></table>
-  <div style="font-size:12.5px;padding:12px 0 0">{actions}</div>
+  <div style="font-size:12.5px;padding:10px 0 0"><a href="{act(it, 'saved')}" style="color:{muted};text-decoration:none;font-weight:600">Save for later</a>
+    <span style="color:{line}">&nbsp;|&nbsp;</span><a href="{act(it, 'not_relevant')}" style="color:{muted};text-decoration:none;font-weight:600">Not for me</a></div>
 </td></tr></table>
 </td></tr>'''
 
-    cards = "".join(card(n, rel, it, n == 1) for n, (rel, it) in enumerate(picks, 1))
-    toc = "".join(f'<tr><td style="padding:3px 0;font-size:14px;color:{ink2}"><span style="color:{muted};font:12px {mono}">{n:02d}</span>&nbsp;&nbsp;'
-                  f'<b style="color:{ink}">{e(it["name"].split("/", 1)[-1])}</b> <span style="color:{muted}">· {e(hub.TOPIC[it["topic"]][2])}</span></td></tr>'
-                  for n, (rel, it) in enumerate(picks, 1))
-    count = f"{len(picks)} new project{'s' if len(picks) != 1 else ''}"
-    pre = f"{count} judged Worth it {period}, picked for you. Top pick: {picks[0][1]['name'].split('/', 1)[-1]}."
+    # related discoveries sit together under their topic; the reason for the topic is said once
+    groups = []
+    for rel, it in picks:
+        g = next((g for g in groups if g[0] == it["topic"]), None)
+        if not g:
+            g = (it["topic"], why_you(s, it), [])
+            groups.append(g)
+        g[2].append(it)
+    body, first = "", True
+    for topic, why, items in groups:
+        # the topic you follow needs no saying; a reason is shown only when it tells you something (a growing interest, your persona)
+        note = "" if items[0].get("_why") == "declared" else (why.split(",")[-1].strip() if "," in why else why)
+        body += (f'<tr><td style="padding:14px 4px 8px;font-size:12px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:{muted}">'
+                 f'{e(hub.TOPIC[topic][2])}' + (f'<span style="font-weight:600;letter-spacing:0;text-transform:none;color:{accent}"> &nbsp;·&nbsp; {e(note)}</span>' if note else "") + '</td></tr>')
+        for it in items:
+            body += card(it, first)
+            first = False
+    n = len(picks)
+    count = f"{n} discover{'ies' if n != 1 else 'y'}"
+    top = picks[0][1]["name"].split("/", 1)[-1]
+    pre = f"{count} picked for you {period}, starting with {top}."
     html_body = f'''<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light"><title>Nextfit</title></head>
-<body style="margin:0;padding:0;background:{soft};font-family:{font};color:{ink};-webkit-font-smoothing:antialiased">
-<div style="display:none;max-height:0;overflow:hidden;opacity:0">{e(pre)}&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;</div>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:{soft}"><tr><td align="center" style="padding:24px 12px 40px">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px">
-<tr><td style="padding:0 4px 18px">
+<body style="margin:0;padding:0;background:{bg};font-family:{font};color:{ink};-webkit-font-smoothing:antialiased">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0">{e(pre)}&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:{bg}"><tr><td align="center" style="padding:22px 12px 34px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px">
+<tr><td style="padding:0 4px 16px">
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
-    <td><a href="{hub.SITE}" style="text-decoration:none"><img src="{hub.SITE}/brand/logo-light.png" width="96" height="25" alt="Nextfit" style="display:block;border:0;height:25px;width:auto"></a></td>
-    <td align="right" style="font-size:12px;color:{muted}">{edition} · {e(today)}</td>
+    <td><a href="{hub.SITE}" style="text-decoration:none"><img src="{hub.SITE}/brand/logo-light.png" width="92" height="24" alt="Nextfit" style="display:block;border:0;height:24px;width:auto"></a></td>
+    <td align="right" style="font-size:12px;color:{muted}">Your {e(freq)} picks</td>
   </tr></table>
 </td></tr>
-<tr><td style="padding:0 0 16px">
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#0F141D;border-radius:18px"><tr><td style="padding:26px 24px 22px">
-    <div style="font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#6FA1FF">Your briefing</div>
-    <div style="font-size:26px;line-height:1.2;font-weight:800;color:#F5F7FA;letter-spacing:-.02em;padding:8px 0 8px">{e(count)} worth your time {period}.</div>
-    <div style="font-size:14.5px;line-height:1.55;color:#C3CAD6">Every one was discovered by Nextfit in the last 30 days and judged <b style="color:#3FCF8E">Worth it</b> in a full review. Nothing here is filler: when nothing qualifies, there is no briefing.</div>
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:16px 0 0;border-top:1px solid #232B3A"><tr>
-      <td style="padding:12px 0 0;font-size:12.5px;color:#8C96A8">Picked for: <span style="color:#F5F7FA;font-weight:700">{e(profile)}</span></td>
-      <td align="right" style="padding:12px 0 0;font-size:12.5px"><a href="{manage}" style="color:#9DBEFF;text-decoration:none;font-weight:700">Adjust</a></td>
-    </tr></table>
-  </td></tr></table>
+<tr><td style="padding:0 4px 6px">
+  <div style="font-size:24px;line-height:1.25;font-weight:800;letter-spacing:-.02em;color:{ink}">{e(count.capitalize())} for {e(who)}, {e(period)}.</div>
+  <div style="font-size:14.5px;line-height:1.55;color:{ink2};padding:8px 0 0">New on GitHub and Hugging Face, each judged <b style="color:{green}">Worth it</b>. Open one to see Nextfit's full review: how it fits your stack, what setting it up takes, how healthy it is, and how to try it.</div>
 </td></tr>
-{f"""<tr><td style="padding:0 0 16px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#FFFFFF;border:1px solid {line};border-radius:16px"><tr><td style="padding:16px 22px">
-  <div style="font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:{muted};padding:0 0 6px">In this briefing</div>
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0">{toc}</table></td></tr></table></td></tr>""" if len(picks) > 1 else ""}
-{cards}
-<tr><td style="padding:8px 8px 0;font-size:12.5px;line-height:1.65;color:{muted};text-align:center">
-  <b style="color:{ink2}">How Nextfit picks:</b> new projects from GitHub and Hugging Face, read and reviewed by an AI model and checked by rules (no person reviews them), then matched to what you told us. Your “Not relevant” marks make the next one fit better.<br><br>
-  You get this {e(freq)} briefing because you asked for it at nextfit.nassirmajed.sa.<br>
-  <a href="{manage}" style="color:{ink2};font-weight:700">Change topics, level or frequency</a> &nbsp;·&nbsp; <a href="{unsub}" style="color:{ink2};font-weight:700">Unsubscribe</a>
+{body}
+<tr><td style="padding:14px 8px 0;font-size:12px;line-height:1.7;color:{muted};text-align:center">
+  <b style="color:{ink2}">Nextfit</b> · GitHub &amp; Hugging Face in one place. Picked from what you told us and what you explore; “Not for me” makes the next one fit better.<br>
+  <a href="{manage}" style="color:{ink2}">Topics &amp; level</a> &nbsp;·&nbsp; <a href="{manage}" style="color:{ink2}">Frequency</a> &nbsp;·&nbsp; <a href="{unsub}" style="color:{ink2}">Unsubscribe</a>
 </td></tr>
 </table></td></tr></table></body></html>'''
-    texts = []
-    for n, (rel, it) in enumerate(picks, 1):
-        go = f"{hub.SITE}/go?t={token({'s': s['id'], 'i': it['id'], 'b': bid}, 365)}"
-        texts.append(f"{n:02d}. {it['name']} (Worth it) - {why_you(s, it)}\n" + "\n".join((k + ": " if k else "") + v for k, v in explain(it, level)) +
-                     f"\nWhy it's worth it: {it['reason']}\nOpen: {go}\n")
-    text = (f"Nextfit · {edition}\n{count} worth your time {period}. Picked for: {profile}\n\n" + "\n".join(texts) +
-            f"\nChange what you get: {manage}\nUnsubscribe: {unsub}\n")
+    texts = [f"{it['name'].split('/', 1)[-1]} (Worth it)\n{teaser(it['what'])}\nExplore: {go(it)}\n" for rel, it in picks]
+    text = f"Nextfit · {count} for {who}, {period}.\n\n" + "\n".join(texts) + f"\nTopics, level and frequency: {manage}\nUnsubscribe: {unsub}\n"
     headers = {"List-Unsubscribe": f"<{hub.SITE}/api/unsubscribe?t={token({'s': s['id'], 'a': 'unsub'})}>", "List-Unsubscribe-Post": "List-Unsubscribe=One-Click"}
-    top = picks[0][1]["name"].split("/", 1)[-1]
-    subject = f"{top}" + (f" and {len(picks) - 1} more worth your time" if len(picks) > 1 else f": worth your time {period}")
+    subject = f"{top}" + (f", and {n - 1} more discover{'ies' if n > 2 else 'y'} for you" if n > 1 else f": a new discovery for you")
     return subject, html_body, text, headers
 
 
@@ -689,7 +782,7 @@ def run_briefings(at=None, only=None):
     """One pass of the delivery path: each due subscriber gets an edition, a skip (nothing qualified), or a recorded failure."""
     at = at or hub.now()
     pool = qualifying(at)
-    summary = {"sent": 0, "held": 0, "skipped": 0, "failed": 0}
+    summary = {"sent": 0, "held": 0, "skipped": 0, "failed": 0, "bounced": 0}
     with hub.lock:  # forget addresses that never confirmed
         cut = hub.iso(at - timedelta(days=PENDING_DAYS))
         db().execute("DELETE FROM subscribers WHERE confirmed_at IS NULL AND created_at < ?", (cut,))
@@ -723,7 +816,7 @@ def run_briefings(at=None, only=None):
             continue
         if mail_via():
             ok, err = send_mail(fresh["email"], subject, body, text, headers)
-            status = "sent" if ok else "failed"
+            status = "sent" if ok else "bounced" if (err or "").startswith("bounced") else "failed"
         else:
             os.makedirs(OUTBOX, exist_ok=True)
             with open(os.path.join(OUTBOX, f"briefing-{bid}.html"), "w", encoding="utf-8") as f:
@@ -731,13 +824,13 @@ def run_briefings(at=None, only=None):
             status, err = "held", "no email provider configured: written to the outbox, not sent"
         with hub.lock:
             db().execute("UPDATE briefings SET status=?, error=? WHERE id=?", (status, err or None, bid))
-            if status != "failed":  # delivered (or held for delivery): never again to this subscriber
+            if status in ("sent", "held"):  # delivered (or held for delivery): never again to this subscriber
                 db().executemany("INSERT OR IGNORE INTO recommendations(subscriber_id, item_id, briefing_id, created_at, relevance) VALUES(?,?,?,?,?)",
                                  [(s["id"], it["id"], bid, t, rel) for rel, it in picks])
             db().commit()
         summary[status] += 1
-        if status == "failed":
-            print(json.dumps({"evt": "briefing_failed", "briefing": bid, "error": err}), flush=True)
+        if status in ("failed", "bounced"):
+            print(json.dumps({"evt": "briefing_" + status, "briefing": bid, "error": err}), flush=True)
     print(f"nextfit: briefings {summary}", flush=True)
     return summary
 
@@ -763,6 +856,38 @@ def first_briefing():
                 event("subscribe", s["id"], detail="admin")
             db().commit()
         out[s["id"]] = run_briefings(only=s["id"])
+    return out
+
+
+def preview_briefing():
+    """Emails each admin a preview of their next edition, marked as one, without recording it: nothing counts as
+    delivered, so the real next edition is unchanged. When everything new was already sent to them, the preview shows
+    the best current matches anyway, so the design can always be seen."""
+    out = {}
+    pool = qualifying()
+    for email in sorted(admin_emails()):
+        s = db().execute("SELECT * FROM subscribers WHERE email=? AND confirmed_at IS NOT NULL", (email,)).fetchone()
+        if not s:
+            out[email.split("@")[0][:2] + "…"] = "no confirmed account"
+            continue
+        picks = pick_for(s, pool)
+        if not picks:
+            tastes = taste(s["id"])
+            seen, picks = set(), []
+            for r, it in sorted(pool, key=lambda x: -(x[0]["score"] or 0)):
+                if family(it) in seen or relevance(s, r, it, tastes) is None:
+                    continue
+                seen.add(family(it))
+                it["_why"], it["_variants"] = "declared", []
+                picks.append((0, it))
+            picks = picks[:MAX_ITEMS.get(s["frequency"] or "weekly", 5)]
+        if not picks:
+            out[s["id"]] = "nothing qualifies"
+            continue
+        subject, body, text, headers = render(s, picks, None)
+        ok, err = send_mail(email, "[Preview] " + subject, body, text, headers) if mail_via() else (False, "no email provider configured")
+        out[s["id"]] = {"items": len(picks), "sent": ok, "error": err or None}
+    print(json.dumps(out), flush=True)
     return out
 
 
@@ -852,7 +977,7 @@ def metrics(params):
     return {
         "range": {"from": fr, "to": to}, "at": now_t,
         "subscribers": subs, "by_persona": personas, "by_frequency": freqs,
-        "briefings": {"sent": br.get("sent", 0), "held": br.get("held", 0), "skipped": br.get("skipped", 0), "failed": br.get("failed", 0)},
+        "briefings": {"sent": br.get("sent", 0), "held": br.get("held", 0), "skipped": br.get("skipped", 0), "failed": br.get("failed", 0), "bounced": br.get("bounced", 0)},
         "engagement": {
             "delivered": delivered, "clicks": clicks, "clicked_recommendations": clicked_recs, "click_rate": rate(clicked_recs, delivered),
             "saved": fb.get("saved", 0), "tried": fb.get("tried", 0), "using": fb.get("using", 0), "not_relevant": fb.get("not_relevant", 0),
@@ -901,7 +1026,7 @@ def subscriber_detail(sid):
         return None
     names = {}
     tl = []
-    for r in db().execute("SELECT * FROM events WHERE subscriber_id=?", (sid,)):
+    for r in db().execute("SELECT * FROM events WHERE subscriber_id=? ORDER BY id", (sid,)):
         tl.append({"at": r["at"], "kind": r["kind"], "item": r["item_id"], "detail": json.loads(r["detail"]) if r["detail"] and r["detail"][:1] in "{[" else r["detail"]})
     for r in db().execute("SELECT * FROM briefings WHERE subscriber_id=? AND status!='building'", (sid,)):
         items = [x["item_id"] for x in db().execute("SELECT item_id FROM recommendations WHERE briefing_id=?", (r["id"],))]
@@ -914,8 +1039,9 @@ def subscriber_detail(sid):
     for x in tl:
         for iid in ([x["item"]] if x.get("item") else []) + (x.get("items") or []):
             names[iid] = iid.split(":", 1)[-1]
+    import insights
     return {"id": s["id"], **public_sub(s), "status": status_of(s), "created_at": s["created_at"], "confirmed_at": s["confirmed_at"],
-            "last_seen_at": s["last_seen_at"], "timeline": tl, "names": names}
+            "last_seen_at": s["last_seen_at"], "timeline": tl, "names": names, "behaviour": insights.person(sid)}
 
 
 def admin_change(admin, sid, action, value=None):
@@ -948,7 +1074,7 @@ PAGES = {"/account": "account.html", "/unsubscribe": "account.html", "/admin": "
 
 
 def handles(path):
-    return path in PAGES or path == "/go" or path.startswith(("/api/me", "/api/auth/", "/api/admin", "/api/unsubscribe", "/api/onboarding"))
+    return path in PAGES or path == "/go" or path.startswith(("/api/me", "/api/auth/", "/api/admin", "/api/unsubscribe", "/api/onboarding", "/api/track"))
 
 
 class Reply:
@@ -997,6 +1123,48 @@ def session(h):
         return s if s and s["confirmed_at"] else None
     except Exception:
         return None
+
+
+def arrival(h):
+    """(subscriber id, briefing id) while a briefing click's half-hour arrival window is open in this browser, else None."""
+    try:
+        sid, bid, exp, mac = cookies_of(h).get("nf_v", "").split(".")
+        if int(exp) > time.time() and same(mac, sign(f"v|{sid}|{bid}|{exp}")):
+            return int(sid), int(bid) or None
+    except Exception:
+        pass
+    return None
+
+
+def track(h, data):
+    """Stores one of the site's signals (visit, view of a project, a topic explored), attributed to the subscriber and,
+    inside an arrival window, to the briefing. The same signal within 30 minutes counts once; a view right after the
+    briefing click that opened it is that click, not a second signal."""
+    s = session(h)
+    arr = arrival(h)
+    sid = s["id"] if s else arr[0] if arr else None
+    kind = data.get("kind")
+    if not sid or kind not in TRACK_KINDS or limited(f"track:{sid}", 400, 3600):
+        return False
+    item = topic = None
+    if kind == "view":
+        item = str(data.get("item") or "")[:200]
+        if not db().execute("SELECT 1 FROM items WHERE id=?", (item,)).fetchone():
+            return False
+    if kind == "topic":
+        topic = data.get("topic")
+        if topic not in hub.TOPIC:
+            return False
+    since = hub.iso(hub.now() - timedelta(minutes=30))
+    with hub.lock:
+        dup = db().execute("""SELECT 1 FROM events WHERE subscriber_id=? AND at>=? AND (
+                                (kind=? AND COALESCE(item_id,'')=? AND COALESCE(detail,'')=?) OR (?='view' AND kind='click' AND item_id=?))""",
+                           (sid, since, kind, item or "", topic or "", kind, item or "")).fetchone()
+        if dup:
+            return False
+        event(kind, sid, item, topic, briefing_id=arr[1] if arr and arr[0] == sid else None)
+        db().commit()
+    return True
 
 
 def start_session(rep, sid):
@@ -1081,19 +1249,25 @@ def get(h, path, params):
     if path in PAGES:
         with open(os.path.join(HERE, PAGES[path]), "rb") as f:
             return rep.send(200, f.read(), "text/html; charset=utf-8")
-    if path == "/go":  # a briefing's link: count the click, then open the project in the app
+    if path == "/go":  # a briefing's link: count the click, then open the project's full review on Nextfit
         p = read_token(params.get("t"))
         if not p or not p.get("i"):
             return rep.send(302, b"", extra={"Location": "/"})
+        sid, bid = int(p["s"]), p.get("b")
         with hub.lock:
-            db().execute("UPDATE recommendations SET clicked_at=COALESCE(clicked_at, ?) WHERE subscriber_id=? AND item_id=?", (now_iso(), p["s"], p["i"]))
-            event("click", p["s"], p["i"], detail={"briefing": p.get("b")})
+            db().execute("UPDATE recommendations SET clicked_at=COALESCE(clicked_at, ?) WHERE subscriber_id=? AND item_id=?", (now_iso(), sid, p["i"]))
+            last = db().execute("SELECT at FROM events WHERE subscriber_id=? AND kind='click' AND item_id=? ORDER BY id DESC LIMIT 1", (sid, p["i"])).fetchone()
+            if not last or (hub.now() - hub.when(last["at"])).total_seconds() > 60:  # a double click (or a link scanner) counts once
+                event("click", sid, p["i"], briefing_id=bid)
             db().commit()
+        exp = int(time.time() + ARRIVAL_MIN * 60)  # what they do next on the site belongs to this briefing, for half an hour
+        rep.cookie("nf_v", f"{sid}.{bid or 0}.{exp}.{sign(f'v|{sid}|{bid or 0}|{exp}')}", max_age=ARRIVAL_MIN * 60)
         return rep.send(302, b"", extra={"Location": "/#" + urllib.parse.quote(p["i"], safe=":/")})
     s = session(h)
     if path == "/api/me":
         out = {"signed_in": bool(s), "sign_in": sign_in_open(), "dev": DEV and not mail_via(), "topics": topics_out(),
-               "personas": PERSONAS, "levels": LEVELS, "frequencies": list(FREQ_DAYS), "reasons": REASONS}
+               "personas": PERSONAS, "levels": LEVELS, "frequencies": list(FREQ_DAYS), "reasons": REASONS, "unsub_reasons": UNSUB_REASONS,
+               "track": bool(s) or bool(arrival(h))}
         if s:
             out["me"] = public_sub(s)
             out["states"] = {k: v["action"] for k, v in item_states(s["id"]).items() if v["action"] != "cleared"}
@@ -1115,6 +1289,9 @@ def get(h, path, params):
             return rep.send(403, {"error": "forbidden"})
         if path == "/api/admin/metrics":
             return rep.send(200, metrics(params))
+        if path == "/api/admin/insights":
+            import insights
+            return rep.send(200, insights.report(params))
         if path == "/api/admin/subscribers":
             return rep.send(200, subscriber_list(params))
         if path == "/api/admin/subscriber":
@@ -1137,7 +1314,7 @@ def post(h, path, params, addr):
         p = read_token(params.get("t") or data.get("t"))
         if not p or p.get("a") != "unsub":
             return rep.send(400, {"error": "link"})
-        unsubscribe(p["s"], "link")
+        unsubscribe(p["s"], "link", data.get("reason"))
         return rep.send(200, {"ok": True})
     if path == "/api/onboarding/event":  # anonymous counts for the signup conversion rate: no identifier is stored
         kind = data.get("kind")
@@ -1168,9 +1345,11 @@ def post(h, path, params, addr):
         if not p or p.get("a") not in ACTIONS or not p.get("i"):
             return rep.send(400, {"error": "link"})
         action = p["a"]
-        ok = record_feedback(p["s"], p["i"], action, data.get("reason"), data.get("note"), via="email")
+        ok = record_feedback(p["s"], p["i"], action, data.get("reason"), data.get("note"), via="email", briefing_id=p.get("b"))
         it = hub.item(p["i"])
         return rep.send(200 if ok else 400, {"ok": ok, "action": action, "item": mini(it) if it else None})
+    if path == "/api/track":  # the site's signals; only for a signed-in subscriber or a briefing's arrival, never anonymous
+        return rep.send(200, {"ok": track(h, data)})
     s = session(h)
     if not s:
         return rep.send(401, {"error": "sign_in"})
@@ -1180,10 +1359,15 @@ def post(h, path, params, addr):
             prefs["interests"] = []
         with hub.lock:
             apply_prefs(s["id"], prefs)
+            if data.get("onboarding") and not db().execute("SELECT 1 FROM events WHERE subscriber_id=? AND kind='onboarded'", (s["id"],)).fetchone():
+                event("onboarded", s["id"], detail={k: prefs[k] for k in ("persona", "level", "frequency") if k in prefs})
             db().commit()
         return rep.send(200, {"ok": True, "me": public_sub(subscriber(s["id"]))})
     if path == "/api/me/feedback":
-        ok = record_feedback(s["id"], str(data.get("item") or ""), data.get("action"), data.get("reason"), data.get("note"), via=data.get("via") if data.get("via") in ("page", "account") else "account")
+        arr = arrival(h)
+        ok = record_feedback(s["id"], str(data.get("item") or ""), data.get("action"), data.get("reason"), data.get("note"),
+                             via=data.get("via") if data.get("via") in ("page", "account") else "account",
+                             briefing_id=arr[1] if arr and arr[0] == s["id"] else None)
         return rep.send(200 if ok else 400, {"ok": ok})
     if path.startswith("/api/admin"):
         st = admin_state(h, s)

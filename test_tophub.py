@@ -162,12 +162,12 @@ assert nl.run_briefings(later + timedelta(days=7, hours=7))["sent"] == 1
 reviewed("gh:o/biz3", "biz")
 assert nl.unsubscribe(sid, "link") and not nl.subscriber(sid)["newsletter"]
 assert all(s["id"] != sid for s in nl.active_subscribers())
-assert nl.run_briefings(later + timedelta(days=30)) == {"sent": 0, "held": 0, "skipped": 0, "failed": 0}
+assert nl.run_briefings(later + timedelta(days=30)) == {"sent": 0, "held": 0, "skipped": 0, "failed": 0, "bounced": 0}
 
 # admin metrics come from the rows above, nothing else
 m = nl.metrics({"from": (tophub.now() - timedelta(days=1)).strftime("%Y-%m-%d"), "to": (later + timedelta(days=40)).strftime("%Y-%m-%d")})
 assert m["subscribers"]["total"] == 1 and m["subscribers"]["confirmed"] == 1 and m["subscribers"]["active"] == 0 and m["subscribers"]["unsubscribed"] == 1
-assert m["briefings"] == {"sent": 1, "held": 1, "skipped": 1, "failed": 1}, m["briefings"]
+assert m["briefings"] == {"sent": 1, "held": 1, "skipped": 1, "failed": 1, "bounced": 0}, m["briefings"]
 assert m["engagement"]["tried"] == 1 and m["engagement"]["not_relevant"] == 1 and m["engagement"]["reasons"] == {"too_advanced": 1}
 assert m["conversion"]["signups"] == 1 and m["conversion"]["signup_rate"] is None  # no invitations shown: no rate
 assert nl.admin_change("admin@x.co", sid, "frequency", "monthly") and not nl.admin_change("admin@x.co", sid, "delete")
@@ -199,7 +199,8 @@ bid = tophub.db().execute("SELECT id, newsletter, frequency FROM subscribers WHE
 assert bid["newsletter"] == 1 and bid["frequency"] == "weekly" and first[bid["id"]]["sent"] == 1
 assert nl.first_briefing()[bid["id"]]["sent"] == 0  # not due again, and nothing resent
 subject, body, text, _ = nl.render(nl.subscriber(bid["id"]), [(1, tophub.item("gh:o/fresh1"))], 99)
-assert "fresh1" in subject and "Open the review" in body and "Unsubscribe" in body and "Top pick" in body
+assert "fresh1" in subject and "Explore this discovery" in body and "Unsubscribe" in body and "Worth it" in body
+assert "Technical fit" not in body and "pip install" not in body  # the review itself stays on the site
 
 # rising: GitHub and Hugging Face take turns
 with tophub.lock:
@@ -209,6 +210,50 @@ with tophub.lock:
     tophub.db().commit()
 srcs = [c["source"] for c in tophub.overview()["featured"]]
 assert srcs[:2] == ["github", "huggingface"], srcs  # the top-scored is Hugging Face, yet GitHub still gets its turn
+
+# ---------- signals, families and insights ----------
+import insights
+# versions of one project are one discovery
+fam = lambda n: nl.family({"id": "hf:" + n, "name": n, "source": "huggingface"})
+assert fam("thinkingmachines/Inkling-2-Mini") == fam("unsloth/Inkling-2-Mini-GGUF") == fam("AtomicChat/Inkling-2-Mini-Uncensored-GGUF")
+assert fam("org/Inkling-2-Mini") != fam("org/Inkling-3") and nl.family({"id": "gh:a/b", "name": "a/b", "source": "github"}) == "gh:a/b"
+# a click is light, a save or a try is strong; repeats on the same day count once
+with tophub.lock:
+    tophub.db().execute("INSERT INTO subscribers(email, created_at, confirmed_at, interests, persona, level, newsletter, frequency) VALUES('sig@x.co',?,?,?,?,?,1,'weekly')",
+                        (tophub.iso(tophub.now()), tophub.iso(tophub.now()), json.dumps(["biz"]), "developer", "simple"))
+    sg = tophub.db().execute("SELECT id FROM subscribers WHERE email='sig@x.co'").fetchone()[0]
+    for _ in range(5):
+        nl.event("click", sg, "gh:o/ai1")
+    tophub.db().commit()
+assert nl.observed(sg)["ai"]["score"] == 1.0  # five clicks the same day: one signal
+nl.record_feedback(sg, "gh:o/ai2", "saved")
+with tophub.lock:
+    nl.event("topic", sg, None, "ai")
+    tophub.db().commit()
+o = nl.observed(sg)["ai"]
+assert o["score"] == 1.0 + 3.0 + 1.5 and o["items"] == 2 and o["strong"] == 1
+# exploring a topic they never picked widens the next briefing a little (inferred), without touching their interests
+assert "ai" in nl.taste(sg)[3] and json.loads(nl.subscriber(sg)["interests"]) == ["biz"]
+reviewed("gh:o/ai3", "ai")
+picked = nl.pick_for(nl.subscriber(sg))
+assert any(it["id"] == "gh:o/ai3" and it["_why"] == "growing" for _, it in picked), [(it["id"], it.get("_why")) for _, it in picked]
+# the site's signals: only for someone known, and never twice within half an hour
+class _R:
+    def __init__(self, cookie): self.headers = {"Cookie": cookie}
+assert not nl.track(_R(""), {"kind": "view", "item": "gh:o/ai1"})  # anonymous: nothing stored
+exp = int(time.time() + 600)
+arr = f"nf_v={sg}.7.{exp}.{nl.sign(f'v|{sg}|7|{exp}')}"
+assert nl.arrival(_R(arr)) == (sg, 7)
+assert nl.track(_R(arr), {"kind": "view", "item": "gh:o/biz1"}) and not nl.track(_R(arr), {"kind": "view", "item": "gh:o/biz1"})
+assert tophub.db().execute("SELECT briefing_id FROM events WHERE subscriber_id=? AND kind='view'", (sg,)).fetchone()[0] == 7
+assert not nl.track(_R(arr), {"kind": "topic", "topic": "nope"}) and nl.track(_R(arr), {"kind": "topic", "topic": "data"})
+# the insights read it all back, and say which are inferred
+rep = insights.report({"from": (tophub.now() - timedelta(days=2)).strftime("%Y-%m-%d"), "to": (tophub.now() + timedelta(days=60)).strftime("%Y-%m-%d")})
+assert rep["journey"][0]["stage"] == "Registered" and rep["audience"]["total"] >= 2
+assert next(x for x in rep["topics"] if x["topic"] == "AI & agents")["growing"] >= 1
+assert any("Inferred" in x for x in rep["takeaways"])
+me_ = insights.person(sg)
+assert me_["inferred"] == ["AI & agents"] and me_["declared"] == ["Business apps"] and me_["sessions"] >= 1
 
 # no email provider and not in development: sign-in is closed, nothing is stored
 nl.DEV, nl.mail_via = False, lambda: ""

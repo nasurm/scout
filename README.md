@@ -64,14 +64,30 @@ review to show. Browsing needs no account.
   marked by them as anything. Feedback nudges the order (a topic called "wrong topic" twice is dropped; "too advanced"
   pushes hard setups down). The frequency is the most often an edition goes; when nothing qualifies the edition is
   skipped and recorded as skipped, never padded. Unsubscribed people are checked again just before each send.
+- **The email is a hook, not the review**: at most 3 / 5 / 6 discoveries (daily / weekly / monthly), grouped by topic,
+  each with its name, what it does in a sentence, why it may matter to you, its verdict and one "Explore this discovery"
+  button to the full review on Nextfit. Fit, confidence, setup, health and commands stay on the site. Different formats
+  of one model (its GGUF, MLX, quantised or uncensored builds) are one discovery, sent once.
+- **Learning from behaviour, not clicks alone**: a click or a project view counts 1, coming back to a topic 1.5, a save 3,
+  a try 4, "already using" 5, "not relevant" −3 (−4 for "wrong topic"), each once per project or topic per day. The
+  next briefing leans toward topics that score well and may include a topic someone keeps choosing without having
+  picked it (marked as such); their declared preferences are never changed. The site reports a visit, a project opened
+  and a topic explored only for signed-in subscribers, or for half an hour after a briefing click (attributed to that
+  briefing); nothing is collected about anonymous visitors, and email opens are not tracked.
 - **Delivery** runs after each hour's cycle (`python3 tophub.py briefings` runs it once). The **Ops** workflow
-  (Actions → Ops → Run workflow) runs `briefings` or `first-briefing` (the admins' own first briefing, now) on the server. Every recommendation is
+  (Actions → Ops → Run workflow) runs `briefings`, `first-briefing` (the admins' own first briefing, now) or `preview-briefing` (each admin gets a
+  "[Preview]" of their next edition, not recorded as delivered) on the server. Every recommendation is
   stored per subscriber, so nothing is sent twice. Briefings carry RFC 8058 one-click unsubscribe headers.
 - **Admin** (`/admin`): the signed-in address must be in `NEXTFIT_ADMIN_EMAILS`, plus a second step: the admin password,
   chosen on the admin page at the first visit (stored as a salted PBKDF2 hash; to reset it, sign in again with an email
   code and set a new one within 15 minutes), or a current authenticator code instead when `NEXTFIT_ADMIN_TOTP_SECRET` is set. It shows numbers counted from stored rows
   (each defined on the page), with a date range; a searchable subscriber list; each subscriber's preferences and timeline;
-  and a log of admin changes (sign-ins, unsubscribes, frequency changes). Email opens are not tracked.
+  and a log of admin changes (sign-ins, unsubscribes, frequency changes). **Insights** (`insights.py`, read-only) answers:
+  how far people get (registered → verified → onboarded → subscribed → received → opened → explored → saved or adopted),
+  who they are, what they engage with versus what they picked (observed facts, and inferred "growing" interests,
+  labelled as such), what attracts each persona, which explanation level / persona / frequency engages best, which
+  discoveries lead somewhere, why people say no, who returns or drifts, whether the email brings people in, and which
+  preferences change. Each subscriber's page shows declared vs observed and their sessions. Rates need 5+ deliveries.
 
 Email goes through **Resend** (`RESEND_API_KEY` + `EMAIL_FROM`, on a domain verified in Resend) or **Gmail**
 (`GMAIL_USER` + `GMAIL_APP_PASSWORD`). **With neither, nothing is emailed**: sign-in is closed (the email step says so),

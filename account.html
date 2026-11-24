@@ -235,6 +235,7 @@ addEventListener("DOMContentLoaded", function () {
       nr_title: "Why isn't it relevant?", nr_p: "One tap helps your next briefings fit better.", nr_note: "Anything else? (optional)",
       r_wrong_topic: "Wrong topic for me", r_too_advanced: "Too advanced", r_too_basic: "Too basic", r_not_useful: "Not useful", r_have_alternative: "I already have an alternative",
       act_done: "Thanks. “{a}” is noted for {n}.", act_bad: "This link has expired or isn't valid.", open_project: "Open the project", to_account: "Your account",
+      unsub_why: "Why are you leaving? (optional)", u_too_often: "Too often", u_not_relevant: "Not relevant to me", u_too_basic: "Too basic", u_too_advanced: "Too advanced", u_other: "Something else",
       unsub_q: "Unsubscribe from Nextfit briefings?", unsub_p: "You can still browse, and subscribe again from your account.", unsub_yes: "Yes, unsubscribe", unsub_ok: "Done. You won't get more briefings.",
       admin: "Admin"
     },
@@ -278,6 +279,7 @@ addEventListener("DOMContentLoaded", function () {
       nr_title: "لماذا لا يهمك؟", nr_p: "نقرة واحدة تجعل نشراتك القادمة أنسب.", nr_note: "شيء آخر؟ (اختياري)",
       r_wrong_topic: "موضوع لا يهمني", r_too_advanced: "متقدم جدًا", r_too_basic: "بسيط جدًا", r_not_useful: "غير مفيد", r_have_alternative: "لدي بديل",
       act_done: "شكرًا. سُجّل «{a}» لـ {n}.", act_bad: "انتهت صلاحية الرابط أو أنه غير صالح.", open_project: "افتح المشروع", to_account: "حسابك",
+      unsub_why: "لماذا تغادر؟ (اختياري)", u_too_often: "متكررة جدًا", u_not_relevant: "لا تهمني", u_too_basic: "بسيطة جدًا", u_too_advanced: "متقدمة جدًا", u_other: "سبب آخر",
       unsub_q: "إلغاء الاشتراك في نشرات Nextfit؟", unsub_p: "يمكنك مواصلة التصفح، والاشتراك مجددًا من حسابك.", unsub_yes: "نعم، ألغِ الاشتراك", unsub_ok: "تم. لن تصلك نشرات أخرى.",
       admin: "الإدارة"
     }
@@ -422,7 +424,7 @@ addEventListener("DOMContentLoaded", function () {
         if (!signin) { if (prefs.newsletter) prefs.frequency = freq; else delete prefs.frequency; keepLocal(); }
         if (joined) {  // signed in already: save the answers and open the account
           $("f-send").disabled = true;
-          return api("api/me/prefs", { persona: prefs.persona, interests: prefs.interests || [], level: prefs.level, newsletter: !!prefs.newsletter, frequency: prefs.frequency })
+          return api("api/me/prefs", { onboarding: true, persona: prefs.persona, interests: prefs.interests || [], level: prefs.level, newsletter: !!prefs.newsletter, frequency: prefs.frequency })
             .then(function (d) { if (!d.me) throw 0; load("profile"); }, function () { $("f-send").disabled = false; err.textContent = t("offline"); err.hidden = false; });
         }
         var em = $("email").value.trim();
@@ -572,10 +574,16 @@ addEventListener("DOMContentLoaded", function () {
     else finish();
   }
   function unsub(tok) {
-    draw("<div><h1>" + esc(t("unsub_q")) + '</h1><p class="lead">' + esc(t("unsub_p")) + '</p></div><p class="msg" id="u-msg" hidden></p><div class="foot"><button type="button" class="pill" id="u-yes">' + esc(t("unsub_yes")) + '</button><a class="ghost" href="./">' + esc(t("browse")) + "</a></div>");
+    // one optional tap on why, so the next briefings can do better; leaving never depends on it
+    var why = null;
+    draw("<div><h1>" + esc(t("unsub_q")) + '</h1><p class="lead">' + esc(t("unsub_p")) + "</p></div>" +
+      '<div class="field"><span>' + esc(t("unsub_why")) + '</span><div class="reasons" id="u-why">' + (info.unsub_reasons || []).map(function (r) {
+        return '<button type="button" data-r="' + r + '" aria-pressed="false">' + esc(t("u_" + r)) + "</button>"; }).join("") + "</div></div>" +
+      '<p class="msg" id="u-msg" hidden></p><div class="foot"><button type="button" class="pill" id="u-yes">' + esc(t("unsub_yes")) + '</button><a class="ghost" href="./">' + esc(t("browse")) + "</a></div>");
+    $("u-why").onclick = function (e) { var b = e.target.closest("[data-r]"); if (!b) return; why = why === b.dataset.r ? null : b.dataset.r; $("u-why").querySelectorAll("[data-r]").forEach(function (x) { x.setAttribute("aria-pressed", String(x.dataset.r === why)); }); };
     $("u-yes").onclick = function () {
       this.disabled = true;
-      api("api/unsubscribe", { t: tok }).then(function (d) {
+      api("api/unsubscribe", { t: tok, reason: why }).then(function (d) {
         if (d.ok) return draw("<div><h1>" + esc(t("unsub_ok")) + '</h1><p class="lead">' + esc(t("unsub_p")) + '</p></div><div class="foot"><a class="pill" href="./">' + esc(t("browse")) + "</a></div>");
         var m = $("u-msg"); m.hidden = false; m.textContent = t("act_bad"); m.className = "msg err"; $("u-yes").disabled = false;
       },
