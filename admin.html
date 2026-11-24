@@ -168,12 +168,35 @@ addEventListener("DOMContentLoaded", function () {
     api("api/admin/state").then(function (d) {
       if (d.state === "ok") return start();
       if (d.state === "signed_out") return draw('<div class="gate"><p>Sign in with your admin email first.</p><a class="btn" href="account?signin=1">Sign in</a></div>');
-      if (d.state === "needs_code") {
-        draw('<form class="gate" id="g"><p>Type the current code from your authenticator app.</p><input id="otp" inputmode="numeric" autocomplete="one-time-code" maxlength="7" aria-label="Authenticator code"><button class="btn" style="justify-content:center">Open the admin view</button><p class="msg err" id="g-err" hidden></p></form>');
-        $("otp").focus();
+      var pwForm = function (reset) {
+        // first visit (or a reset right after an email-code sign-in): choose the admin password, twice
+        draw('<form class="gate" id="g"><h2 style="margin:0;font-size:18px">' + (reset ? "Choose a new admin password" : "Set your admin password") + "</h2>" +
+          "<p>" + (reset ? "You signed in with an email code just now, so you can replace the old one." : "You're signed in with an admin address. Choose a password: you'll type it to open this page, on top of the email sign-in.") + "</p>" +
+          '<input id="pw1" type="password" autocomplete="new-password" placeholder="New password (10+ characters)" aria-label="New password" style="letter-spacing:0;font-size:15px">' +
+          '<input id="pw2" type="password" autocomplete="new-password" placeholder="The same again" aria-label="Repeat the password" style="letter-spacing:0;font-size:15px">' +
+          '<button class="btn" style="justify-content:center">Save and open the admin view</button><p class="msg err" id="g-err" hidden></p></form>');
+        $("pw1").focus();
         $("g").onsubmit = function (e) {
           e.preventDefault();
-          api("api/admin/code", { code: $("otp").value }).then(function (r) { if (r.ok) start(); else { $("g-err").textContent = "That code didn't work (or too many tries: wait ten minutes)."; $("g-err").hidden = false; } });
+          var a = $("pw1").value, b = $("pw2").value, er = $("g-err");
+          if (a.length < 10) { er.textContent = "Use at least 10 characters."; er.hidden = false; return; }
+          if (a !== b) { er.textContent = "The two don't match."; er.hidden = false; return; }
+          api("api/admin/password", { password: a }).then(function (r) { if (r.ok) start(); else { er.textContent = "Couldn't save it. Sign in again with an email code and retry within 15 minutes."; er.hidden = false; } });
+        };
+      };
+      if (d.state === "set_password") return pwForm(false);
+      if (d.state === "needs_code") {
+        var pw = d.factor === "password";
+        draw('<form class="gate" id="g"><p>' + (pw ? "Type your admin password." : "Type the current code from your authenticator app.") + "</p>" +
+          (pw ? '<input id="otp" type="password" autocomplete="current-password" aria-label="Admin password" style="letter-spacing:0;font-size:15px">'
+              : '<input id="otp" inputmode="numeric" autocomplete="one-time-code" maxlength="7" aria-label="Authenticator code">') +
+          '<button class="btn" style="justify-content:center">Open the admin view</button><p class="msg err" id="g-err" hidden></p>' +
+          (pw ? (d.fresh ? '<button type="button" class="ghost" id="g-reset">Forgot it? Choose a new one</button>' : '<p class="muted" style="font-size:12px">Forgot it? Sign in again with an email code, then come back here within 15 minutes to choose a new one.</p>') : "") + "</form>");
+        $("otp").focus();
+        if ($("g-reset")) $("g-reset").onclick = function () { pwForm(true); };
+        $("g").onsubmit = function (e) {
+          e.preventDefault();
+          api("api/admin/code", { code: $("otp").value }).then(function (r) { if (r.ok) start(); else { $("g-err").textContent = pw ? "That password didn't work (or too many tries: wait ten minutes)." : "That code didn't work (or too many tries: wait ten minutes)."; $("g-err").hidden = false; } });
         };
         return;
       }

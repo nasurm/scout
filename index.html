@@ -75,6 +75,8 @@ body { margin: 0; background: var(--app); color: var(--ink); font: 14px/1.55 var
 :root[lang="ar"] body { letter-spacing: 0; line-height: 1.7; }
 a { color: inherit; }
 button { font: inherit; color: inherit; cursor: pointer; }
+/* taps are taps: no double-tap zoom while picking things */
+button, a, select, input, summary, label { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 svg { flex: none; }
 [hidden] { display: none !important; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
@@ -157,8 +159,15 @@ svg { flex: none; }
 .rc-top b { font-size: 14px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rc-top small { font-size: 11.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rc-why { margin: 0; font-size: 13px; line-height: 1.45; color: var(--ink2); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: 2.9em; }
-.rc-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.rc-foot .pace { font-size: 11.5px; font-weight: 600; color: var(--worth); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.rc-foot { display: grid; gap: 6px; }
+.rc-top .rank { flex: none; font-size: 11px; font-weight: 800; color: var(--new); background: color-mix(in srgb, var(--new) 13%, transparent); border-radius: 7px; padding: 2px 7px; font-variant-numeric: tabular-nums; }
+.mo { height: 5px; border-radius: 5px; background: var(--soft); overflow: hidden; }
+.mo i { display: block; height: 100%; border-radius: 5px; background: linear-gradient(90deg, var(--accent), var(--new)); transform-origin: left; transition: transform .6s cubic-bezier(.2, .8, .2, 1); }
+[dir="rtl"] .mo i { transform-origin: right; background: linear-gradient(270deg, var(--accent), var(--new)); }
+.rcard:hover .mo i { filter: brightness(1.15); }
+.pace { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 11.5px; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.pace b { color: var(--new); font-weight: 750; }
+.rcard:hover { box-shadow: 0 0 0 3px color-mix(in srgb, var(--new) 10%, transparent); }
 .feat-wrap.closed .feat { display: none; }
 
 /* the verdict as Nextfit says it everywhere: a coloured pill, three bars of confidence */
@@ -222,6 +231,18 @@ svg { flex: none; }
 .qchip { display: inline-flex; align-items: center; gap: 4px; margin-inline-start: 6px; border: 0; border-radius: 999px; background: var(--accent-soft); color: var(--accent-ink); font-size: 11.5px; font-weight: 600; padding: 2px 6px 2px 9px; vertical-align: 1px; }
 .qchip svg { width: 13px; height: 13px; }
 .empty { text-align: center; color: var(--muted); padding: 32px 0; margin: 0; }
+.cat-grp { padding: 14px 4px 6px; }
+.cat { border: 1px solid var(--line); border-radius: 14px; background: var(--surface); margin: 0 0 8px; overflow: hidden; }
+.cat summary { list-style: none; display: grid; grid-template-columns: 20px minmax(0, 1fr) auto 16px; align-items: center; gap: 12px; min-height: 52px; padding: 0 14px; cursor: pointer; font-weight: 700; font-size: 14px; }
+.cat summary::-webkit-details-marker { display: none; }
+.cat summary svg { width: 18px; height: 18px; color: var(--muted); }
+.cat summary em { font-style: normal; font-size: 12px; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
+.cat summary .chev { width: 16px; height: 16px; transition: transform .2s; }
+.cat[open] summary .chev { transform: rotate(180deg); }
+.cat[open] summary { border-bottom: 1px solid var(--line); }
+.cat[open] summary svg:first-child { color: var(--accent-hi); }
+.cat-body { display: grid; gap: 2px; padding: 6px; }
+.cat-all { border: 0; background: var(--soft); border-radius: 10px; height: 40px; font-size: 13px; font-weight: 700; color: var(--accent-ink); margin: 4px 0 2px; }
 .foot { text-align: center; color: var(--muted); font-size: 12px; line-height: 1.7; border-top: 1px solid var(--line); padding: 16px 10px 0; margin: 10px 0 0; }
 .foot a { color: var(--ink2); }
 .why { border: 0; background: none; padding: 0; font: inherit; color: var(--accent-ink); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; }
@@ -230,11 +251,12 @@ svg { flex: none; }
 
 /* a project opens in place of the list: the browsing view steps aside until "Back" */
 .project { display: none; }
-.viewing .hero, .viewing .topbar, .viewing .feat-wrap, .viewing .list-wrap { display: none; }
+.viewing .hero > div, .viewing .topbar, .viewing .feat-wrap, .viewing .list-wrap { display: none; }
 #detail-wrap:focus { outline: none; }
 .viewing .project { display: block; flex: 1; min-height: 0; overflow-y: auto; padding-bottom: 20px; scrollbar-width: thin; overscroll-behavior: contain; }
 .viewing .main { padding-top: 16px; }
-.narrowed .hero, .narrowed .feat-wrap { display: none; }
+.narrowed .hero > div, .narrowed .feat-wrap { display: none; }
+.viewing .hero, .narrowed .hero { justify-content: flex-end; }
 #detail { display: flex; flex-direction: column; gap: 18px; width: 100%; max-width: 1160px; }
 .p-bar { display: flex; align-items: center; gap: 10px; flex: none; }
 .back { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line2); background: var(--surface); border-radius: 10px; height: 36px; padding: 0 13px; font-size: 13px; font-weight: 600; color: var(--ink2); }
@@ -290,10 +312,13 @@ svg { flex: none; }
 .mine button { height: 34px; border-radius: 10px; border: 1px solid var(--line2); background: transparent; font-size: 12.5px; font-weight: 650; color: var(--ink2); }
 .mine button:hover { border-color: var(--muted); color: var(--ink); }
 .mine button[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--ink); }
-.acct { width: 46px; height: 46px; flex: none; display: inline-grid; place-items: center; border-radius: 12px; border: 1px solid var(--line2); background: var(--surface); color: var(--ink2); position: relative; }
-.acct:hover { border-color: var(--muted); color: var(--ink); }
-.acct svg { width: 18px; height: 18px; }
-.acct.on::after { content: ""; position: absolute; top: 9px; inset-inline-end: 9px; width: 7px; height: 7px; border-radius: 50%; background: var(--worth); }
+.acct { flex: none; display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line2); background: var(--surface); color: var(--ink); font-size: 13px; font-weight: 700; text-decoration: none; white-space: nowrap; align-self: flex-start; }
+.acct:hover { border-color: var(--accent-line); }
+.acct svg { width: 16px; height: 16px; color: var(--accent-hi); }
+.acct .ini { display: none; width: 26px; height: 26px; border-radius: 50%; place-items: center; background: var(--accent); color: var(--on-accent); font-size: 12.5px; font-weight: 800; text-transform: uppercase; }
+.acct.on { padding: 0 12px 0 5px; }
+.acct.on .ini { display: inline-grid; } .acct.on svg { display: none; }
+.acct-m { display: none; }
 /* the first-visit invitation: small, at the bottom, gone with one tap; browsing never waits for it */
 .invite { position: fixed; z-index: 40; inset-inline: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); margin-inline: auto; max-width: 420px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px 12px; align-items: center; padding: 14px 14px 14px 16px; border-radius: 16px; border: 1px solid var(--accent-line); background: var(--surface); box-shadow: var(--shadow); }
 .invite p { margin: 0; font-size: 13px; color: var(--ink2); line-height: 1.45; grid-column: 1 / -1; }
@@ -393,7 +418,7 @@ dialog::backdrop { background: rgb(5 8 13 / .65); backdrop-filter: blur(4px); }
   .hero h1 { font-size: 24px; }
   .rc-why { -webkit-line-clamp: 1; min-height: 0; }
 }
-@media (max-height: 600px) and (min-width: 821px) { .feat-wrap, .hero { display: none; } }
+@media (max-height: 600px) and (min-width: 821px) { .feat-wrap, .hero > div { display: none; } .hero { justify-content: flex-end; } }
 /* phones: one column that scrolls like a page; topics become a dropdown */
 @media (max-width: 820px) {
   .app { display: block; height: auto; overflow: visible; }
@@ -410,11 +435,23 @@ dialog::backdrop { background: rgb(5 8 13 / .65); backdrop-filter: blur(4px); }
   .hero h1 { font-size: 26px; }
   .hero p { font-size: 13.5px; }
   .hero .stats { white-space: normal; }
+  .hero .acct { display: none; }
+  .acct-m { display: inline-flex; height: 34px; padding: 0 12px; margin-inline-start: 4px; }
+  .acct-m.on { padding: 0 4px; border-color: transparent; background: transparent; }
+  .acct-m.on span:last-child { display: none; }
+  .viewing .hero, .narrowed .hero { display: none; }
   #myproj-btn { width: 46px; padding: 0; }
   #myproj-btn span { display: none; }
-  .feat { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .feat { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   .feat .rcard:nth-child(n+3) { display: none; }
-  .rcard { gap: 8px; padding: 12px 14px; }
+  .rcard { gap: 8px; padding: 11px 11px 10px; border-radius: 14px; }
+  .rc-top { gap: 8px; }
+  .rc-top .av { width: 26px; height: 26px; border-radius: 8px; }
+  .rc-top b { font-size: 13px; }
+  .rc-top small { font-size: 11px; }
+  .rc-why { font-size: 12px; -webkit-line-clamp: 2 !important; min-height: 2.9em !important; }
+  .pace { font-size: 11px; }
+  .pace span:last-child { display: none; }
   .rc-why { -webkit-line-clamp: 1; min-height: 0; }
   .sec-title h2 small { display: none; }
   .list { overflow: visible; }
@@ -463,6 +500,7 @@ dialog::backdrop { background: rgb(5 8 13 / .65); backdrop-filter: blur(4px); }
       <button type="button" class="ibtn langbtn" id="lang" lang="ar">ع</button>
       <button type="button" class="ibtn" id="theme"><span class="i-moon"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401" /></svg></span><span class="i-sun"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4" /> <path d="M12 2v2" /> <path d="M12 20v2" /> <path d="m4.93 4.93 1.41 1.41" /> <path d="m17.66 17.66 1.41 1.41" /> <path d="M2 12h2" /> <path d="M20 12h2" /> <path d="m6.34 17.66-1.41 1.41" /> <path d="m19.07 4.93-1.41 1.41" /></svg></span></button>
       <button type="button" class="ibtn" id="how-link" data-i-title="how"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" /> <path d="M12 16v-4" /> <path d="M12 8h.01" /></svg></button>
+      <a class="acct acct-m" id="acct-m" href="account?signin=1"><span class="ini" aria-hidden="true"></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="5" /> <path d="M20 21a8 8 0 0 0-16 0" /></svg><span data-i="sign_in">Sign in</span></a>
       <a class="ibtn" href="feed.xml" data-i-title="rss"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11a9 9 0 0 1 9 9" /> <path d="M4 4a16 16 0 0 1 16 16" /> <circle cx="5" cy="19" r="1" /></svg></a>
       <a class="by" href="https://nassirmajed.sa/" data-i="by">by Nassir Majed</a>
     </div>
@@ -472,9 +510,10 @@ dialog::backdrop { background: rgb(5 8 13 / .65); backdrop-filter: blur(4px); }
     <section class="hero" aria-labelledby="h-title">
       <div>
         <h1 id="h-title"><span data-i="hero1">The next thing</span> <span data-i="hero2">that fits.</span></h1>
-        <p data-i="hero_p">Open-source projects from GitHub and Hugging Face, judged for how well they fit your stack, needs and goals.</p>
+        <p data-i="hero_p">GitHub &amp; Hugging Face in one place</p>
       </div>
       <p class="stats" id="stats" hidden></p>
+      <a class="acct" id="acct-d" href="account?signin=1"><span class="ini" aria-hidden="true"></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="5" /> <path d="M20 21a8 8 0 0 0-16 0" /></svg><span data-i="sign_in">Sign in</span></a>
     </section>
 
     <header class="topbar">
@@ -484,8 +523,7 @@ dialog::backdrop { background: rgb(5 8 13 / .65); backdrop-filter: blur(4px); }
         <label class="sr" for="q" data-i="search_label">Search projects</label>
         <input id="q" type="search" data-i-ph="search_ph" placeholder="Search a tool, a need, a language…" autocomplete="off">
       </div>
-      <button type="button" class="pillbtn" id="myproj-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 21h8" /> <path d="m15 5 4 4" /> <path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z" /></svg><span id="myproj-label">Describe my project</span></button>
-      <a class="acct" id="acct-btn" href="account" data-i-title="acct"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="5" /> <path d="M20 21a8 8 0 0 0-16 0" /></svg></a>
+      <button type="button" class="pillbtn" id="myproj-btn" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 21h8" /> <path d="m15 5 4 4" /> <path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z" /></svg><span id="myproj-label">Describe my project</span></button>
     </header>
 
     <section class="feat-wrap" aria-labelledby="f-title">
@@ -526,7 +564,7 @@ dialog::backdrop { background: rgb(5 8 13 / .65); backdrop-filter: blur(4px); }
   <form method="dialog" class="dlg">
     <h3 id="dlg-title"></h3>
     <p data-i="ask_p">A ready prompt for a business and technical review, with a verdict for your project. Copy it, or open it straight in an assistant.</p>
-    <label><span data-i="your_project">Your project</span><textarea id="myproject" data-i-ph="proj_ph"></textarea></label>
+    <label hidden><span data-i="your_project">Your project</span><textarea id="myproject" data-i-ph="proj_ph"></textarea></label>
     <label><span data-i="the_prompt">The prompt</span><textarea id="prompt" spellcheck="false"></textarea></label>
     <div class="acts">
       <button type="button" class="ghost" id="copy-prompt" data-i="copy">Copy</button>
@@ -595,7 +633,7 @@ addEventListener("DOMContentLoaded", function () {
   var STR = {
     en: {
       tagline: "The next thing that fits.", hero1: "The next thing", hero2: "that fits.",
-      hero_p: "Open-source projects from GitHub and Hugging Face, judged for how well they fit your stack, needs and goals.",
+      hero_p: "GitHub & Hugging Face in one place",
       stats: "{n} projects · {w} full reviews · updated {a}",
       search_label: "Search projects", search_ph: "Search a tool, a need, a language…",
       myproj: "Describe my project", myproj_set: "My project ✓", myproj_tip: "Describe your project once; every AI prompt judges projects for it", myproj_yours: "Your project: {p}",
@@ -633,7 +671,8 @@ addEventListener("DOMContentLoaded", function () {
       side_hide: "Hide the sidebar", side_show: "Show the sidebar", dark: "Dark mode", light: "Light mode", lang: "العربية", by: "by Nassir Majed",
       now: "just now", min: "{n} min ago", hr: "{n} h ago", day_ago: "{n} d ago", today: "today", yesterday: "yesterday", days_ago: "{n} days ago", months_ago: "{n} months ago",
       unknown: "unknown",
-      acct: "Your Nextfit: briefing and saved projects", inv_h: "Make Nextfit yours", inv_p: "Get new projects that fit you, explained at your level. Four quick questions, all optional.", inv_go: "Start", inv_no: "Not now",
+      acct: "Your Nextfit: briefing and saved projects", sign_in: "Sign in", account: "Your account", see_all: "See all {n} in {t}", rank: "Rising #{n}",
+      pace_day: "{n} a day", pace_week: "+{n} this week", rising_tip: "Gaining {p} since it appeared {d}: the fastest-climbing new projects on {s}", about_me: "About me", inv_h: "Make Nextfit yours", inv_p: "Get new projects that fit you, explained at your level. Four quick questions, all optional.", inv_go: "Start", inv_no: "Not now",
       a_tried: "Tried", a_saved: "Save for later", a_using: "Already using", a_not_relevant: "Not relevant", noted: "Noted", cancel: "Cancel",
       nr_title: "Why isn't it relevant?", nr_p: "One tap helps your next briefings fit better.", nr_note: "Anything else? (optional)",
       r_wrong_topic: "Wrong topic for me", r_too_advanced: "Too advanced", r_too_basic: "Too basic", r_not_useful: "Not useful", r_have_alternative: "I already have an alternative"
@@ -678,7 +717,8 @@ addEventListener("DOMContentLoaded", function () {
       side_hide: "إخفاء الشريط الجانبي", side_show: "إظهار الشريط الجانبي", dark: "الوضع الداكن", light: "الوضع الفاتح", lang: "English", by: "من ناصر ماجد",
       now: "الآن", min: "قبل {n} د", hr: "قبل {n} س", day_ago: "قبل {n} يوم", today: "اليوم", yesterday: "أمس", days_ago: "قبل {n} يوم", months_ago: "قبل {n} شهر",
       unknown: "غير معروف",
-      acct: "Nextfit الخاص بك: النشرة والمشاريع المحفوظة", inv_h: "اجعل Nextfit لك", inv_p: "مشاريع جديدة تناسبك، مشروحة بمستواك. أربعة أسئلة سريعة، كلها اختيارية.", inv_go: "ابدأ", inv_no: "ليس الآن",
+      acct: "Nextfit الخاص بك: النشرة والمشاريع المحفوظة", sign_in: "تسجيل الدخول", account: "حسابك", see_all: "عرض الكل ({n}) في {t}", rank: "صاعد #{n}",
+      pace_day: "{n} يوميًا", pace_week: "+{n} هذا الأسبوع", rising_tip: "يكسب {p} منذ ظهوره {d}: أسرع المشاريع الجديدة صعودًا على {s}", about_me: "عني", inv_h: "اجعل Nextfit لك", inv_p: "مشاريع جديدة تناسبك، مشروحة بمستواك. أربعة أسئلة سريعة، كلها اختيارية.", inv_go: "ابدأ", inv_no: "ليس الآن",
       a_tried: "جرّبته", a_saved: "احفظه لاحقًا", a_using: "أستخدمه", a_not_relevant: "لا يهمني", noted: "سُجّل", cancel: "إلغاء",
       nr_title: "لماذا لا يهمك؟", nr_p: "نقرة واحدة تجعل نشراتك القادمة أنسب.", nr_note: "شيء آخر؟ (اختياري)",
       r_wrong_topic: "موضوع لا يهمني", r_too_advanced: "متقدم جدًا", r_too_basic: "بسيط جدًا", r_not_useful: "غير مفيد", r_have_alternative: "لدي بديل"
@@ -793,6 +833,7 @@ addEventListener("DOMContentLoaded", function () {
   function starsOf(c) { return (c.source === "huggingface" ? "♥ " : "★ ") + k(c.stars); }
   function unit(c) { return t(c.source === "huggingface" ? "likes" : "stars"); }
   function stats() {
+    return;  // the hero now says it in one line: "GitHub & Hugging Face in one place"
     if (!ov) return;
     $("stats").hidden = false;
     $("stats").textContent = t("stats", { n: k(ov.total), w: k(ov.worded || 0), a: ov.at ? ago(ov.at) : "–" });
@@ -826,17 +867,22 @@ addEventListener("DOMContentLoaded", function () {
     return '<span class="vtop" title="' + esc(c.worded ? c.reason : t("quick")) + '"><span class="vpill ' + esc(c.verdict) + (c.worded ? "" : " quick") + '">' + VERDICT(c.verdict) + "</span>" + bars(c) + "</span>";
   }
   function featured() {
-    // the rising projects climbing fastest (the server ranks them), with their verdict, confidence and reason
+    // the rising projects climbing fastest (the server alternates GitHub and Hugging Face): a rank, how fast, and a bar for it
     var pool = (ov && ov.featured || []).filter(function (c) {
       return (state.topic === "all" || c.topic === state.topic) && (state.source === "all" || c.source === state.source);
     });
     remember(pool);
-    var pace = function (c) { return c.week != null && c.week > 0 ? t("this_week", { n: k(c.week) }) : t("a_day", { n: k(Math.round(c.stars / Math.max(1, (Date.now() - Date.parse(c.created)) / 864e5))) }); };
-    $("feat").innerHTML = pool.slice(0, 3).map(function (c) {
-      return '<button type="button" class="rcard" data-n="' + esc(c.id) + '">' +
-        '<span class="rc-top">' + avatar(c) + '<span class="rc-nm"><b class="en">' + esc(c.name.split("/")[1] || c.name) + "</b><small>" + esc(tname(topicOf(c.topic))) + "</small></span></span>" +
-        '<p class="rc-why en" lang="en" dir="auto">' + esc(c.reason || c.what) + "</p>" +
-        '<span class="rc-foot">' + vtop(c) + '<span class="pace">' + (c.source === "huggingface" ? "♥ " : "★ ") + pace(c) + "</span></span></button>";
+    var perDay = function (c) { return c.week != null && c.week > 0 ? c.week / 7 : c.stars / Math.max(1, (Date.now() - Date.parse(c.created)) / 864e5); };
+    var shown = pool.slice(0, 3), top = Math.max.apply(null, shown.map(perDay).concat([1]));
+    $("feat").innerHTML = shown.map(function (c, n) {
+      var hf = c.source === "huggingface", unit = hf ? "♥" : "★", pd = perDay(c);
+      var pace = c.week != null && c.week > 0 ? t("pace_week", { n: k(c.week) + unit }) : t("pace_day", { n: k(Math.round(pd)) + unit });
+      var tip = t("rising_tip", { p: pace, d: days(c.created), s: hf ? "Hugging Face" : "GitHub" });
+      return '<button type="button" class="rcard" data-n="' + esc(c.id) + '" title="' + esc(tip) + '">' +
+        '<span class="rc-top">' + avatar(c) + '<span class="rc-nm"><b class="en">' + esc(c.name.split("/")[1] || c.name) + "</b><small>" + (hf ? "🤗 " : "") + esc(tname(topicOf(c.topic))) + '</small></span><span class="rank">#' + (n + 1) + "</span></span>" +
+        '<p class="rc-why en" lang="en" dir="auto">' + esc(c.what || c.reason) + "</p>" +
+        '<span class="rc-foot"><span class="mo" aria-hidden="true"><i style="transform:scaleX(' + Math.max(0.08, Math.min(1, Math.sqrt(pd / top))).toFixed(3) + ')"></i></span>' +
+        '<span class="pace"><b>▲ ' + esc(pace) + "</b><span>" + esc(days(c.created)) + "</span></span></span></button>";
     }).join("") || '<p class="empty" style="grid-column:1/-1;padding:8px 0">' + t("nothing_rising") + "</p>";
     if (!featured.done) { featured.done = true; enter(".rcard"); }
   }
@@ -853,7 +899,38 @@ addEventListener("DOMContentLoaded", function () {
     var narrowed = !!state.q || state.topic !== "all" || state.source !== "all" || state.kind !== "all" || state.verdict !== "all";
     document.body.classList.toggle("narrowed", narrowed);
   }
+  function catMode() { return !wide.matches && !state.q && state.topic === "all" && state.source === "all" && state.kind === "all" && state.verdict === "all"; }
+  var CHEV = '<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>';
+  function drawCats() {
+    focusMode();
+    $("l-count").textContent = ov ? k(ov.total) : "";
+    if (!ov) { $("list").innerHTML = '<p class="empty">' + t("looking") + "</p>"; return; }
+    $("list").innerHTML = GROUPS.map(function (g) {
+      var ts = ov.topics.filter(function (x) { return x.lane === g[0] && x.count > 0; });
+      return ts.length ? '<p class="grp cat-grp">' + t(g[1]) + "</p>" + ts.map(function (x) {
+        return '<details class="cat" data-cat="' + esc(x.id) + '"><summary>' + ic(x.id) + "<span>" + esc(tname(x)) + "</span><em>" + k(x.count) + "</em>" + CHEV + '</summary><div class="cat-body"></div></details>';
+      }).join("") : "";
+    }).join("") + foot();
+    $("list").querySelectorAll("details.cat").forEach(function (d) {
+      d.addEventListener("toggle", function () {
+        if (!d.open || d.dataset.loaded) return;
+        d.dataset.loaded = "1";
+        var body = d.querySelector(".cat-body"), id = d.dataset.cat, tp = topicOf(id);
+        body.innerHTML = '<p class="empty" style="padding:14px 0">' + t("more") + "</p>";
+        fetch("api/feed?topic=" + encodeURIComponent(id) + "&per=10", { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : Promise.reject(); }).then(function (x) {
+          remember(x.items);
+          body.innerHTML = x.items.map(row).join("") + (x.total > x.items.length ? '<button type="button" class="cat-all" data-all="' + esc(id) + '">' + esc(t("see_all", { n: k(x.total), t: tname(tp) })) + " →</button>" : "");
+        }).catch(function () { delete d.dataset.loaded; body.innerHTML = '<p class="empty">' + t("offline") + "</p>"; });
+      });
+    });
+  }
+  $("list").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-all]"); if (!b) return;
+    state.topic = b.dataset.all; nav(); featured(); syncFilters(); loadRows(true); scrollTo(0, 0);
+  });
+  wide.addEventListener("change", function () { if (ov) loadRows(true); });
   function drawRows() {
+    if (catMode()) return drawCats();
     focusMode();
     var lbl = state.topic !== "all" ? " · " + tname(topicOf(state.topic)) : "";
     $("l-count").innerHTML = (ov ? (state.q ? t("found", { n: k(total) }) : t("of", { n: k(total), t: k(ov.total) })) + esc(lbl) : "") +
@@ -872,6 +949,7 @@ addEventListener("DOMContentLoaded", function () {
     return "api/feed?" + q.join("&");
   }
   function loadRows(reset) {
+    if (catMode()) { if (!reset) return; ++ask_n; busy = false; rows = []; total = 0; return drawCats(); }  // scrolling never redraws the open categories
     if (reset) { page = 0; rows = []; total = 0; looking = false; toTop($("list-wrap")); }
     else if (busy || rows.length >= total) return;
     var mine = ++ask_n;
@@ -1080,7 +1158,14 @@ addEventListener("DOMContentLoaded", function () {
   addEventListener("hashchange", function () { var id = hashId(); if (id && (!sel || sel.id !== id || !document.body.classList.contains("viewing"))) pick(id, false); });
 
   // ---------- my project, and the prompt ----------
-  function mine() { return store("my-project") || ""; }
+  function mine() {
+    // who is asking, from the briefing preferences (the account's, or this device's before signing up)
+    var p = me && me.me ? me.me : (function () { try { return JSON.parse(store("prefs") || "{}") || {}; } catch (e) { return {}; } })();
+    var who = { vibecoder: "a vibecoder who builds with AI tools", developer: "a developer", founder: "a founder running a product or company", explorer: "a curious explorer learning what's new" }[p.persona];
+    var topics = (p.interests || []).map(function (id) { var x = topicOf(id); return x ? x.label : id; });
+    var lvl = { simple: "simply, without jargon", practical: "practically: setup effort and what it changes", technical: "technically: stack, licence and running it" }[p.level];
+    return [who ? "I'm " + who + "." : "", topics.length ? "I care about " + topics.join(", ") + "." : "", lvl ? "Explain it " + lvl + "." : ""].filter(Boolean).join(" ");
+  }
   function label() {
     var m = mine();
     $("myproj-label").textContent = m ? t("myproj_set") : t("myproj");
@@ -1093,7 +1178,7 @@ addEventListener("DOMContentLoaded", function () {
   var asking = null;
   function prompt(c) {
     // the prompt stays in English: it is written for the assistant, which answers in the visitor's language if asked
-    var m = $("myproject").value.trim(), hf = c.source === "huggingface";
+    var m = mine(), hf = c.source === "huggingface";
     return [
       "I'm deciding whether to adopt an open-source " + (hf ? "Hugging Face " + SORT[c.sort].toLowerCase() : "project") + ". Please review how well it fits my project and be direct." + (lang === "ar" ? " Answer in Arabic." : ""),
       "",
@@ -1102,7 +1187,7 @@ addEventListener("DOMContentLoaded", function () {
       "Facts: " + c.stars + " " + (hf ? "likes" : "stars") + (hf && c.downloads ? ", " + c.downloads + " downloads" : "") + (c.params ? ", " + c.params + " parameters" : "") +
         (c.task ? ", " + c.task : "") + (c.lang ? ", " + c.lang : "") + ", " + c.licence + ", created " + c.created + ", last updated " + c.pushed + ".",
       "",
-      "My project: " + (m || "[describe your project: what it does, team size, stack, where it runs, who uses it]"),
+      "About me: " + (m || "[who you are, what you're building, your stack and team]"),
       "",
       "Please:",
       "1. Read it first: " + (hf ? "the model card, its files, and the community discussions." : "README, docs, open issues and recent commits."),
@@ -1121,7 +1206,7 @@ addEventListener("DOMContentLoaded", function () {
   }
   function ask(c) { asking = c; $("dlg-title").textContent = t("ask_title", { n: c.name }); $("myproject").value = mine(); refreshPrompt(); $("dlg").showModal(); }
   $("how-link").addEventListener("click", function () { $("how").showModal(); });
-  $("myproject").addEventListener("input", function () { store("my-project", this.value); label(); refreshPrompt(); });
+
   $("copy-prompt").addEventListener("click", function () { copy($("prompt").value); });
 
   // ---------- filters and search ----------
@@ -1196,7 +1281,14 @@ addEventListener("DOMContentLoaded", function () {
   fetch("api/me", { cache: "no-store", credentials: "same-origin" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
     if (!d) return;
     me = d;
-    $("acct-btn").classList.toggle("on", !!d.signed_in);
+    ["acct-d", "acct-m"].forEach(function (id) {
+      var a = $(id);
+      a.classList.toggle("on", !!d.signed_in);
+      a.href = d.signed_in ? "account" : "account?signin=1";
+      a.querySelector(".ini").textContent = d.signed_in && d.me ? d.me.email.charAt(0) : "";
+      a.querySelector("span:last-child").textContent = t(d.signed_in ? "account" : "sign_in");
+      a.title = d.signed_in ? t("account") + ": " + d.me.email : t("sign_in");
+    });
     if (d.signed_in && sel && document.body.classList.contains("viewing")) detail();
     // the invitation: first visit only, never over a shared project link, never for someone signed in
     if (!d.signed_in && !store("invited") && !hashId()) {

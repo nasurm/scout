@@ -1,0 +1,39 @@
+name: Ops
+
+# One-off jobs on the running Nextfit container, started by hand (Actions → Ops → Run workflow, or
+# `gh workflow run ops.yml -f task=first-briefing`). Same server and secrets as the deploy; nothing is rebuilt.
+#   first-briefing: the admins' own first briefing now (NEXTFIT_ADMIN_EMAILS), through the normal delivery path
+#   briefings:      one pass of the delivery path for everyone due, now
+on:
+  workflow_dispatch:
+    inputs:
+      task:
+        description: What to run
+        required: true
+        type: choice
+        options: [first-briefing, briefings]
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: production
+    steps:
+      - name: SSH key
+        run: |
+          mkdir -p ~/.ssh
+          printf '%s\n' "${{ secrets.OCI_SSH_KEY }}" > ~/.ssh/id_deploy && chmod 600 ~/.ssh/id_deploy
+          ssh-keyscan -H "${{ secrets.OCI_HOST }}" >> ~/.ssh/known_hosts 2>/dev/null
+
+      - name: Run ${{ inputs.task }}
+        run: |
+          ssh -i ~/.ssh/id_deploy "${{ secrets.OCI_USER }}@${{ secrets.OCI_HOST }}" bash -s -- "${{ inputs.task }}" <<'EOF'
+          set -euo pipefail
+          cd /opt/apps/tophub/production/src/deploy
+          if ! docker info >/dev/null 2>&1; then docker() { sudo -n "$(command -v docker)" "$@"; }; fi
+          docker compose exec -T tophub python -u /app/tophub.py "$1"
+          EOF

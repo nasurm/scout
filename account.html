@@ -48,6 +48,7 @@ html, body { height: 100%; }
 body { margin: 0; background: var(--glow), var(--app); color: var(--ink); font: 14px/1.55 var(--font); -webkit-font-smoothing: antialiased; }
 button, input { font: inherit; color: inherit; }
 button { cursor: pointer; }
+button, a, input, label { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 a { color: inherit; }
 [hidden] { display: none !important; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
@@ -93,11 +94,11 @@ h1 { margin: 0; font-size: 24px; line-height: 1.2; font-weight: 800; letter-spac
 .choice b { font-size: 15px; }
 .choice small { color: var(--muted); font-size: 12.5px; line-height: 1.4; }
 .chips { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-.chip { display: flex; align-items: center; gap: 8px; border: 1px solid var(--line2); background: var(--surface); border-radius: 12px; padding: 0 12px; height: 42px; font-size: 13px; font-weight: 650; text-align: start; overflow: hidden; }
+.chip { display: flex; align-items: center; gap: 8px; border: 1px solid var(--line2); background: var(--surface); border-radius: 12px; padding: 0 10px; height: 42px; font-size: 12.5px; color: var(--ink2); font-weight: 650; text-align: start; overflow: hidden; }
 .chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chip i { width: 9px; height: 9px; border-radius: 50%; flex: none; }
 .chip[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
-.chip[aria-pressed="true"]::after { content: "✓"; margin-inline-start: auto; color: var(--accent-hi); }
+.chip[aria-pressed="true"] { color: var(--ink); box-shadow: inset 0 0 0 1px var(--accent); }
 .field { display: grid; gap: 6px; font-size: 12.5px; font-weight: 700; }
 .field input { height: 48px; border-radius: 12px; border: 1px solid var(--line2); background: var(--surface); color: var(--ink); padding: 0 14px; font-size: 16px; }
 .field input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-soft); }
@@ -109,6 +110,15 @@ h1 { margin: 0; font-size: 24px; line-height: 1.2; font-weight: 800; letter-spac
 .seg button { height: 38px; border-radius: 10px; border: 1px solid var(--line2); background: transparent; font-size: 13px; font-weight: 650; color: var(--ink2); }
 .seg button[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--ink); }
 .fine { margin: 0; font-size: 12px; color: var(--muted); }
+.chip.all { grid-column: 1 / -1; justify-content: center; border-style: dashed; color: var(--accent-ink); }
+.chip.all[aria-pressed="true"] { border-style: solid; }
+.chip.all[aria-pressed="true"]::after { content: none; }
+.perks { display: grid; gap: 10px; margin: 0; padding: 14px; list-style: none; border-radius: 14px; background: var(--accent-soft); border: 1px solid var(--accent-line); }
+.perks li { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 10px; font-size: 13.5px; line-height: 1.45; color: var(--ink2); }
+.perks li b { color: var(--ink); }
+.perks svg { width: 20px; height: 20px; color: var(--accent-hi); }
+.opt-out { justify-self: center; }
+.off-note { margin: 0; font-size: 13px; color: var(--ink2); padding: 10px 12px; border-radius: 10px; border: 1px dashed var(--line2); }
 
 /* the account: three tabs, each one screen; long lists scroll inside their own panel */
 .tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; background: var(--soft); padding: 4px; border-radius: 12px; flex: none; }
@@ -198,7 +208,12 @@ addEventListener("DOMContentLoaded", function () {
       simple: "Simple", simple_d: "What it is, who it's for and the verdict. No jargon.",
       practical: "Practical", practical_d: "Plus the setup effort, what it changes and a command to try.",
       technical: "Technical", technical_d: "Plus the technical fit, licence, confidence and full commands.",
-      q_email: "Get new projects that fit you", p_email: "Your email keeps your choices across devices. A briefing is optional.",
+      q_email: "Your briefing, made for you", p_email: "This is what Nextfit is for: the few new projects that are worth your time, without the hunting.",
+      perk1: "<b>Only what's worth it.</b> New projects a full review judged Worth it. No filler, no ads.", perk2: "<b>Picked for you.</b> Your topics, explained at your level, better with every “not relevant”.",
+      perk3: "<b>Never noise.</b> No briefing when nothing qualifies. Leave in one click, anytime.",
+      start_brief: "Start my briefing", no_brief: "I'm not interested in a briefing", want_brief: "Actually, send me the briefing", make_account: "Create my account",
+      off_note: "No briefing, then. Your account still keeps your saved and tried projects, and you can turn the briefing on later.",
+      q_sign_in: "Sign in or join", select_all: "Select all", clear_all: "Clear all", all_topics: "All topics",
       email: "Email", email_ph: "you@example.com", optin: "Email me a briefing", optin_d: "Only new projects judged Worth it that fit you. No edition when nothing qualifies.",
       freq: "At most", daily: "Daily", weekly: "Weekly", monthly: "Monthly",
       send_code: "Send me a code", just_browse: "Skip, just browse", privacy: "We keep only your email and these choices. Unsubscribe in one click from any briefing.",
@@ -206,7 +221,7 @@ addEventListener("DOMContentLoaded", function () {
       q_code: "Check your email", p_code: "We sent a 6-digit code to {e}. It works for 10 minutes.", p_code_dev: "Development mode: the code is in the server log.",
       verify: "Confirm", resend: "Send a new code", other_email: "Use another email", bad_code: "That code didn't work. Check it, or send a new one.",
       bad_email: "Please check the email address.", slow: "Too many tries. Please wait a little and try again.", send_failed: "We couldn't send the email just now. Try again in a minute.",
-      have_account: "Already have an account? Sign in", sign_in: "Sign in", p_sign_in: "We'll email you a code. No password.",
+      have_account: "Already have an account? Sign in", sign_in: "Sign in", p_sign_in: "We'll email you a code. No password. New here? The same code creates your account.",
       done_local: "Saved on this device", done_local_p: "Browse as usual. Come back any time to get a briefing.",
       t_profile: "Profile", t_briefings: "Briefings", t_projects: "Projects",
       persona: "You are", interests: "Interests", level: "Explanations", newsletter: "Briefing", everything: "Everything that suits you", not_set: "Not set",
@@ -236,7 +251,12 @@ addEventListener("DOMContentLoaded", function () {
       simple: "مبسّط", simple_d: "ما هو، ولمن، والحكم. دون مصطلحات.",
       practical: "عملي", practical_d: "ومعه جهد الإعداد، وما يغيّره، وأمر لتجربته.",
       technical: "تقني", technical_d: "ومعه الملاءمة التقنية والرخصة والثقة والأوامر كاملة.",
-      q_email: "احصل على مشاريع جديدة تناسبك", p_email: "بريدك يحفظ اختياراتك على كل أجهزتك. النشرة اختيارية.",
+      q_email: "نشرتك، مصممة لك", p_email: "هذا ما وُجد Nextfit لأجله: القليل من المشاريع الجديدة التي تستحق وقتك، دون بحث.",
+      perk1: "<b>ما يستحق فقط.</b> مشاريع جديدة حكمت مراجعة كاملة بأنها تستحق. دون حشو أو إعلانات.", perk2: "<b>مختارة لك.</b> مواضيعك، بمستوى شرحك، وتتحسن مع كل «لا يهمني».",
+      perk3: "<b>لا إزعاج.</b> لا نشرة حين لا يوجد ما يستحق. ألغِ بنقرة متى شئت.",
+      start_brief: "ابدأ نشرتي", no_brief: "لا أريد النشرة", want_brief: "بل أرسل لي النشرة", make_account: "أنشئ حسابي",
+      off_note: "لا نشرة إذن. حسابك يحفظ المشاريع المحفوظة والمجرَّبة، ويمكنك تفعيل النشرة لاحقًا.",
+      q_sign_in: "سجّل الدخول أو انضم", select_all: "اختر الكل", clear_all: "امسح الكل", all_topics: "كل المواضيع",
       email: "البريد الإلكتروني", email_ph: "you@example.com", optin: "أرسل لي نشرة", optin_d: "فقط المشاريع الجديدة التي حُكم بأنها تستحق وتناسبك. لا نشرة حين لا يوجد ما يستحق.",
       freq: "على الأكثر", daily: "يوميًا", weekly: "أسبوعيًا", monthly: "شهريًا",
       send_code: "أرسل لي رمزًا", just_browse: "تخطَّ، أريد التصفح فقط", privacy: "نحفظ بريدك واختياراتك فقط. ألغِ الاشتراك بنقرة من أي نشرة.",
@@ -244,7 +264,7 @@ addEventListener("DOMContentLoaded", function () {
       q_code: "تحقّق من بريدك", p_code: "أرسلنا رمزًا من 6 أرقام إلى {e}. صالح لمدة 10 دقائق.", p_code_dev: "وضع التطوير: الرمز في سجل الخادم.",
       verify: "تأكيد", resend: "أرسل رمزًا جديدًا", other_email: "استخدم بريدًا آخر", bad_code: "الرمز غير صحيح. تحقّق منه أو اطلب رمزًا جديدًا.",
       bad_email: "تحقّق من عنوان البريد.", slow: "محاولات كثيرة. انتظر قليلًا ثم حاول.", send_failed: "تعذّر إرسال البريد الآن. حاول بعد دقيقة.",
-      have_account: "لديك حساب؟ سجّل الدخول", sign_in: "تسجيل الدخول", p_sign_in: "سنرسل لك رمزًا بالبريد. دون كلمة مرور.",
+      have_account: "لديك حساب؟ سجّل الدخول", sign_in: "تسجيل الدخول", p_sign_in: "سنرسل لك رمزًا بالبريد. دون كلمة مرور. جديد هنا؟ الرمز نفسه ينشئ حسابك.",
       done_local: "حُفظت على هذا الجهاز", done_local_p: "تصفّح كالمعتاد. عُد متى شئت لتحصل على نشرة.",
       t_profile: "الملف", t_briefings: "النشرات", t_projects: "المشاريع",
       persona: "أنت", interests: "الاهتمامات", level: "الشرح", newsletter: "النشرة", everything: "كل ما يناسبك", not_set: "غير محدد",
@@ -276,7 +296,10 @@ addEventListener("DOMContentLoaded", function () {
     simple: '<circle cx="12" cy="12" r="10" /> <path d="M8 14s1.5 2 4 2 4-2 4-2" /> <line x1="9" x2="9.01" y1="9" y2="9" /> <line x1="15" x2="15.01" y1="9" y2="9" />',
     practical: '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.106-3.105c.32-.322.863-.22.983.218a6 6 0 0 1-8.259 7.057l-7.91 7.91a1 1 0 0 1-2.999-3l7.91-7.91a6 6 0 0 1 7.057-8.259c.438.12.54.662.219.984z" />',
     technical: '<rect width="16" height="16" x="4" y="4" rx="2" /> <rect width="6" height="6" x="9" y="9" rx="1" /> <path d="M15 2v2" /> <path d="M15 20v2" /> <path d="M2 15h2" /> <path d="M2 9h2" /> <path d="M20 15h2" /> <path d="M20 9h2" /> <path d="M9 2v2" /> <path d="M9 20v2" />',
-    go: '<path d="m9 18 6-6-6-6" />'
+    go: '<path d="m9 18 6-6-6-6" />',
+    p1: '<circle cx="12" cy="12" r="10" /> <path d="m9 12 2 2 4-4" />',
+    p2: '<circle cx="12" cy="12" r="10" /> <circle cx="12" cy="12" r="6" /> <circle cx="12" cy="12" r="2" />',
+    p3: '<path d="M10.268 21a2 2 0 0 0 3.464 0" /> <path d="M22 8c0-2.3-.8-4.3-2-6" /> <path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326" /> <path d="M4 2C2.8 3.7 2 5.7 2 8" />'
   };
   function svg(n, cls) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"' + (cls ? ' class="' + cls + '"' : "") + ">" + ICON[n] + "</svg>"; }
 
@@ -306,7 +329,7 @@ addEventListener("DOMContentLoaded", function () {
     // what was already chosen, tappable to go back to that question
     var out = [];
     if (prefs.persona) out.push(["persona", t(prefs.persona)]);
-    if (prefs.interests) out.push(["interests", prefs.interests.length ? prefs.interests.slice(0, 3).map(tname).join(", ") + (prefs.interests.length > 3 ? " +" + (prefs.interests.length - 3) : "") : t("everything")]);
+    if (prefs.interests) out.push(["interests", prefs.interests.length && prefs.interests.length < TOPICS.length ? prefs.interests.slice(0, 3).map(tname).join(", ") + (prefs.interests.length > 3 ? " +" + (prefs.interests.length - 3) : "") : prefs.interests.length ? t("all_topics") : t("everything")]);
     if (prefs.level) out.push(["level", t(prefs.level)]);
     var idx = STEPS.indexOf(flow.step);
     out = out.filter(function (o) { return STEPS.indexOf(o[0]) < idx; });
@@ -318,6 +341,7 @@ addEventListener("DOMContentLoaded", function () {
     return top + summary() + "<div><h1>" + esc(q) + '</h1><p class="lead">' + esc(p) + "</p></div>";
   }
   function backBtn() { return flow.edit || flow.step !== "persona" || flow.mode === "signin" ? '<button type="button" class="linkbtn" id="f-back">← ' + esc(t("back")) + "</button>" : ""; }
+  // "joined": a new account made through "Sign in"; it answers the same questions, saved straight to the account
   function wireFlow() {
     V.querySelectorAll("[data-goto]").forEach(function (b) { b.onclick = function () { go(b.dataset.goto); }; });
     if ($("f-back")) $("f-back").onclick = function () {
@@ -338,20 +362,29 @@ addEventListener("DOMContentLoaded", function () {
       draw(head(t("q_persona"), t("p_persona")) + '<div class="choices">' + info.personas.map(function (p) {
         return '<button type="button" class="choice" data-v="' + p + '" aria-pressed="' + (prefs.persona === p) + '"><span class="ci">' + svg(p) + "</span><b>" + esc(t(p)) + "</b><small>" + esc(t(p + "_d")) + "</small></button>";
       }).join("") + '</div><div class="foot">' + (flow.edit ? "" : '<button type="button" class="ghost" id="f-skip">' + esc(t("skip")) + "</button>") + backBtn() +
-        (!flow.edit && info.sign_in ? '<button type="button" class="linkbtn" id="f-signin">' + esc(t("have_account")) + "</button>" : "") + "</div>");
+        (!flow.edit && info.sign_in && flow.mode !== "joined" ? '<button type="button" class="linkbtn" id="f-signin">' + esc(t("have_account")) + "</button>" : "") + "</div>");
       V.querySelectorAll(".choice").forEach(function (b) { b.onclick = function () { chose("persona", b.dataset.v, "interests"); }; });
       if ($("f-skip")) $("f-skip").onclick = function () { go("interests"); };
       if ($("f-signin")) $("f-signin").onclick = function () { flow.mode = "signin"; go("email"); };
     } else if (step === "interests") {
       var picked = (prefs.interests || []).slice();
-      draw(head(t("q_interests"), t("p_interests")) + '<div class="chips">' + TOPICS.map(function (x) {
+      draw(head(t("q_interests"), t("p_interests")) + '<div class="chips"><button type="button" class="chip all" id="f-all" aria-pressed="false"></button>' + TOPICS.map(function (x) {
         return '<button type="button" class="chip" data-v="' + x.id + '" aria-pressed="' + (picked.indexOf(x.id) >= 0) + '"><i style="background:' + esc(x.color) + '"></i><span>' + esc(lang === "ar" ? x.ar : x.label) + "</span></button>";
       }).join("") + '</div><div class="foot"><button type="button" class="pill" id="f-next"></button>' + backBtn() + "</div>");
-      var label = function () { $("f-next").textContent = flow.edit ? t("save") : picked.length ? t("next") : t("skip"); };
+      var label = function () {
+        $("f-next").textContent = flow.edit ? t("save") : picked.length ? t("next") : t("skip");
+        var every = picked.length === TOPICS.length;
+        $("f-all").textContent = t(every ? "clear_all" : "select_all"); $("f-all").setAttribute("aria-pressed", String(every));
+      };
       label();
-      V.querySelectorAll(".chip").forEach(function (b) {
+      V.querySelectorAll(".chip[data-v]").forEach(function (b) {
         b.onclick = function () { var i = picked.indexOf(b.dataset.v); if (i >= 0) picked.splice(i, 1); else picked.push(b.dataset.v); b.setAttribute("aria-pressed", String(i < 0)); label(); };
       });
+      $("f-all").onclick = function () {
+        picked = picked.length === TOPICS.length ? [] : TOPICS.map(function (x) { return x.id; });
+        V.querySelectorAll(".chip[data-v]").forEach(function (b) { b.setAttribute("aria-pressed", String(picked.indexOf(b.dataset.v) >= 0)); });
+        label();
+      };
       $("f-next").onclick = function () { chose("interests", picked, "level"); };
     } else if (step === "level") {
       draw(head(t("q_level"), t("p_level")) + '<div class="choices">' + info.levels.map(function (p) {
@@ -360,28 +393,40 @@ addEventListener("DOMContentLoaded", function () {
       V.querySelectorAll(".choice").forEach(function (b) { b.onclick = function () { chose("level", b.dataset.v, "email"); }; });
       if ($("f-skip")) $("f-skip").onclick = function () { go("email"); };
     } else if (step === "email") {
-      var signin = flow.mode === "signin";
-      if (!info.sign_in) {
+      var signin = flow.mode === "signin", joined = flow.mode === "joined";
+      if (!info.sign_in && !joined) {
         draw(head(t("q_email"), t("p_email")) + '<p class="msg">' + esc(t("email_off")) + '</p><div class="foot"><a class="pill" href="./" id="f-done">' + esc(t("finish")) + "</a>" + backBtn() + "</div>");
         keepLocal(); wireFlow(); return;
       }
+      if (prefs.newsletter === undefined) prefs.newsletter = true;  // the briefing is the point: on unless they say no
       var freq = prefs.frequency || "weekly";
-      draw((signin ? "<div><h1>" + esc(t("sign_in")) + '</h1><p class="lead">' + esc(t("p_sign_in")) + "</p></div>" : head(t("q_email"), t("p_email"))) +
-        '<form id="f-email" class="choices" novalidate><label class="field"><span>' + esc(t("email")) + '</span><input id="email" type="email" inputmode="email" autocomplete="email" required placeholder="' + esc(t("email_ph")) + '" value="' + esc(flow.email) + '"></label>' +
-        (signin ? "" : '<label class="opt"><input type="checkbox" id="optin"' + (prefs.newsletter ? " checked" : "") + "><span><b>" + esc(t("optin")) + "</b><small>" + esc(t("optin_d")) + "</small></span></label>" +
-          '<div id="freq-wrap"' + (prefs.newsletter ? "" : " hidden") + ' class="field"><span>' + esc(t("freq")) + '</span><div class="seg" role="group">' + info.frequencies.map(function (f) { return '<button type="button" data-f="' + f + '" aria-pressed="' + (f === freq) + '">' + esc(t(f)) + "</button>"; }).join("") + "</div></div>") +
-        '<p class="msg err" id="f-err" hidden></p></form><div class="foot"><button type="submit" form="f-email" class="pill" id="f-send">' + esc(t("send_code")) + "</button>" +
-        (signin ? "" : '<button type="button" class="ghost" id="f-skip">' + esc(t("just_browse")) + '</button><p class="fine">' + esc(t("privacy")) + "</p>") + backBtn() + "</div>");
-      if ($("optin")) {
-        $("optin").onchange = function () { $("freq-wrap").hidden = !this.checked; };
-        V.querySelectorAll("[data-f]").forEach(function (b) { b.onclick = function () { freq = b.dataset.f; V.querySelectorAll("[data-f]").forEach(function (x) { x.setAttribute("aria-pressed", String(x === b)); }); }; });
-        $("f-skip").onclick = function () { keepLocal(); store("invited", "1"); draw("<div><h1>" + esc(t("done_local")) + '</h1><p class="lead">' + esc(t("done_local_p")) + '</p></div><div class="foot"><a class="pill" href="./">' + esc(t("browse")) + "</a></div>"); };
-      }
+      var perks = '<ul class="perks">' + [["p1", "perk1"], ["p2", "perk2"], ["p3", "perk3"]].map(function (p) { return "<li>" + svg(p[0]) + "<span>" + t(p[1]) + "</span></li>"; }).join("") + "</ul>";
+      draw((signin ? "<div><h1>" + esc(t("q_sign_in")) + '</h1><p class="lead">' + esc(t("p_sign_in")) + "</p></div>" : head(t("q_email"), t("p_email"))) +
+        '<form id="f-email" class="choices" novalidate>' +
+        (signin ? "" : '<div id="b-on"' + (prefs.newsletter ? "" : " hidden") + ' class="choices">' + perks +
+          '<div class="field"><span>' + esc(t("freq")) + '</span><div class="seg" role="group">' + info.frequencies.map(function (f) { return '<button type="button" data-f="' + f + '" aria-pressed="' + (f === freq) + '">' + esc(t(f)) + "</button>"; }).join("") + "</div></div></div>" +
+          '<p class="off-note" id="b-off"' + (prefs.newsletter ? " hidden" : "") + ">" + esc(t("off_note")) + "</p>") +
+        (joined ? "" : '<label class="field"><span>' + esc(t("email")) + '</span><input id="email" type="email" inputmode="email" autocomplete="email" required placeholder="' + esc(t("email_ph")) + '" value="' + esc(flow.email) + '"></label>') +
+        '<p class="msg err" id="f-err" hidden></p></form><div class="foot"><button type="submit" form="f-email" class="pill" id="f-send"></button>' +
+        (signin ? "" : '<button type="button" class="linkbtn opt-out" id="f-toggle"></button>') + backBtn() + "</div>");
+      var labels = function () {
+        $("f-send").textContent = signin ? t("send_code") : prefs.newsletter ? t("start_brief") : joined ? t("save") : t("make_account");
+        if ($("f-toggle")) $("f-toggle").textContent = t(prefs.newsletter ? "no_brief" : "want_brief");
+      };
+      labels();
+      if ($("f-toggle")) $("f-toggle").onclick = function () { prefs.newsletter = !prefs.newsletter; $("b-on").hidden = !prefs.newsletter; $("b-off").hidden = prefs.newsletter; keepLocal(); labels(); };
+      V.querySelectorAll("[data-f]").forEach(function (b) { b.onclick = function () { freq = b.dataset.f; V.querySelectorAll("[data-f]").forEach(function (x) { x.setAttribute("aria-pressed", String(x === b)); }); }; });
       $("f-email").onsubmit = function (e) {
         e.preventDefault();
-        var em = $("email").value.trim(), err = $("f-err");
+        var err = $("f-err");
+        if (!signin) { if (prefs.newsletter) prefs.frequency = freq; else delete prefs.frequency; keepLocal(); }
+        if (joined) {  // signed in already: save the answers and open the account
+          $("f-send").disabled = true;
+          return api("api/me/prefs", { persona: prefs.persona, interests: prefs.interests || [], level: prefs.level, newsletter: !!prefs.newsletter, frequency: prefs.frequency })
+            .then(function (d) { if (!d.me) throw 0; load("profile"); }, function () { $("f-send").disabled = false; err.textContent = t("offline"); err.hidden = false; });
+        }
+        var em = $("email").value.trim();
         if (!/^[^@\s]+@[^@\s]+\.[^@\s.]{2,}$/.test(em)) { err.textContent = t("bad_email"); err.hidden = false; $("email").focus(); return; }
-        if ($("optin")) { prefs.newsletter = $("optin").checked; if (prefs.newsletter) prefs.frequency = freq; else delete prefs.frequency; keepLocal(); }
         flow.email = em; $("f-send").disabled = true;
         api("api/auth/code", { email: em, prefs: signin ? null : prefs }).then(function (d) {
           $("f-send").disabled = false;
@@ -389,7 +434,7 @@ addEventListener("DOMContentLoaded", function () {
           err.textContent = t(d.error === "email" ? "bad_email" : d.error === "slow_down" ? "slow" : d.error === "email_off" ? "email_off" : "send_failed"); err.hidden = false;
         }, function () { $("f-send").disabled = false; err.textContent = t("offline"); err.hidden = false; });
       };
-      if (!flow.email) setTimeout(function () { if ($("email")) $("email").focus(); }, 50);
+      if (!flow.email && $("email")) setTimeout(function () { if ($("email")) $("email").focus(); }, 50);
     } else if (step === "code") {
       draw("<div><h1>" + esc(t("q_code")) + '</h1><p class="lead">' + esc(t("p_code", { e: flow.email })) + "</p>" + (flow.dev ? '<p class="fine">' + esc(t("p_code_dev")) + "</p>" : "") +
         '</div><form id="f-code" class="choices" novalidate><label class="field"><input id="code" aria-label="Code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" pattern="[0-9 ]*"></label><p class="msg err" id="f-err" hidden></p></form>' +
@@ -404,6 +449,7 @@ addEventListener("DOMContentLoaded", function () {
         api("api/auth/verify", { email: flow.email, code: $("code").value }).then(function (d) {
           if (!d.ok) { $("f-verify").disabled = false; var er = $("f-err"); er.textContent = t(d.error === "slow_down" ? "slow" : "bad_code"); er.hidden = false; return; }
           store("invited", "1");
+          if (d.new && flow.mode === "signin") { flow = { step: "persona", edit: false, mode: "joined", email: flow.email }; prefs = {}; return api("api/me").then(function (m) { info = m; go("persona"); }); }
           load("profile");
         }, function () { $("f-verify").disabled = false; });
       };
@@ -432,7 +478,7 @@ addEventListener("DOMContentLoaded", function () {
     var row = function (key, label, value) { return '<button type="button" class="prow" data-edit="' + key + '"><small>' + esc(label) + "</small><b>" + esc(value) + "</b>" + svg("go", "go flip") + "</button>"; };
     P.innerHTML = '<div class="rows">' +
       row("persona", t("persona"), me.persona ? t(me.persona) : t("not_set")) +
-      row("interests", t("interests"), me.interests.length ? me.interests.map(tname).join(", ") : t("everything")) +
+      row("interests", t("interests"), me.interests.length === TOPICS.length ? t("all_topics") : me.interests.length ? me.interests.map(tname).join(", ") : t("everything")) +
       row("level", t("level"), me.level ? t(me.level) : t("not_set")) + "</div>" +
       '<div class="rows"><div class="sub"><div class="ed-h"><span>' + esc(t("newsletter")) + '</span><span class="status' + (me.newsletter ? " on" : "") + '">' + esc(t(me.newsletter ? "subscribed" : "not_subscribed")) + "</span></div>" +
       (me.newsletter ? '<div class="field"><span>' + esc(t("freq")) + '</span><div class="seg" role="group">' + info.frequencies.map(function (f) { return '<button type="button" data-f="' + f + '" aria-pressed="' + (f === me.frequency) + '">' + esc(t(f)) + "</button>"; }).join("") + "</div></div>" : "") +

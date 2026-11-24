@@ -173,6 +173,43 @@ assert m["conversion"]["signups"] == 1 and m["conversion"]["signup_rate"] is Non
 assert nl.admin_change("admin@x.co", sid, "frequency", "monthly") and not nl.admin_change("admin@x.co", sid, "delete")
 assert any(x["kind"] == "admin_frequency" for x in nl.subscriber_detail(sid)["timeline"])
 assert nl.subscriber_list({"q": "x@y"})["total"] == 1 and nl.subscriber_list({"q": "%"})["total"] == 0
+# admin second factor: a password the admin chooses (hashed), unless an authenticator secret is set
+import os as _os
+_os.environ.pop("NEXTFIT_ADMIN_TOTP_SECRET", None)
+_os.environ["NEXTFIT_ADMIN_EMAILS"] = "boss@x.co"
+h1 = nl.pw_hash("a long admin password")
+assert nl.pw_ok("a long admin password", h1) and not nl.pw_ok("wrong password!", h1) and "a long" not in h1
+class _H:  # a request with only the cookies we give it
+    def __init__(self, c): self.headers = {"Cookie": c}
+boss = {"email": "boss@x.co"}
+assert nl.admin_state(_H(""), {"email": "x@y.co"}) == "none"
+assert nl.admin_state(_H(""), boss) == "set_password"
+tophub.meta("admin_pw:boss@x.co", h1)
+assert nl.admin_state(_H(""), boss) == "needs_code"
+exp = int(time.time() + 3600)
+assert nl.admin_state(_H(f"nf_a={exp}.{nl.sign(f'a|boss@x.co|{exp}')}"), boss) == "ok"
+fresh = int(time.time() + 365 * 86400)
+assert nl.session_fresh(_H(f"nf_s=1.{fresh}.x")) and not nl.session_fresh(_H(f"nf_s=1.{fresh - 3600}.x"))
+
+# the admins' first briefing: a confirmed weekly subscription for each admin address, then the normal delivery path
+nl.mail_via, nl.send_mail = (lambda: "resend"), (lambda *a, **k: (True, ""))
+reviewed("gh:o/fresh1", "data")
+first = nl.first_briefing()
+bid = tophub.db().execute("SELECT id, newsletter, frequency FROM subscribers WHERE email='boss@x.co'").fetchone()
+assert bid["newsletter"] == 1 and bid["frequency"] == "weekly" and first[bid["id"]]["sent"] == 1
+assert nl.first_briefing()[bid["id"]]["sent"] == 0  # not due again, and nothing resent
+subject, body, text, _ = nl.render(nl.subscriber(bid["id"]), [(1, tophub.item("gh:o/fresh1"))], 99)
+assert "fresh1" in subject and "Open the review" in body and "Unsubscribe" in body and "Top pick" in body
+
+# rising: GitHub and Hugging Face take turns
+with tophub.lock:
+    tophub.db().execute("UPDATE items SET kind='rising' WHERE id='gh:o/ai1'")
+    tophub.db().execute("UPDATE items SET worded_at=?, verdict='maybe', score=99, card=? WHERE id='hf:org/model-GGUF'",
+                        (tophub.iso(tophub.now()), json.dumps({"verdict": "maybe"})))
+    tophub.db().commit()
+srcs = [c["source"] for c in tophub.overview()["featured"]]
+assert srcs[:2] == ["github", "huggingface"], srcs  # the top-scored is Hugging Face, yet GitHub still gets its turn
+
 # no email provider and not in development: sign-in is closed, nothing is stored
 nl.DEV, nl.mail_via = False, lambda: ""
 assert nl.request_code("new@y.co", None, "t") == (503, {"error": "email_off"})

@@ -49,10 +49,10 @@ An optional layer in `newsletter.py`, `account.html` and `admin.html`, on top of
 verdict, confidence or score: it only chooses which reviewed projects to show each subscriber, and how much of the
 review to show. Browsing needs no account.
 
-- **Onboarding** (`/account`, offered once to first-time visitors by a small card): persona (vibecoder, developer,
-  founder, curious explorer), interests (the twelve topics), explanation level (simple, practical, technical), then an
-  email with an unticked opt-in for a briefing and its frequency (daily, weekly, monthly). Every question can be
-  skipped; skipping the email keeps the answers on that device only.
+- **Onboarding** (`/account`, offered once to first-time visitors by a small card, and behind "Sign in" at the top
+  right): persona (vibecoder, developer, founder, curious explorer), interests (the twelve topics, or all of them),
+  explanation level (simple, practical, technical), then the briefing, on by default with its frequency (daily, weekly,
+  monthly) and the reasons to keep it, and a plain "I'm not interested in a briefing" to turn it off.
 - **Sign-in** works like Kalemat's: a 6-digit code by email (stored hashed, 10 minutes, 5 tries, 5 a hour per address),
   then a signed, http-only cookie. Addresses that never confirm are deleted after 7 days.
 - **The account** shows the preferences (each editable), the briefing status and frequency, unsubscribe, every past
@@ -64,10 +64,12 @@ review to show. Browsing needs no account.
   marked by them as anything. Feedback nudges the order (a topic called "wrong topic" twice is dropped; "too advanced"
   pushes hard setups down). The frequency is the most often an edition goes; when nothing qualifies the edition is
   skipped and recorded as skipped, never padded. Unsubscribed people are checked again just before each send.
-- **Delivery** runs after each hour's cycle (`python3 tophub.py briefings` runs it once). Every recommendation is
+- **Delivery** runs after each hour's cycle (`python3 tophub.py briefings` runs it once). The **Ops** workflow
+  (Actions → Ops → Run workflow) runs `briefings` or `first-briefing` (the admins' own first briefing, now) on the server. Every recommendation is
   stored per subscriber, so nothing is sent twice. Briefings carry RFC 8058 one-click unsubscribe headers.
-- **Admin** (`/admin`): the signed-in address must be in `NEXTFIT_ADMIN_EMAILS` and type a current code from an
-  authenticator app (`NEXTFIT_ADMIN_TOTP_SECRET`), as for Kalemat's stats page. It shows numbers counted from stored rows
+- **Admin** (`/admin`): the signed-in address must be in `NEXTFIT_ADMIN_EMAILS`, plus a second step: the admin password,
+  chosen on the admin page at the first visit (stored as a salted PBKDF2 hash; to reset it, sign in again with an email
+  code and set a new one within 15 minutes), or a current authenticator code instead when `NEXTFIT_ADMIN_TOTP_SECRET` is set. It shows numbers counted from stored rows
   (each defined on the page), with a date range; a searchable subscriber list; each subscriber's preferences and timeline;
   and a log of admin changes (sign-ins, unsubscribes, frequency changes). Email opens are not tracked.
 

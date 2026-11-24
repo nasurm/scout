@@ -5,9 +5,10 @@ confidence and the scores stay exactly as they are. Personalisation only chooses
 judged "Worth it" in a full review, which ones to put in front of each subscriber, and how much detail to show.
 
 Accounts follow Kalemat's approach: sign in with your own email and a 6-digit code (stored hashed, 10 minutes, 5 tries,
-at most 5 a hour per address), then a signed, http-only session cookie. No passwords. The admin view needs the signed-in
-address to be one of NEXTFIT_ADMIN_EMAILS plus a current authenticator code (NEXTFIT_ADMIN_TOTP_SECRET), remembered for
-12 hours in a second signed cookie scoped to /api/admin.
+at most 5 a hour per address), then a signed, http-only session cookie. The admin view needs the signed-in address to be
+one of NEXTFIT_ADMIN_EMAILS plus a second factor: a current authenticator code when NEXTFIT_ADMIN_TOTP_SECRET is set, or
+else an admin password the admin chooses on the admin page on first visit (stored as a salted PBKDF2 hash; it can be
+reset only within 15 minutes of a fresh email-code sign-in). Remembered for 12 hours in a signed cookie scoped to /api/admin.
 
 Email goes through Resend (RESEND_API_KEY + EMAIL_FROM) or Gmail (GMAIL_USER + GMAIL_APP_PASSWORD), as in Kalemat. With
 neither, nothing is sent: sign-in is closed (except with NEXTFIT_DEV=1, where codes print to the server log) and due
@@ -542,41 +543,145 @@ def due(s, at):
     return gap >= FREQ_DAYS[s["frequency"]] * 86400 - 3600  # an hour's slack, so the hourly loop does not slip a day
 
 
+PERSONA_EN = {"vibecoder": "vibecoders", "developer": "developers", "founder": "founders", "explorer": "curious explorers"}
+LEVEL_EN = {"simple": "Simple", "practical": "Practical", "technical": "Technical"}
+SOURCE_EN = {"github": "GitHub", "huggingface": "Hugging Face"}
+
+
+def why_you(s, it):
+    """One honest line on why this project is in this person's briefing."""
+    interests = json.loads(s["interests"] or "[]")
+    topic = hub.TOPIC[it["topic"]][2]
+    if it["topic"] in interests:
+        return f"You follow {topic}"
+    if it["topic"] in PERSONA_TOPICS.get(s["persona"] or "", ()):
+        return f"A {topic} pick for {PERSONA_EN[s['persona']]}"
+    return f"New in {topic}"
+
+
+def short(n):
+    n = n or 0
+    return f"{n / 1e6:.1f}M" if n >= 1e6 else f"{n / 1000:.1f}k".replace(".0k", "k") if n >= 1000 else str(n)
+
+
 def render(s, picks, bid):
+    """The briefing as an email: built from tables and inline styles so it holds up in Gmail, Outlook and Apple Mail,
+    on a phone and on a desktop. Light, calm, one accent colour; every word of each project comes from its review."""
     e = html.escape
     level = s["level"] or "practical"
-    period = {"daily": "today", "weekly": "this week", "monthly": "this month"}[s["frequency"]]
+    freq = s["frequency"] or "weekly"
+    period = {"daily": "today", "weekly": "this week", "monthly": "this month"}[freq]
+    edition = {"daily": "Daily", "weekly": "Weekly", "monthly": "Monthly"}[freq] + " briefing"
+    d = hub.now()
+    today = f"{d.day} {d.strftime('%b %Y')}"
     unsub = f"{hub.SITE}/unsubscribe?t={token({'s': s['id'], 'a': 'unsub'})}"
     manage = f"{hub.SITE}/account"
-    parts, texts = [], []
-    for rel, it in picks:
+    interests = json.loads(s["interests"] or "[]")
+    profile = " · ".join(x for x in (
+        (s["persona"] or "").capitalize().replace("Explorer", "Curious explorer"),
+        ", ".join(hub.TOPIC[t][2] for t in interests[:3]) + (f" +{len(interests) - 3}" if len(interests) > 3 else "") if interests and len(interests) < len(hub.TOPICS) else "All topics",
+        LEVEL_EN.get(level, "") + " explanations") if x)
+    ink, ink2, muted, line, soft, accent, green, greenbg = "#111827", "#364152", "#667085", "#E3E8F0", "#F4F6FA", "#2563EB", "#13834F", "#EAF7EF"
+    font = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif"
+    mono = "'SFMono-Regular',Menlo,Consolas,monospace"
+
+    def chip(text, fg=ink2, bg=soft):
+        return f'<span style="display:inline-block;font-size:11px;font-weight:700;color:{fg};background:{bg};border-radius:6px;padding:3px 8px;margin:0 4px 4px 0">{e(text)}</span>'
+
+    def link(a, it):
+        return f"{hub.SITE}/account?act={token({'s': s['id'], 'i': it['id'], 'a': a}, 90)}"
+
+    def card(n, rel, it, top):
         go = f"{hub.SITE}/go?t={token({'s': s['id'], 'i': it['id'], 'b': bid}, 365)}"
-        acts = " &middot; ".join(
-            f'<a href="{hub.SITE}/account?act={token({"s": s["id"], "i": it["id"], "a": a}, 90)}" style="color:#2563EB;text-decoration:none">{label}</a>'
-            for a, label in (("tried", "Tried"), ("saved", "Save for later"), ("using", "Already using"), ("not_relevant", "Not relevant")))
-        body = "".join(
-            (f'<p style="margin:0 0 8px;color:#364152;font-size:14px;line-height:1.55">' + (f"<b>{e(k)}:</b> " if k else "") + e(v).replace("\n", "<br>") + "</p>")
-            if k != "Try it" else
-            f'<pre style="margin:0 0 8px;background:#0F141D;color:#E5E9F2;padding:10px 12px;border-radius:10px;font-size:12px;white-space:pre-wrap">{e(v)}</pre>'
-            for k, v in explain(it, level))
-        parts.append(
-            f'<div style="border:1px solid #E3E8F0;border-radius:16px;padding:18px;margin:0 0 14px">'
-            f'<p style="margin:0 0 6px"><span style="display:inline-block;background:#EDF8F2;color:#13834F;font-size:12px;font-weight:bold;padding:2px 9px;border-radius:7px">Worth it</span> '
-            f'<span style="color:#667085;font-size:12px">{e(hub.TOPIC[it["topic"]][2])}</span></p>'
-            f'<p style="margin:0 0 8px;font-size:18px;font-weight:bold"><a href="{go}" style="color:#111827;text-decoration:none">{e(it["name"])}</a></p>'
-            f'{body}<p style="margin:0 0 10px;color:#13834F;font-size:13.5px"><b>Why worth it:</b> {e(it["reason"])}</p>'
-            f'<p style="margin:0;font-size:13px"><a href="{go}" style="color:#111827;font-weight:bold">Open the review</a> &nbsp; {acts}</p></div>')
-        texts.append(f"{it['name']} (Worth it)\n" + "\n".join((k + ": " if k else "") + v for k, v in explain(it, level)) + f"\nWhy: {it['reason']}\nOpen: {go}\n")
-    intro = f"{len(picks)} new project{'s' if len(picks) != 1 else ''} that fit you {period}, each judged Worth it in a full review."
-    html_body = (f'<!doctype html><html><body style="margin:0;background:#F7F9FC;font-family:Arial,Helvetica,sans-serif;color:#111827">'
-                 f'<div style="max-width:600px;margin:0 auto;padding:24px 16px"><p style="font-size:22px;font-weight:bold;margin:0 0 4px">Nextfit</p>'
-                 f'<p style="margin:0 0 18px;color:#364152">{e(intro)}</p>{"".join(parts)}'
-                 f'<p style="color:#667085;font-size:12px;line-height:1.6">You get this because you asked for a {e(s["frequency"])} Nextfit briefing. '
-                 f'Every review is written by an AI model and checked by rules; no person reviews them. '
-                 f'<a href="{manage}" style="color:#667085">Change what you get</a> &middot; <a href="{unsub}" style="color:#667085">Unsubscribe</a></p></div></body></html>')
-    text = f"Nextfit\n{intro}\n\n" + "\n".join(texts) + f"\nChange what you get: {manage}\nUnsubscribe: {unsub}\n"
+        name = it["name"].split("/", 1)[-1] if it["source"] == "github" else it["name"]
+        owner = it["name"].split("/", 1)[0]
+        facts = " · ".join(x for x in (
+            ("★ " if it["source"] == "github" else "♥ ") + short(it["stars"]),
+            it.get("lang") or it.get("task") or "", it.get("licence") or "") if x)
+        details = ""
+        for k, v in explain(it, level)[1:]:
+            if k == "Try it":
+                details += (f'<tr><td style="padding:10px 0 0"><div style="font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:{muted};margin:0 0 6px">Try it</div>'
+                            f'<div style="background:#0F141D;color:#E5E9F2;border-radius:10px;padding:10px 12px;font:12px/1.6 {mono};white-space:pre-wrap;word-break:break-all">{e(v)}</div></td></tr>')
+            else:
+                details += (f'<tr><td style="padding:8px 0 0;font-size:14px;line-height:1.55;color:{ink2}">'
+                            f'<span style="color:{muted};font-weight:700">{e(k)}</span>&nbsp; {e(v)}</td></tr>')
+        actions = " &nbsp;·&nbsp; ".join(f'<a href="{link(a, it)}" style="color:{muted};text-decoration:none;font-weight:600">{lbl}</a>' for a, lbl in (
+            ("saved", "Save for later"), ("tried", "Tried"), ("using", "Already using"), ("not_relevant", "Not relevant")))
+        label = "Top pick" if top else f"{n:02d}"
+        border = f"2px solid {accent}" if top else f"1px solid {line}"
+        return f'''
+<tr><td style="padding:0 0 16px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#FFFFFF;border:{border};border-radius:16px">
+<tr><td style="padding:20px 22px 18px">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
+    <td style="font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:{accent if top else muted}">{label}</td>
+    <td align="right" style="font-size:12px;color:{muted}">{e(why_you(s, it))}</td>
+  </tr></table>
+  <div style="padding:10px 0 2px">{chip(hub.TOPIC[it["topic"]][2])}{chip(SOURCE_EN.get(it["source"], it["source"]))}{chip("Worth it", green, greenbg)}</div>
+  <a href="{go}" style="display:block;font-size:{22 if top else 19}px;line-height:1.25;font-weight:800;color:{ink};text-decoration:none;letter-spacing:-.01em">{e(name)}</a>
+  <div style="font-size:12.5px;color:{muted};padding:2px 0 10px">by {e(owner)} · {e(facts)}</div>
+  <div style="font-size:15px;line-height:1.55;color:{ink}">{e(it["what"])}</div>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0">{details}</table>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:14px 0 0;background:{greenbg};border-radius:10px"><tr>
+    <td style="padding:10px 12px;font-size:13.5px;line-height:1.5;color:{green}"><b>Why it's worth it:</b> {e(it["reason"])}</td></tr></table>
+  <table role="presentation" cellpadding="0" cellspacing="0" style="margin:16px 0 0"><tr>
+    <td style="background:{accent if top else ink};border-radius:10px"><a href="{go}" style="display:inline-block;padding:11px 18px;font-size:14px;font-weight:700;color:#FFFFFF;text-decoration:none">Open the review &rarr;</a></td>
+  </tr></table>
+  <div style="font-size:12.5px;padding:12px 0 0">{actions}</div>
+</td></tr></table>
+</td></tr>'''
+
+    cards = "".join(card(n, rel, it, n == 1) for n, (rel, it) in enumerate(picks, 1))
+    toc = "".join(f'<tr><td style="padding:3px 0;font-size:14px;color:{ink2}"><span style="color:{muted};font:12px {mono}">{n:02d}</span>&nbsp;&nbsp;'
+                  f'<b style="color:{ink}">{e(it["name"].split("/", 1)[-1])}</b> <span style="color:{muted}">· {e(hub.TOPIC[it["topic"]][2])}</span></td></tr>'
+                  for n, (rel, it) in enumerate(picks, 1))
+    count = f"{len(picks)} new project{'s' if len(picks) != 1 else ''}"
+    pre = f"{count} judged Worth it {period}, picked for you. Top pick: {picks[0][1]['name'].split('/', 1)[-1]}."
+    html_body = f'''<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light"><title>Nextfit</title></head>
+<body style="margin:0;padding:0;background:{soft};font-family:{font};color:{ink};-webkit-font-smoothing:antialiased">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0">{e(pre)}&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:{soft}"><tr><td align="center" style="padding:24px 12px 40px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px">
+<tr><td style="padding:0 4px 18px">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
+    <td><a href="{hub.SITE}" style="text-decoration:none"><img src="{hub.SITE}/brand/logo-light.png" width="96" height="25" alt="Nextfit" style="display:block;border:0;height:25px;width:auto"></a></td>
+    <td align="right" style="font-size:12px;color:{muted}">{edition} · {e(today)}</td>
+  </tr></table>
+</td></tr>
+<tr><td style="padding:0 0 16px">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#0F141D;border-radius:18px"><tr><td style="padding:26px 24px 22px">
+    <div style="font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#6FA1FF">Your briefing</div>
+    <div style="font-size:26px;line-height:1.2;font-weight:800;color:#F5F7FA;letter-spacing:-.02em;padding:8px 0 8px">{e(count)} worth your time {period}.</div>
+    <div style="font-size:14.5px;line-height:1.55;color:#C3CAD6">Every one was discovered by Nextfit in the last 30 days and judged <b style="color:#3FCF8E">Worth it</b> in a full review. Nothing here is filler: when nothing qualifies, there is no briefing.</div>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:16px 0 0;border-top:1px solid #232B3A"><tr>
+      <td style="padding:12px 0 0;font-size:12.5px;color:#8C96A8">Picked for: <span style="color:#F5F7FA;font-weight:700">{e(profile)}</span></td>
+      <td align="right" style="padding:12px 0 0;font-size:12.5px"><a href="{manage}" style="color:#9DBEFF;text-decoration:none;font-weight:700">Adjust</a></td>
+    </tr></table>
+  </td></tr></table>
+</td></tr>
+{f"""<tr><td style="padding:0 0 16px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#FFFFFF;border:1px solid {line};border-radius:16px"><tr><td style="padding:16px 22px">
+  <div style="font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:{muted};padding:0 0 6px">In this briefing</div>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0">{toc}</table></td></tr></table></td></tr>""" if len(picks) > 1 else ""}
+{cards}
+<tr><td style="padding:8px 8px 0;font-size:12.5px;line-height:1.65;color:{muted};text-align:center">
+  <b style="color:{ink2}">How Nextfit picks:</b> new projects from GitHub and Hugging Face, read and reviewed by an AI model and checked by rules (no person reviews them), then matched to what you told us. Your “Not relevant” marks make the next one fit better.<br><br>
+  You get this {e(freq)} briefing because you asked for it at nextfit.nassirmajed.sa.<br>
+  <a href="{manage}" style="color:{ink2};font-weight:700">Change topics, level or frequency</a> &nbsp;·&nbsp; <a href="{unsub}" style="color:{ink2};font-weight:700">Unsubscribe</a>
+</td></tr>
+</table></td></tr></table></body></html>'''
+    texts = []
+    for n, (rel, it) in enumerate(picks, 1):
+        go = f"{hub.SITE}/go?t={token({'s': s['id'], 'i': it['id'], 'b': bid}, 365)}"
+        texts.append(f"{n:02d}. {it['name']} (Worth it) - {why_you(s, it)}\n" + "\n".join((k + ": " if k else "") + v for k, v in explain(it, level)) +
+                     f"\nWhy it's worth it: {it['reason']}\nOpen: {go}\n")
+    text = (f"Nextfit · {edition}\n{count} worth your time {period}. Picked for: {profile}\n\n" + "\n".join(texts) +
+            f"\nChange what you get: {manage}\nUnsubscribe: {unsub}\n")
     headers = {"List-Unsubscribe": f"<{hub.SITE}/api/unsubscribe?t={token({'s': s['id'], 'a': 'unsub'})}>", "List-Unsubscribe-Post": "List-Unsubscribe=One-Click"}
-    subject = f"Nextfit: {len(picks)} new project{'s' if len(picks) != 1 else ''} worth it {period}"
+    top = picks[0][1]["name"].split("/", 1)[-1]
+    subject = f"{top}" + (f" and {len(picks) - 1} more worth your time" if len(picks) > 1 else f": worth your time {period}")
     return subject, html_body, text, headers
 
 
@@ -635,6 +740,30 @@ def run_briefings(at=None, only=None):
             print(json.dumps({"evt": "briefing_failed", "briefing": bid, "error": err}), flush=True)
     print(f"nextfit: briefings {summary}", flush=True)
     return summary
+
+
+def first_briefing():
+    """The admins' own first briefing, now: each address in NEXTFIT_ADMIN_EMAILS gets a confirmed, subscribed account (weekly,
+    all topics) unless it unsubscribed before, then one pass of the normal delivery path for it. Run by the ops workflow."""
+    out = {}
+    for email in sorted(admin_emails()):
+        with hub.lock:
+            s = db().execute("SELECT * FROM subscribers WHERE email=?", (email,)).fetchone()
+            t = now_iso()
+            if not s:
+                db().execute("""INSERT INTO subscribers(email, created_at, confirmed_at, updated_at, newsletter, frequency, level, subscribed_at)
+                                VALUES(?,?,?,?,1,'weekly','practical',?)""", (email, t, t, t, t))
+                s = db().execute("SELECT * FROM subscribers WHERE email=?", (email,)).fetchone()
+                event("signup", s["id"], detail="admin")
+                event("subscribe", s["id"], detail="admin")
+            elif not s["confirmed_at"]:
+                db().execute("UPDATE subscribers SET confirmed_at=? WHERE id=?", (t, s["id"]))
+            if not s["newsletter"] and not s["unsubscribed_at"]:
+                db().execute("UPDATE subscribers SET newsletter=1, frequency=COALESCE(frequency,'weekly'), subscribed_at=? WHERE id=?", (t, s["id"]))
+                event("subscribe", s["id"], detail="admin")
+            db().commit()
+        out[s["id"]] = run_briefings(only=s["id"])
+    return out
 
 
 # ---------- the subscriber's account, as JSON ----------
@@ -875,10 +1004,38 @@ def start_session(rep, sid):
     rep.cookie("nf_s", f"{sid}.{exp}.{sign(f's|{sid}|{exp}')}", max_age=365 * 86400)
 
 
+def totp_mode():
+    return bool(os.environ.get("NEXTFIT_ADMIN_TOTP_SECRET"))
+
+
+def pw_hash(password, salt=None):
+    salt = salt or secrets.token_bytes(16)
+    return b64(salt) + "." + b64(hashlib.pbkdf2_hmac("sha256", password.encode(), salt, 310000))
+
+
+def pw_ok(password, stored):
+    try:
+        salt, _ = stored.split(".")
+        return same(pw_hash(password, unb64(salt)), stored)
+    except Exception:
+        return False
+
+
+def session_fresh(h, minutes=15):
+    """Whether the session cookie was issued by an email-code sign-in in the last few minutes."""
+    try:
+        exp = int(cookies_of(h).get("nf_s", "").split(".")[1])
+        return time.time() - (exp - 365 * 86400) < minutes * 60
+    except Exception:
+        return False
+
+
 def admin_state(h, s):
-    """none | needs_code | ok (and the admin's address)."""
-    if not s or s["email"] not in admin_emails() or not os.environ.get("NEXTFIT_ADMIN_TOTP_SECRET"):
+    """none | set_password (password mode, none chosen yet) | needs_code (authenticator code or password) | ok."""
+    if not s or s["email"] not in admin_emails():
         return "none"
+    if not totp_mode() and not hub.meta("admin_pw:" + s["email"]):
+        return "set_password"
     raw = cookies_of(h).get("nf_a", "")
     try:
         exp, mac = raw.split(".")
@@ -952,7 +1109,8 @@ def get(h, path, params):
     if path.startswith("/api/admin"):
         st = admin_state(h, s)
         if path == "/api/admin/state":
-            return rep.send(200, {"state": st if s else "signed_out", "configured": bool(admin_emails() and os.environ.get("NEXTFIT_ADMIN_TOTP_SECRET"))})
+            return rep.send(200, {"state": st if s else "signed_out", "configured": bool(admin_emails()),
+                                  "factor": "authenticator" if totp_mode() else "password", "fresh": bool(s) and session_fresh(h)})
         if st != "ok":
             return rep.send(403, {"error": "forbidden"})
         if path == "/api/admin/metrics":
@@ -1031,15 +1189,29 @@ def post(h, path, params, addr):
         st = admin_state(h, s)
         if st == "none":
             return rep.send(403, {"error": "forbidden"})
-        if path == "/api/admin/code":
-            if limited("totp:" + s["email"], 5, 600) or not totp_ok(os.environ.get("NEXTFIT_ADMIN_TOTP_SECRET"), data.get("code")):
-                return rep.send(400, {"error": "code"})
-            exp, email = int(time.time() + 12 * 3600), s["email"]
+        email = s["email"]
+
+        def admit(action):
+            exp = int(time.time() + 12 * 3600)
             rep.cookie("nf_a", f"{exp}.{sign(f'a|{email}|{exp}')}", path="/api/admin", max_age=12 * 3600)
             with hub.lock:
-                db().execute("INSERT INTO admin_log(at, admin, action) VALUES(?,?,?)", (now_iso(), s["email"], "sign_in"))
+                db().execute("INSERT INTO admin_log(at, admin, action) VALUES(?,?,?)", (now_iso(), email, action))
                 db().commit()
             return rep.send(200, {"ok": True})
+        if path == "/api/admin/password":  # choose the admin password: on first visit, or to reset it right after an email-code sign-in
+            if totp_mode() or (st != "set_password" and not session_fresh(h)):
+                return rep.send(403, {"error": "forbidden"})
+            pw = str(data.get("password") or "")
+            if len(pw) < 10 or len(pw) > 200:
+                return rep.send(400, {"error": "short"})
+            hub.meta("admin_pw:" + email, pw_hash(pw))
+            return admit("password_set")
+        if path == "/api/admin/code":
+            if limited("admin2:" + email, 5, 600):
+                return rep.send(429, {"error": "slow_down"})
+            ok = totp_ok(os.environ.get("NEXTFIT_ADMIN_TOTP_SECRET"), data.get("code")) if totp_mode() else \
+                pw_ok(str(data.get("code") or ""), hub.meta("admin_pw:" + email) or "")
+            return admit("sign_in") if ok else rep.send(400, {"error": "code"})
         if st != "ok":
             return rep.send(403, {"error": "forbidden"})
         if path == "/api/admin/subscriber":

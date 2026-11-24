@@ -1208,8 +1208,12 @@ def overview():
     fresh = c.execute("SELECT COUNT(*) n FROM items WHERE first_seen > ?", (day,)).fetchone()["n"]
     hf = c.execute("SELECT COUNT(*) n FROM items WHERE source='huggingface'").fetchone()["n"]
     counts = {r["topic"]: r["n"] for r in c.execute("SELECT topic, COUNT(*) n FROM items GROUP BY topic")}
-    feat = c.execute("""SELECT * FROM items WHERE kind='rising' AND worded_at IS NOT NULL AND verdict!='not'
-                        ORDER BY score DESC LIMIT 12""").fetchall()
+    rising = c.execute("""SELECT * FROM items WHERE kind='rising' AND worded_at IS NOT NULL AND verdict!='not'
+                          ORDER BY score DESC LIMIT 40""").fetchall()
+    # both sources take turns, each in its own order, so the strip shows GitHub and Hugging Face side by side
+    by_gh, by_hf = [r for r in rising if r["source"] == "github"], [r for r in rising if r["source"] != "github"]
+    feat = [r for pair in zip(by_gh, by_hf) for r in pair][:12]
+    feat += [r for r in rising if r not in feat][:12 - len(feat)]
     return {"at": meta("at"), "next": meta("next"), "ok": meta("ok") != "0", "total": total, "worded": worded, "worth": worth,
             "new": fresh, "github": total - hf, "huggingface": hf, "words_today": words_today(), "words_per_day": WORDS_PER_DAY,
             "topics": [{"id": t[0], "color": t[1], "label": t[2], "ar": t[3], "lane": t[4], "verb": t[5], "blurb": t[6], "count": counts.get(t[0], 0)} for t in TOPICS],
@@ -1409,6 +1413,8 @@ if __name__ == "__main__":
     if sys.argv[1:] == ["serve"]:
         threading.Thread(target=run_forever, daemon=True, name="work").start()
         ThreadingHTTPServer(("0.0.0.0", int(os.environ.get("PORT", "8080"))), Handler).serve_forever()
+    elif sys.argv[1:] == ["first-briefing"]:  # the admins' own first briefing, now (the ops workflow runs this)
+        print(json.dumps(newsletter().first_briefing(), indent=1))
     elif sys.argv[1:] == ["briefings"]:  # one pass of the delivery path, now
         print(json.dumps(newsletter().run_briefings(), indent=1))
     elif sys.argv[1:] == ["once"]:
