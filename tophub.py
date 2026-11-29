@@ -995,6 +995,15 @@ PROMPT = """You explain open-source projects (GitHub repositories and Hugging Fa
 people who are not experts. For each project below, judge it as an outside reviewer would for a small team or company
 thinking of using it. Plain, short English: no hype, no emoji, no marketing words, at most 22 words per line.
 
+Write like a sharp colleague, not a brochure. Never use these words: powerful, essential, robust, seamless, unified,
+comprehensive, flexible, versatile, cutting-edge, game-changing, accelerates, enables, empowers, boosts, streamlines,
+leverages, unlocks, significantly, "saves time", "improves". Do not start a line with "It" or "This". Say the concrete
+thing instead: what it replaces, what it costs, what hardware it needs, or what you can do afterwards that you could not
+before. Each "business" line must be specific to that project, never a line that would fit any tool.
+  Bad: "Saves hours of manual debugging."  Good: "Turns a compiled app back into code you can read and search."
+  Bad: "Powerful model, but needs heavy GPUs."  Good: "Good video quality, but needs a 48 GB GPU."
+  Bad: "Boosts developer output."  Good: "Runs five coding agents at once, each in its own copy of the repo."
+
 Return only JSON: {{"items": [{{
   "id": "<project id as given>",
   "what": "what it does, in one plain sentence",

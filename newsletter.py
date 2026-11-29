@@ -751,7 +751,7 @@ def teaser(txt, n=150):
 
 
 PERSONA_ONE = {"vibecoder": "a vibecoder", "developer": "a developer", "founder": "a founder", "explorer": "a curious explorer"}
-LEVEL_PHRASE = {"simple": "explained simply", "practical": "with the practical details", "technical": "with the technical detail"}
+LEVEL_PHRASE = {"simple": "simple level", "practical": "practical level", "technical": "technical level"}
 SETUP_CHIP = {"easy": "Quick setup", "medium": "Some setup", "hard": "Serious setup"}
 SETUP_WHY = {"easy": "sets up in minutes", "medium": "needs only some setup"}
 TUNE_SETUP = {"any": "Any setup", "some": "Easy or moderate setups", "quick": "Quick setups only"}
@@ -842,7 +842,7 @@ def render(s, picks, bid):
         why = why_line(s, it)
         tags = chips_of(it)
         tag_row = f'<div style="padding:10px 0 0">{"".join(chip(x) for x in tags)}</div>' if tags else ""
-        why_row = (f'<div style="font-size:14px;line-height:1.5;color:{ink};padding:10px 0 0"><span style="color:{accent};font-weight:700">Why you:</span> {e(why)}</div>'
+        why_row = (f'<div style="font-size:14px;line-height:1.5;color:{ink};padding:10px 0 0"><span style="color:{accent};font-weight:700">Why this one:</span> {e(why)}</div>'
                    if why else "")
         variants = it.get("_variants") or []
         also = (f'<div style="font-size:12.5px;color:{muted};padding:8px 0 0">Also out as {len(variants)} other format{"s" if len(variants) > 1 else ""} '
@@ -860,7 +860,7 @@ def render(s, picks, bid):
   {why_row}
   {also}
   <table role="presentation" cellpadding="0" cellspacing="0" style="margin:16px 0 0"><tr>
-    <td style="background:{accent};border-radius:10px"><a href="{go(it)}" style="display:inline-block;padding:12px 20px;font-size:15px;font-weight:700;color:#FFFFFF;text-decoration:none;white-space:nowrap">Explore this discovery &rarr;</a></td>
+    <td style="background:{accent};border-radius:10px"><a href="{go(it)}" style="display:inline-block;padding:12px 20px;font-size:15px;font-weight:700;color:#FFFFFF;text-decoration:none;white-space:nowrap">Read the review &rarr;</a></td>
   </tr></table>
   <div style="font-size:12.5px;padding:10px 0 0"><a href="{act(it, 'saved')}" style="color:{muted};text-decoration:none;font-weight:600">Save for later</a>
     <span style="color:{line}">&nbsp;|&nbsp;</span><a href="{act(it, 'not_relevant')}" style="color:{muted};text-decoration:none;font-weight:600">Not for me</a></div>
@@ -889,7 +889,7 @@ def render(s, picks, bid):
     top = name_of(picks[0][1])
     headline = f"Your {n} picks {period}" if n > 1 else f"Your pick {period}"
     who = PERSONA_ONE.get(s["persona"] or "")
-    sub = "Picked for " + (who or "you") + (f" into {topic_names(interests)}" if interests else "") + f", {LEVEL_PHRASE.get(level, 'with the practical details')}."
+    sub = "For you: " + (f"{topic_names(interests)}, " if interests else "") + f"{LEVEL_PHRASE.get(level, 'practical level')}."
     pre = f"{top} leads your {n} picks {period}." if n > 1 else f"{top}: your pick {period}."
     toc = ""
     if n >= 3:  # several: a list to scan first, in the order they appear below
@@ -935,7 +935,7 @@ def render(s, picks, bid):
     for it in order:
         why, tags = why_line(s, it), chips_of(it)
         texts.append(f"{name_of(it)} (Worth it" + "".join(f", {x.lower()}" for x in tags) + f")\n{teaser(it['what'])}\n"
-                     + (f"Why you: {why}\n" if why else "") + f"Explore: {go(it)}\n")
+                     + (f"Why this one: {why}\n" if why else "") + f"Read the review: {go(it)}\n")
     scan = ("In this issue:\n" + "".join(f"{i}. {name_of(it)}\n" for i, it in enumerate(order, 1)) + "\n") if n >= 3 else ""
     text = (f"Nextfit · {headline}\n{sub}\n\n" + scan + "\n".join(texts)
             + f"\nTuned to you: {tune}\nChange it: {manage}\nUnsubscribe: {unsub}\n"

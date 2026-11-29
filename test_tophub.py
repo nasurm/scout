@@ -199,7 +199,7 @@ bid = tophub.db().execute("SELECT id, newsletter, frequency FROM subscribers WHE
 assert bid["newsletter"] == 1 and bid["frequency"] == "weekly" and first[bid["id"]]["sent"] == 1
 assert nl.first_briefing()[bid["id"]]["sent"] == 0  # not due again, and nothing resent
 subject, body, text, _ = nl.render(nl.subscriber(bid["id"]), [(1, tophub.item("gh:o/fresh1"))], 99)
-assert "fresh1" in subject and "Explore this discovery" in body and "Unsubscribe" in body and "Worth it" in body
+assert "fresh1" in subject and "Read the review" in body and "Unsubscribe" in body and "Worth it" in body
 assert "Technical fit" not in body and "pip install" not in body  # the review itself stays on the site
 
 # rising: GitHub and Hugging Face take turns
@@ -284,9 +284,9 @@ assert pe["setup"] == {"from": "quick", "to": "some"} and pe["sources"] == {"fro
 fpicks = nl.pick_for(nl.subscriber(fid))[:3]
 subj, body, text, hdrs = nl.render(nl.subscriber(fid), fpicks, 5)
 assert "Your 3 picks this week" in body and "In this issue" in body and "Tuned to you" in body and "/account" in body
-assert "Why you:" in body and "Suits a developer" in body and "Free for commercial use" in body and "Quick setup" in body
+assert "Why this one:" in body and "Suits a developer" in body and "Free for commercial use" in body and "Quick setup" in body
 assert "Easy or moderate setups" in body and "Why it may matter" not in body
-assert "In this issue:" in text and "Why you:" in text and "Tuned to you:" in text and "Unsubscribe:" in text
+assert "In this issue:" in text and "Why this one:" in text and "Tuned to you:" in text and "Unsubscribe:" in text
 assert "List-Unsubscribe" in hdrs and "this week" in subj and len(subj) < 70, subj
 subj1, body1, _, _ = nl.render(nl.subscriber(fid), fpicks[:1], 6)
 assert "In this issue" not in body1 and "Your pick this week" in body1 and subj1.endswith("your pick this week")
