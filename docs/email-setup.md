@@ -23,14 +23,17 @@ Time: about 20 minutes of clicking, then up to a few hours for DNS to verify.
 Vercel → your team → **Domains** → `nassirmajed.sa` → **DNS Records** → **Add**. Vercel's *Name* is relative
 to `nassirmajed.sa`, so drop the `.nassirmajed.sa` ending Resend shows.
 
-| Type | Name (in Vercel) | Value | Priority |
-|---|---|---|---|
-| MX  | `send.nextfit` | `feedback-smtp.eu-west-1.amazonses.com` (copy Resend's exact value) | 10 |
-| TXT | `send.nextfit` | `v=spf1 include:amazonses.com ~all` (copy Resend's exact value) | |
-| TXT | `resend._domainkey.nextfit` | the long `p=MIGf…` value from Resend (DKIM) | |
-| TXT | `_dmarc` | `v=DMARC1; p=none; adkim=r; aspf=r;` | |
+What Resend showed for this domain (Tokyo region; always copy Resend's own values):
 
-The last one (DMARC) is not from Resend: add it yourself. Start with `p=none`; after two to four weeks of
+| Type | Name (in Vercel) | Value | TTL |
+|---|---|---|---|
+| TXT | `resend._domainkey.nextfit` | the long `p=MIGf…` value from Resend (DKIM) | default |
+| CNAME | `rsend.nextfit` | `rsend-apne1.forge.rmta.net` | 60 |
+| CNAME | `send.nextfit` | `send.forge.rmta.net` | 60 |
+| TXT | `_dmarc` | `v=DMARC1; p=none;` | default |
+
+Older Resend setups show an MX and an SPF TXT on `send.nextfit` instead of the two CNAMEs; use whatever
+Resend lists. The DMARC record sits on the main domain and covers `nextfit` too. Start with `p=none`; after two to four weeks of
 clean sending, change it to `p=quarantine`.
 
 ## 3. Verify and make a key
