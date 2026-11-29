@@ -20,6 +20,7 @@ feedback, events, admin_log.
 import base64, hashlib, hmac, html, json, os, re, secrets, smtplib, ssl, struct, time, urllib.error, urllib.parse, urllib.request
 from datetime import timedelta
 from email.message import EmailMessage
+from email.utils import formatdate, make_msgid
 from http.cookies import SimpleCookie
 
 import tophub as hub
@@ -263,12 +264,22 @@ def mail_via():
     return ""
 
 
+def sender_address():
+    """The address briefings come from, for "add us to your contacts"."""
+    via = mail_via()
+    raw = os.environ.get("EMAIL_FROM") if via == "resend" else os.environ.get("GMAIL_USER") if via == "gmail" else ""
+    m = re.search(r"[\w.+-]+@[\w-]+(\.[\w-]+)+", raw or "")
+    return m.group(0) if m else ""
+
+
 def send_mail(to, subject, html_body, text, headers=None):
     """(ok, error). Never raises."""
     via = mail_via()
     try:
         if via == "resend":
             data = {"from": os.environ["EMAIL_FROM"], "to": [to], "subject": subject, "html": html_body, "text": text}
+            if os.environ.get("EMAIL_REPLY_TO"):
+                data["reply_to"] = os.environ["EMAIL_REPLY_TO"]
             if headers:
                 data["headers"] = headers
             req = urllib.request.Request("https://api.resend.com/emails", data=json.dumps(data).encode(), method="POST",
@@ -280,6 +291,10 @@ def send_mail(to, subject, html_body, text, headers=None):
             m = EmailMessage()
             m["From"] = f"Nextfit <{os.environ['GMAIL_USER']}>"
             m["To"], m["Subject"] = to, subject
+            # what a careful sender always sets: a date, an id from our own name, and somewhere a reply reaches
+            m["Date"] = formatdate(localtime=False)
+            m["Message-ID"] = make_msgid(domain=urllib.parse.urlparse(hub.SITE).hostname or "nextfit")
+            m["Reply-To"] = os.environ.get("EMAIL_REPLY_TO") or os.environ["GMAIL_USER"]
             for k, v in (headers or {}).items():
                 m[k] = v
             m.set_content(text)
@@ -913,6 +928,7 @@ def render(s, picks, bid):
 <tr><td style="padding:14px 8px 0;font-size:12px;line-height:1.7;color:{muted};text-align:center">
   <b style="color:{ink2}">Nextfit</b> · GitHub &amp; Hugging Face in one place. “Not for me” makes the next one fit better.<br>
   <a href="{manage}" style="color:{ink2}">Preferences &amp; frequency</a> &nbsp;·&nbsp; <a href="{unsub}" style="color:{ink2}">Unsubscribe</a>
+  {f'<br>To keep these in your inbox, add {e(sender_address())} to your contacts.' if sender_address() else ""}
 </td></tr>
 </table></td></tr></table></body></html>'''
     texts = []
@@ -922,7 +938,8 @@ def render(s, picks, bid):
                      + (f"Why you: {why}\n" if why else "") + f"Explore: {go(it)}\n")
     scan = ("In this issue:\n" + "".join(f"{i}. {name_of(it)}\n" for i, it in enumerate(order, 1)) + "\n") if n >= 3 else ""
     text = (f"Nextfit · {headline}\n{sub}\n\n" + scan + "\n".join(texts)
-            + f"\nTuned to you: {tune}\nChange it: {manage}\nUnsubscribe: {unsub}\n")
+            + f"\nTuned to you: {tune}\nChange it: {manage}\nUnsubscribe: {unsub}\n"
+            + (f"To keep these in your inbox, add {sender_address()} to your contacts.\n" if sender_address() else ""))
     headers = {"List-Unsubscribe": f"<{hub.SITE}/api/unsubscribe?t={token({'s': s['id'], 'a': 'unsub'})}>", "List-Unsubscribe-Post": "List-Unsubscribe=One-Click"}
     subject = f"{top} and {n - 1} more pick{'s' if n > 2 else ''} {period}" if n > 1 else f"{top}: your pick {period}"
     return subject, html_body, text, headers

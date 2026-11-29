@@ -16,7 +16,7 @@ export PORT="${PORT:-8091}"
   [ -z "${GEMINI_API_KEY:-}" ] || echo "GEMINI_API_KEY=$GEMINI_API_KEY"
   [ -z "${TOPHUB_GITHUB_TOKEN:-}" ] || echo "TOPHUB_GITHUB_TOKEN=$TOPHUB_GITHUB_TOKEN"
   # briefings: email sender and the admin view (see compose.yml); all optional
-  for k in RESEND_API_KEY EMAIL_FROM GMAIL_USER GMAIL_APP_PASSWORD NEXTFIT_ADMIN_EMAILS NEXTFIT_ADMIN_TOTP_SECRET; do
+  for k in RESEND_API_KEY EMAIL_FROM EMAIL_REPLY_TO GMAIL_USER GMAIL_APP_PASSWORD NEXTFIT_ADMIN_EMAILS NEXTFIT_ADMIN_TOTP_SECRET; do
     [ -z "${!k:-}" ] || echo "$k=${!k}"
   done
 } > .env)

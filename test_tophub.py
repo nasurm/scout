@@ -355,6 +355,7 @@ assert tophub.guard({**base, "pushed": d(400)}, {**w, "verdict": "maybe"})[0] ==
 assert tophub.guard(base, {**w, "effort": "hard"})[0] == "maybe"
 assert tophub.guard({**base, "stars": 5, "created": d(5)}, w)[0] == "maybe"
 assert tophub.guard({**base, "readme_len": 120}, w)[0] == "maybe"
+assert tophub.guard({**base, "readme_len": 600, "licence_kind": "other", "pushed": d(100)}, w)[0] == "maybe"  # low confidence
 # a topic on its own: best judged first; the rising glance only reviewed rising projects
 r = tophub.feed({"topic": "ai", "sort": "rated", "per": "60"})["items"]
 order = [{"worth": 0, "maybe": 1, "not": 2}[x["verdict"]] for x in r]

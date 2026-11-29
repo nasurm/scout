@@ -339,6 +339,10 @@ def guard(it, card):
         return "maybe", "Promising, but too new and too little used to call yet."
     if it["source"] == "github" and it["sort"] == "repo" and (it["readme_len"] or 0) and it["readme_len"] < 300:
         return "maybe", "Promising, but its README says too little to judge it properly."
+    h = it["health"] if "health" in it.keys() else None
+    h = json.loads(h or "{}") if isinstance(h, str) or h is None else h
+    if confidence({**dict(it), "worded_at": "reviewed"}, h)[0] == "low":
+        return "maybe", "Promising, but there is too little to go on yet (README, activity, licence or real use)."
     return v, why
 
 
@@ -1353,8 +1357,10 @@ h1,h2,b,dd{{color:#F5F7FA}}h1{{font-size:30px;line-height:1.15;letter-spacing:-.
 a{{color:#9DBEFF}}small{{color:#8C96A8}}pre{{background:#090D14;color:#E5E9F2;padding:14px;border-radius:12px;white-space:pre-wrap;font:12.5px/1.6 ui-monospace,monospace}}
 .fit{{border:1px solid #232B3A;border-top:3px solid {VERDICT_COLOUR[it['verdict']]};background:#141A25;border-radius:16px;padding:18px;margin:18px 0}}
 .v{{font-size:22px;font-weight:800;color:{VERDICT_COLOUR[it['verdict']]}}}dl{{margin:12px 0 0}}dl div{{display:flex;gap:12px;padding:7px 0;border-top:1px solid #232B3A}}dt{{width:90px;flex:none;color:#8C96A8}}dd{{margin:0}}
-.top{{display:flex;justify-content:space-between;align-items:center}}.top img{{height:24px}}</style></head><body>
-<p class="top"><a href="{SITE}/"><img src="/brand/logo-dark.png" alt="Nextfit"></a><small>The next thing that fits.</small></p>
+.top{{display:flex;justify-content:space-between;align-items:center}}.top img{{height:24px}}
+.go{{display:inline-block;background:#4F8CFF;color:#fff;font-weight:700;padding:10px 16px;border-radius:10px;text-decoration:none}}
+ul.rel{{padding-left:18px}}</style></head><body>
+<p class="top"><a href="{SITE}/"><img src="/brand/logo-dark.png" alt="Nextfit"></a><small><a href="{SITE}/t/{e(it['topic'])}">{e(TOPIC[it['topic']][2] if it['topic'] in TOPIC else '')}</a></small></p>
 <h1>{e(it['name'])}</h1><p>{e(it['what'])}</p>
 <section class="fit"><small>DOES IT FIT?</small><div class="v">{VERDICT_EN[it['verdict']]}</div><p><b>{e(it['reason'])}</b></p>
 <small>{it['confidence'].capitalize()} confidence. {"AI review, " + e(it['reviewed_at']) + ". No person checked it." if it['worded'] else "Quick card from rules, before its review."} {e(it['confidence_why'])}</small>
@@ -1363,17 +1369,158 @@ a{{color:#9DBEFF}}small{{color:#8C96A8}}pre{{background:#090D14;color:#E5E9F2;pa
 {f"<h2>Try it locally</h2><pre>{e(run)}</pre>" if run else ""}
 {"<h2>Project health</h2><ul>" + "".join(f"<li><b>{e(h['label'])}:</b> {e(h['value'])}</li>" for h in it['health']) + "</ul>" if it['health'] else ""}
 <h2>Check it yourself</h2><p>{" · ".join(f'<a href="{e(l["url"])}">{e(l["label"])}</a>' for l in it['evidence'])}</p>
-<p><a href="{e(app)}">Open in Nextfit</a> · <a href="{e(it['url'])}">the original on {'GitHub' if it['source'] == 'github' else 'Hugging Face'}</a></p>
-<script>location.replace({json.dumps(app)})</script></body></html>"""
+<p><a class="go" href="{e(app)}">Open in Nextfit →</a> · <a href="{e(it['url'])}">the original on {'GitHub' if it['source'] == 'github' else 'Hugging Face'}</a></p>
+{related_links(it)}
+<script type="application/ld+json">{ld_project(it)}</script></body></html>"""
 
 
 VERDICT_EN = {"worth": "Worth it", "maybe": "Maybe", "not": "Not worth it"}
+VERDICT_STARS = {"worth": 5, "maybe": 3, "not": 1}   # how a verdict reads as a rating in structured data
+
+
+def ld(obj):
+    return json.dumps(obj, ensure_ascii=False).replace("</", "<\\/")
+
+
+def ld_project(it):
+    """What the page is about, for search engines and AI assistants: the project, and Nextfit's review of it."""
+    gh = it["source"] == "github"
+    thing = {"@type": "SoftwareSourceCode" if gh else "SoftwareApplication", "name": it["name"], "description": it["what"],
+             "url": it["url"], **({"codeRepository": it["url"], "programmingLanguage": it["lang"]} if gh and it.get("lang") else {}),
+             **({"license": it["licence"]} if it.get("licence") else {}),
+             **({} if gh else {"applicationCategory": "AI model" if it["sort"] == "model" else "Dataset" if it["sort"] == "dataset" else "AI app"})}
+    review = {"@type": "Review", "author": {"@type": "Organization", "name": "Nextfit", "url": SITE}, "name": VERDICT_EN[it["verdict"]],
+              "reviewBody": " ".join(x for x in (it["what"], it["reason"], it.get("business"), it.get("technical")) if x),
+              "reviewRating": {"@type": "Rating", "ratingValue": VERDICT_STARS[it["verdict"]], "bestRating": 5, "worstRating": 1}}
+    if it.get("reviewed_at"):
+        review["datePublished"] = it["reviewed_at"]
+    crumbs = {"@type": "BreadcrumbList", "itemListElement": [
+        {"@type": "ListItem", "position": 1, "name": "Nextfit", "item": SITE + "/"},
+        {"@type": "ListItem", "position": 2, "name": TOPIC[it["topic"]][2] if it["topic"] in TOPIC else "Projects", "item": f"{SITE}/t/{it['topic']}"},
+        {"@type": "ListItem", "position": 3, "name": it["name"], "item": f"{SITE}/p/{it['id']}"}]}
+    return ld({"@context": "https://schema.org", "@graph": [{**thing, "review": review}, crumbs]})
+
+
+def related_links(it):
+    """More from the same topic, so people and crawlers can move between pages."""
+    rows = db().execute("""SELECT id, name, card FROM items WHERE topic=? AND id!=? AND worded_at IS NOT NULL AND verdict='worth'
+                           ORDER BY score DESC LIMIT 8""", (it["topic"], it["id"])).fetchall()
+    if not rows or it["topic"] not in TOPIC:
+        return ""
+    e = html.escape
+    lis = "".join(f'<li><a href="{SITE}/p/{e(urllib.parse.quote(r["id"], safe=":/"))}">{e(r["name"])}</a>: {e(json.loads(r["card"] or "{}").get("what", ""))}</li>' for r in rows)
+    return f'<h2>More in {e(TOPIC[it["topic"]][2])}</h2><ul class="rel">{lis}</ul><p><a href="{SITE}/t/{e(it["topic"])}">All {e(TOPIC[it["topic"]][2])} projects, best rated first</a></p>'
+
+
+def topic_page(tid):
+    """A topic's own page: its best-rated and its rising projects, as plain HTML anyone can read without scripts."""
+    t = TOPIC[tid]
+    e = html.escape
+    day = iso(now() - timedelta(days=1))
+    best = [out_item(r, day) for r in db().execute("""SELECT * FROM items WHERE topic=? AND worded_at IS NOT NULL
+             ORDER BY CASE verdict WHEN 'worth' THEN 0 WHEN 'maybe' THEN 1 ELSE 2 END, score DESC LIMIT 40""", (tid,))]
+    rising = [out_item(r, day) for r in db().execute("""SELECT * FROM items WHERE topic=? AND kind='rising' AND worded_at IS NOT NULL
+               AND verdict!='not' ORDER BY score DESC LIMIT 8""", (tid,))]
+    li = lambda c: (f'<li><a href="{SITE}/p/{e(urllib.parse.quote(c["id"], safe=":/"))}"><b>{e(c["name"])}</b></a> '
+                    f'<span class="v {c["verdict"]}">{VERDICT_EN[c["verdict"]]}</span><br><small>{e(c["what"])}</small></li>')
+    title = f"Best open-source {t[2]} tools, reviewed · Nextfit"
+    desc = f"{t[6]} The best {t[2]} projects on GitHub and Hugging Face, each reviewed in plain English with a verdict: Worth it, Maybe or Not worth it. Updated every hour."
+    others = " · ".join(f'<a href="{SITE}/t/{x[0]}">{e(x[2])}</a>' for x in TOPICS if x[0] != tid)
+    items = [{"@type": "ListItem", "position": n + 1, "url": f"{SITE}/p/{c['id']}", "name": c["name"]} for n, c in enumerate(best[:20])]
+    return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{e(title)}</title><meta name="description" content="{e(desc[:300])}"><link rel="canonical" href="{SITE}/t/{tid}">
+<meta property="og:title" content="{e(title)}"><meta property="og:description" content="{e(desc[:300])}">{brand_tags(f"{SITE}/t/{tid}")}
+<style>body{{font:15px/1.6 Manrope,system-ui,sans-serif;max-width:820px;margin:0 auto;padding:28px 18px 48px;color:#C3CAD6;background:#0F141D}}
+h1,h2,b{{color:#F5F7FA}}h1{{font-size:30px;line-height:1.15;letter-spacing:-.03em;margin:18px 0 8px}}h2{{font-size:17px;margin:28px 0 8px}}
+a{{color:#9DBEFF;text-decoration:none}}small{{color:#8C96A8}}ol,ul{{padding-left:20px}}li{{margin:0 0 10px}}.v{{font-size:12px;font-weight:700}}
+.worth{{color:#3FCF8E}}.maybe{{color:#F2B544}}.not{{color:#F26D6D}}.top{{display:flex;justify-content:space-between;align-items:center}}.top img{{height:24px}}
+.go{{display:inline-block;background:#4F8CFF;color:#fff;font-weight:700;padding:10px 16px;border-radius:10px}}</style></head><body>
+<p class="top"><a href="{SITE}/"><img src="/brand/logo-dark.png" alt="Nextfit"></a><a class="go" href="{SITE}/?topic={tid}">Open in Nextfit →</a></p>
+<h1>Best open-source {e(t[2])} tools, reviewed</h1><p>{e(t[6])} Every project is read and reviewed in plain English, then judged Worth it, Maybe or Not worth it for a small team. Updated every hour.</p>
+{"<h2>Rising this week</h2><ul>" + "".join(li(c) for c in rising) + "</ul>" if rising else ""}
+<h2>Top rated</h2><ol>{"".join(li(c) for c in best)}</ol>
+<h2>Other topics</h2><p>{others}</p>
+<script type="application/ld+json">{ld({"@context": "https://schema.org", "@type": "CollectionPage", "name": title, "description": desc, "url": f"{SITE}/t/{tid}",
+    "mainEntity": {"@type": "ItemList", "itemListElement": items}})}</script></body></html>"""
+
+
+def landing_seo(page):
+    """The app page renders with scripts; crawlers that read no scripts (most AI ones) still get the topics and the best
+    projects as real links, inside the sidebar's topic list (the script replaces it with buttons) and a noscript list."""
+    e = html.escape
+    counts = {r["topic"]: r["n"] for r in db().execute("SELECT topic, COUNT(*) n FROM items GROUP BY topic")}
+    links = "".join(f'<a class="topic" href="/t/{t[0]}"><span>{e(t[2])}</span><em class="cnt">{counts.get(t[0], 0)}</em></a>' for t in TOPICS)
+    top = db().execute("""SELECT id, name, card FROM items WHERE worded_at IS NOT NULL AND verdict='worth' ORDER BY score DESC LIMIT 30""").fetchall()
+    lis = "".join(f'<li><a href="/p/{e(urllib.parse.quote(r["id"], safe=":/"))}">{e(r["name"])}</a>: {e(json.loads(r["card"] or "{}").get("what", ""))}</li>' for r in top)
+    graph = ld({"@context": "https://schema.org", "@graph": [
+        {"@type": "WebSite", "name": "Nextfit", "url": SITE + "/", "description": "New open-source tools and AI models from GitHub and Hugging Face, reviewed in plain English every hour, with a verdict: Worth it, Maybe or Not worth it.",
+         "inLanguage": ["en", "ar"],
+         "potentialAction": {"@type": "SearchAction", "target": {"@type": "EntryPoint", "urlTemplate": SITE + "/?q={search_term_string}"},
+                             "query-input": "required name=search_term_string"}},
+        {"@type": "ItemList", "name": "Top rated on Nextfit", "itemListElement": [
+            {"@type": "ListItem", "position": n + 1, "url": f"{SITE}/p/{r['id']}", "name": r["name"]} for n, r in enumerate(top[:20])]}]})
+    page = page.replace('<nav class="nav" id="nav" aria-label="Topics"></nav>', f'<nav class="nav" id="nav" aria-label="Topics">{links}</nav>', 1)
+    page = page.replace("</body>", f'<noscript><h2>Top rated projects</h2><ul>{lis}</ul></noscript>\n<script type="application/ld+json">{graph}</script>\n</body>', 1)
+    return page
+
+
+ROBOTS = """User-agent: *
+Allow: /
+Disallow: /account
+Disallow: /admin
+Disallow: /go
+Disallow: /unsubscribe
+Disallow: /api/me
+
+# Search engines and AI assistants are welcome: the catalog and its reviews are open.
+User-agent: Googlebot
+User-agent: Bingbot
+User-agent: Applebot
+User-agent: DuckDuckBot
+User-agent: GPTBot
+User-agent: OAI-SearchBot
+User-agent: ChatGPT-User
+User-agent: ClaudeBot
+User-agent: Claude-SearchBot
+User-agent: Claude-User
+User-agent: PerplexityBot
+User-agent: Perplexity-User
+User-agent: Google-Extended
+User-agent: Applebot-Extended
+Allow: /
+Disallow: /account
+Disallow: /admin
+Disallow: /go
+Disallow: /unsubscribe
+
+Sitemap: {site}/sitemap.xml
+"""
+
+
+def llms_txt():
+    """/llms.txt: a plain summary of the site for AI assistants (llmstxt.org)."""
+    lines = ["# Nextfit", "",
+             "> New open-source tools and AI models from GitHub and Hugging Face, reviewed in plain English every hour. "
+             "Each project gets what it does, who it is for, its business and technical fit, how hard it is to set up, and a verdict: "
+             "Worth it, Maybe or Not worth it. Reviews are written by an AI model and checked against facts by rules; no person reviews them.", "",
+             "## Topics", ""]
+    lines += [f"- [{t[2]}]({SITE}/t/{t[0]}): {t[6]}" for t in TOPICS]
+    lines += ["", "## Data", "",
+              f"- [Catalog API]({SITE}/api/feed): JSON, open (CORS *). Parameters: q, topic, source (github|huggingface), kind (rising|proven), verdict (worth|maybe|not), sort (rated|rising), page, per.",
+              f"- [One project]({SITE}/api/item?id=gh:owner/repo): JSON for a single project.",
+              f"- [Overview]({SITE}/api/overview): topic counts and the projects rising this week.",
+              f"- [RSS]({SITE}/feed.xml): the newest reviews.", f"- [Sitemap]({SITE}/sitemap.xml): every reviewed project's page at /p/<id>.", "",
+              "## Rules", "",
+              "- \"Worth it\" only comes from a full review, and only stands with a licence, an update in the last six months, a reasonable setup and medium or high confidence.",
+              "- Adult, NSFW and uncensored projects are not listed."]
+    return "\n".join(lines) + "\n"
 
 
 def sitemap():
     rows = db().execute("SELECT id, worded_at FROM items WHERE worded_at IS NOT NULL ORDER BY score DESC LIMIT 45000").fetchall()
     urls = "".join(f"<url><loc>{SITE}/p/{html.escape(urllib.parse.quote(r['id'], safe=':/'))}</loc><lastmod>{r['worded_at'][:10]}</lastmod></url>" for r in rows)
-    return f'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>{SITE}/</loc></url>{urls}</urlset>'
+    topics = "".join(f"<url><loc>{SITE}/t/{t[0]}</loc><changefreq>hourly</changefreq></url>" for t in TOPICS)
+    return f'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>{SITE}/</loc><changefreq>hourly</changefreq></url>{topics}{urls}</urlset>'
 
 
 def rss():
@@ -1447,8 +1594,12 @@ class Handler(BaseHTTPRequestHandler):
             if newsletter().handles(path):  # accounts, briefings and the admin view: private, never cached
                 return newsletter().get(self, path, params)
             if path in ("/", "/index.html"):
-                with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "index.html"), "rb") as f:
-                    return self.send(200, f.read(), "text/html; charset=utf-8", "no-cache")
+                with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "index.html"), encoding="utf-8") as f:
+                    return self.send(200, landing_seo(f.read()).encode(), "text/html; charset=utf-8", "no-cache")
+            if path.startswith("/t/") and path[3:] in TOPIC:
+                return self.send(200, topic_page(path[3:]), "text/html; charset=utf-8", "public, max-age=1800")
+            if path == "/llms.txt":
+                return self.send(200, llms_txt(), "text/plain; charset=utf-8", "public, max-age=3600")
             if path == "/api/overview":
                 return self.send(200, overview())
             if path == "/api/feed":
@@ -1477,7 +1628,7 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/feed.xml":
                 return self.send(200, rss(), "application/rss+xml; charset=utf-8", "public, max-age=1800")
             if path == "/robots.txt":
-                return self.send(200, f"User-agent: *\nAllow: /\nSitemap: {SITE}/sitemap.xml\n", "text/plain; charset=utf-8", "public, max-age=86400")
+                return self.send(200, ROBOTS.format(site=SITE), "text/plain; charset=utf-8", "public, max-age=86400")
             if path == "/health":
                 o = db().execute("SELECT COUNT(*) n, SUM(worded_at IS NOT NULL) w, SUM(source='huggingface') h FROM items").fetchone()
                 return self.send(200, {"ok": True, "v": 3, "at": meta("at"), "items": o["n"], "worded": o["w"] or 0, "huggingface": o["h"] or 0,
