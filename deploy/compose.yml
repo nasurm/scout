@@ -47,6 +47,7 @@ services:
       - ../account.html:/app/account.html:ro
       - ../admin.html:/app/admin.html:ro
       - ../brand:/app/brand:ro
+      - ../hero3d:/app/hero3d:ro
       - data:/data
     read_only: true
     tmpfs: [/tmp]

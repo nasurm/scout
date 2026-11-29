@@ -40,6 +40,7 @@ if os.path.exists(os.path.join(STATE, "scout.db")) and not os.path.exists(DB):
             os.replace(os.path.join(STATE, "scout.db" + _ext), DB + _ext)
 OLD_JSON = os.path.join(STATE, "scout.json")  # the shelf before the catalog: its cards are kept
 BRAND = os.path.join(os.path.dirname(os.path.abspath(__file__)), "brand")  # the logo, icons and link preview
+HERO3D = os.path.join(os.path.dirname(os.path.abspath(__file__)), "hero3d")  # the landing page's 3D map of where repos sit
 SITE = os.environ.get("TOPHUB_SITE", "https://nextfit.nassirmajed.sa")
 EVERY = 3600
 WORDS_PER_DAY = int(os.environ.get("TOPHUB_WORDS_PER_DAY", "1000"))  # cards the model writes a day, at most
@@ -1376,6 +1377,12 @@ class Handler(BaseHTTPRequestHandler):
                 if name in os.listdir(BRAND) and name.endswith(".png"):
                     with open(os.path.join(BRAND, name), "rb") as f:
                         return self.send(200, f.read(), "image/png", "public, max-age=86400")
+            if path.startswith("/hero3d/"):
+                name = path[8:]
+                types = {".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8"}
+                if os.path.isdir(HERO3D) and name in os.listdir(HERO3D) and os.path.splitext(name)[1] in types:
+                    with open(os.path.join(HERO3D, name), "rb") as f:
+                        return self.send(200, f.read(), types[os.path.splitext(name)[1]], "public, max-age=3600")
             if path in ("/tophub.json", "/scout.json"):  # /scout.json: the office's address for it from when it was called Scout
                 return self.send(200, office_shelf())
             if path.startswith("/p/"):

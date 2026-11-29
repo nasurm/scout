@@ -477,12 +477,22 @@ dialog::backdrop { background: rgb(5 8 13 / .65); backdrop-filter: blur(4px); }
   .vseg button { font-size: 12px; padding: 0 6px; }
 }
 @media (prefers-reduced-motion: reduce) { .toast, .rcard { transition: none; } }
+/* the 3D map of where repos sit (hero3d/), on the landing only: the page then scrolls, the search stays on top and the
+   list keeps a screen of its own below. A search, a topic, a filter or a project puts the page back as it was. */
+.hero3d { flex: none; width: min(100%, calc((100dvh - 230px) * 12 / 7)); margin-inline: auto; }
+.hero3d:empty, .hero3d.nx-off, .viewing .hero3d, .narrowed .hero3d { display: none; }
+@media (min-width: 821px) {
+  .has3d:not(.viewing):not(.narrowed) .main { overflow-y: auto; scrollbar-width: thin; }
+  .has3d:not(.viewing):not(.narrowed) .topbar { position: sticky; top: 0; z-index: 4; margin-block: -8px; padding-block: 8px; background: var(--app); }
+  .has3d:not(.viewing):not(.narrowed) .list-wrap { flex: none; height: calc(100dvh - 86px); }
+}
 @media print { .side, .topbar, .filters, .feat-wrap, .p-bar, .vbar { display: none !important; } .app { display: block; height: auto; } .list { overflow: visible; } }
 </style>
 <!-- GSAP 3.15.1 (free "no charge" licence) for small transitions, Lenis 1.3.27 (MIT) for smooth wheel scrolling.
      Both optional: the page works the same if they fail to load, and neither runs for reduced motion. -->
 <script defer src="https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/gsap.min.js"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/lenis@1.3.27/dist/lenis.min.js"></script>
+<link rel="stylesheet" href="hero3d/nextfit-hero3d.css">
 </head>
 <body>
 <div class="app">
@@ -515,6 +525,8 @@ dialog::backdrop { background: rgb(5 8 13 / .65); backdrop-filter: blur(4px); }
       <p class="stats" id="stats" hidden></p>
       <a class="acct" id="acct-d" href="account?signin=1"><span class="ini" aria-hidden="true"></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="5" /> <path d="M20 21a8 8 0 0 0-16 0" /></svg><span data-i="sign_in">Sign in</span></a>
     </section>
+
+    <section class="hero3d" id="hero3d" aria-label="Where projects sit in a software system"></section>
 
     <header class="topbar">
       <button type="button" class="ibtn side-show" data-i-title="side_show"><svg class="flip" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2" /> <path d="M9 3v18" /> <path d="m14 9 3 3-3 3" /></svg></button>
@@ -1324,6 +1336,13 @@ addEventListener("DOMContentLoaded", function () {
   });
   setInterval(loadOverview, 10 * 60 * 1000);
 });
+</script>
+<script type="module">
+  // the 3D map: lightweight CSS 3D, no libraries; hidden on phones, where it returns null
+  import { mountHero3D } from "./hero3d/nextfit-hero3d.js";
+  var hero = mountHero3D(document.getElementById("hero3d"));
+  if (hero) document.body.classList.add("has3d");
+  window.nextfitHero3d = hero;
 </script>
 </body>
 </html>
