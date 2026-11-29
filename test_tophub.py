@@ -291,6 +291,40 @@ assert "List-Unsubscribe" in hdrs and "this week" in subj and len(subj) < 70, su
 subj1, body1, _, _ = nl.render(nl.subscriber(fid), fpicks[:1], 6)
 assert "In this issue" not in body1 and "Your pick this week" in body1 and subj1.endswith("your pick this week")
 
+# personas: a vibecoder and a developer are not the same reader. Same pool, same interests, different order; no
+# interests, different topics; an unset level is explained at the persona's level
+assert set(nl.PERSONA_TOPICS) == set(nl.PERSONAS) == set(nl.PERSONA_DEFAULTS) == set(nl.PERSONA_EFFORT)
+assert all(t in tophub.TOPIC for ts in nl.PERSONA_TOPICS.values() for t in ts)
+assert all(v in (nl.LEVELS if k == "level" else nl.FIT_PREFS[k]) for d in nl.PERSONA_DEFAULTS.values() for k, v in d.items())
+assert nl.leaning("vibecoder", "ai") > nl.leaning("vibecoder", "devtools") and nl.leaning("developer", "devtools") > nl.leaning("developer", "ai")
+assert nl.leaning("founder", "creative") == 0 and nl.leaning(None, "ai") == 0
+def _sub(email, persona, interests):
+    assert nl.request_code(email, {"persona": persona, "interests": interests, "newsletter": False}, "tp")[0] == 200
+    return nl.subscriber(nl.verify_code(email, sent["code"])[0])
+def _pool(*specs):
+    out = []
+    for iid, topic, effort in specs:
+        r = {"id": iid, "topic": topic, "score": 5.0}
+        out.append((r, {"id": iid, "name": iid[3:], "source": "github", "topic": topic, "effort": effort, "licence_kind": "open"}))
+    return out
+same = _pool(("gh:p/dev-hard", "devtools", "hard"), ("gh:p/ai-easy", "ai", "easy"), ("gh:p/ai-hard", "ai", "hard"), ("gh:p/dev-easy", "devtools", "easy"))
+vib, dev = _sub("vib@y.co", "vibecoder", ["ai", "devtools"]), _sub("dev@y.co", "developer", ["ai", "devtools"])
+vorder = [it["id"] for _, it in nl.pick_for(vib, same)]
+dorder = [it["id"] for _, it in nl.pick_for(dev, same)]
+assert set(vorder) == set(dorder) == {it["id"] for _, it in same}  # their interests decide what comes in...
+assert vorder != dorder, vorder                                     # ...their persona, the order
+assert vorder[0] == "gh:p/ai-easy" and vorder[-1] == "gh:p/dev-hard", vorder   # easy AI first, a serious setup last
+assert dorder[0] == "gh:p/dev-hard" and dorder[-1] == "gh:p/ai-easy", dorder   # developer tools and depth first
+mixed = _pool(("gh:p/auto", "auto", "easy"), ("gh:p/ops", "ops", "medium"), ("gh:p/biz", "biz", "easy"), ("gh:p/learn", "learn", "easy"), ("gh:p/ai", "ai", "easy"))
+vib0, dev0 = _sub("vib0@y.co", "vibecoder", []), _sub("dev0@y.co", "developer", [])
+vset = [it["id"] for _, it in nl.pick_for(vib0, mixed)]
+dset = [it["id"] for _, it in nl.pick_for(dev0, mixed)]
+assert set(vset) == {"gh:p/auto", "gh:p/ai"} and vset[0] == "gh:p/ai", vset   # no interests: what suits a vibecoder
+assert set(dset) == {"gh:p/ops", "gh:p/ai"} and "gh:p/biz" not in dset, dset   # and what suits a developer
+assert {it["id"] for _, it in nl.pick_for(_sub("fo0@y.co", "founder", []), mixed)} == {"gh:p/auto", "gh:p/biz", "gh:p/ai"}
+assert nl.level_of(dev0) == "technical" and nl.level_of(vib0) == "simple" and nl.level_of(nl.subscriber(sid)) == "simple"
+assert "Technical explanations" in nl.tuned(dev0) and "Simple explanations" in nl.tuned(vib0)
+
 # no email provider and not in development: sign-in is closed, nothing is stored
 nl.DEV, nl.mail_via = False, lambda: ""
 assert nl.request_code("new@y.co", None, "t") == (503, {"error": "email_off"})
@@ -308,4 +342,22 @@ bad = {"id": "hf:x/model-uncensored", "source": "huggingface", "sort": "model", 
        "kind": "rising", "stars": 9, "downloads": 9, "lang": None, "task": None, "params": None, "licence": "", "licence_kind": "none",
        "created": "", "pushed": "", "homepage": "", "about": "", "tags": "", "trend": None}
 assert tophub.upsert(bad, tophub.iso(tophub.now())) is False and not tophub.item("hf:x/model-uncensored")
+
+# "Worth it" stands only when the facts agree
+d = lambda n: tophub.iso(tophub.now() - tophub.timedelta(days=n))[:10]
+base = {"source": "github", "sort": "repo", "lang": "Python", "licence_kind": "open", "stars": 900, "downloads": 0,
+        "pushed": d(5), "created": d(200), "readme_len": 4000}
+w = {"verdict": "worth", "reason": "clear win", "effort": "easy"}
+assert tophub.guard(base, w)[0] == "worth"
+assert tophub.guard({**base, "licence_kind": "none"}, w)[0] == "maybe"
+assert tophub.guard({**base, "pushed": d(200)}, w)[0] == "maybe"
+assert tophub.guard({**base, "pushed": d(400)}, {**w, "verdict": "maybe"})[0] == "not"
+assert tophub.guard(base, {**w, "effort": "hard"})[0] == "maybe"
+assert tophub.guard({**base, "stars": 5, "created": d(5)}, w)[0] == "maybe"
+assert tophub.guard({**base, "readme_len": 120}, w)[0] == "maybe"
+# a topic on its own: best judged first; the rising glance only reviewed rising projects
+r = tophub.feed({"topic": "ai", "sort": "rated", "per": "60"})["items"]
+order = [{"worth": 0, "maybe": 1, "not": 2}[x["verdict"]] for x in r]
+assert order == sorted(order)
+assert all(x["kind"] == "rising" and x["verdict"] != "not" for x in tophub.feed({"sort": "rising", "per": "60"})["items"])
 print("ok")

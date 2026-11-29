@@ -137,7 +137,7 @@ const BLOCKS = [
   { k: 'frontend', x: 440, y: 188, w: 460, h: 80, z: 0, d: 70, c: IND, kind: 'xl', badge: true },
   { k: 'api', x: 430, y: 290, w: 480, h: 54, z: 8, d: 70, c: PUR, kind: 'xl' },
   { k: 'backend', x: 430, y: 366, w: 480, h: 122, z: 16, d: 80, c: BLU, kind: 'xl', services: true },
-  { k: 'security', x: 240, y: 392, w: 170, h: 96, z: 70, d: 70, c: CYA, kind: 'lg' },
+  { k: 'security', x: 234, y: 392, w: 182, h: 96, z: 70, d: 70, c: CYA, kind: 'lg' },
   { k: 'integrations', x: 945, y: 172, w: 215, h: 96, z: 0, d: 70, c: TEA, kind: 'lg' },
   { k: 'ai', x: 945, y: 284, w: 215, h: 96, z: 0, d: 70, c: TEA, kind: 'lg', pink: true },
   { k: 'game', x: 945, y: 396, w: 215, h: 96, z: 0, d: 70, c: PUR, kind: 'lg' },
@@ -151,7 +151,7 @@ const WIRES = [
   { p: 'M494 148 V170 H670 M594 148 V170 M694 148 V170 M794 148 V170 H670 M670 170 V186', end: true },
   { p: 'M670 268 V288', end: true, flow: 1 },
   { p: 'M670 344 V364', end: true, flow: 1 },
-  { p: 'M412 440 H428', end: true, flow: 1 },
+  { p: 'M418 440 H428', end: true, flow: 1 },
   { p: 'M325 392 V317 H428', end: true, flow: 1 },
   { p: 'M926 220 V444' },
   { p: 'M926 220 H943', end: true, start: true, flow: 1 },
@@ -193,6 +193,7 @@ export function mountHero3D(container, opts = {}) {
   }
   const root = document.documentElement;
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const touch = window.matchMedia('(hover: none)');
 
   let overview = null;
   let counts = {};
@@ -401,7 +402,10 @@ export function mountHero3D(container, opts = {}) {
     const all = e.target.closest('[data-browse]');
     if (all) return browse(all.dataset.browse);
     const t = owner(e.target);
-    if (t && !e.target.closest('.nx-tip')) browse(t.dataset.k);
+    if (!t || e.target.closest('.nx-tip')) return;
+    // touch screens have no hover: the first tap shows the card, a second tap on the same component filters
+    if (touch.matches && tipFor !== t.dataset.k) return showTip(t.querySelector('.nx-front') || t, t.dataset.k);
+    browse(t.dataset.k);
   }
   function onKey(e) {
     if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.nx-front, .nx-life li, .nx-infra li')) {

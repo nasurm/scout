@@ -200,6 +200,7 @@ def setup():
         db().commit()
     migrate_old_shelf()
     purge_adult()
+    reguard()
     newsletter().setup()
 
 
@@ -317,6 +318,45 @@ def verdict_rule(it):
     if days_since(it["created"]) < 60:
         return "maybe", "Promising but young; try it on the side before you depend on it."
     return "maybe", "Solid, but check it fits your stack before you commit."
+
+
+def guard(it, card):
+    """Facts the review must agree with before "Worth it" stands: (verdict, reason). The model judges; these rules keep
+    "Worth it" for projects you could actually adopt today (licensed, maintained, a reasonable setup, used by someone)."""
+    v, why = card.get("verdict"), card.get("reason") or ""
+    pushed = days_since(it["pushed"])
+    if pushed > 365 and v != "not":
+        return "not", "No update in over a year, so you would be maintaining it yourself."
+    if v != "worth":
+        return v, why
+    if it["source"] == "github" and it["licence_kind"] == "none" and it["lang"] not in NOT_CODE:
+        return "maybe", "Good, but it has no licence yet: fine to try, not to build on."
+    if pushed > 180:
+        return "maybe", "Good, but quiet for over six months; check it is still looked after."
+    if card.get("effort") == "hard":
+        return "maybe", "A real gain, but a serious setup; worth it only if you need exactly this."
+    if (it["stars"] or 0) < 30 and (it["downloads"] or 0) < 300 and days_since(it["created"]) < 30:
+        return "maybe", "Promising, but too new and too little used to call yet."
+    if it["source"] == "github" and it["sort"] == "repo" and (it["readme_len"] or 0) and it["readme_len"] < 300:
+        return "maybe", "Promising, but its README says too little to judge it properly."
+    return v, why
+
+
+def reguard():
+    """Applies guard() to every reviewed project, so a rule added later reaches the cards written before it."""
+    changed = 0
+    with lock:
+        for r in db().execute("SELECT * FROM items WHERE worded_at IS NOT NULL AND card IS NOT NULL").fetchall():
+            card = json.loads(r["card"])
+            v, why = guard(r, card)
+            if v != card.get("verdict") or v != r["verdict"]:
+                card.update(verdict=v, reason=why)
+                db().execute("UPDATE items SET card=?, verdict=? WHERE id=?", (json.dumps(card, ensure_ascii=False), v, r["id"]))
+                changed += 1
+        db().commit()
+    if changed:
+        print(f"tophub: {changed} verdicts brought in line with the rules", flush=True)
+    return changed
 
 
 def score_of(it, hist):
@@ -911,6 +951,7 @@ def work(read_limit, word_limit):
                 "run_note": note if words.get(it["id"]) or not before.get("run") else before.get("run_note", ""),
                 "ours": w.get("ours") or "",
             }
+            card["verdict"], card["reason"] = guard({**it, "readme_len": len(text or "") or it.get("readme_len")}, card)
             db().execute("""UPDATE items SET card=?, files=?, read_at=?, params=COALESCE(?, params), priority=0, verdict=?,
                             health=?, readme_len=?, worded_at=CASE WHEN ? THEN ? ELSE worded_at END WHERE id=?""",
                          (json.dumps(card, ensure_ascii=False), json.dumps(sorted(files)), t, params, card["verdict"],
@@ -1202,6 +1243,12 @@ def feed(params, addr="?"):
     if verdict in ("worth", "maybe", "not"):
         where.append("verdict=?")
         args.append(verdict)
+    # sort=rated: the best judged first (Worth it, then Maybe, then Not worth it); sort=rising: the new ones climbing fastest
+    sort = params.get("sort")
+    if sort == "rising":
+        where.append("kind='rising' AND worded_at IS NOT NULL AND verdict!='not'")
+    order = {"rated": "CASE verdict WHEN 'worth' THEN 0 WHEN 'maybe' THEN 1 ELSE 2 END, (worded_at IS NOT NULL) DESC, score DESC"}.get(
+        sort, "(worded_at IS NOT NULL) DESC, score DESC")
     page, per = max(0, int(params.get("page") or 0)), min(60, max(10, int(params.get("per") or 40)))
     ids, extra = None, {}
     if q and adult(q):  # not searched here, and never looked up on GitHub or Hugging Face
@@ -1225,7 +1272,7 @@ def feed(params, addr="?"):
     day = iso(now() - timedelta(days=1))
     if ids is None:
         total = db().execute("SELECT COUNT(*) n FROM items" + cond, args).fetchone()["n"]
-        rows = db().execute("SELECT * FROM items" + cond + " ORDER BY (worded_at IS NOT NULL) DESC, score DESC LIMIT ? OFFSET ?",
+        rows = db().execute("SELECT * FROM items" + cond + " ORDER BY " + order + " LIMIT ? OFFSET ?",
                             args + [per, page * per]).fetchall()
         return {"items": [out_item(r, day) for r in rows], "total": total, "page": page, "per": per}
     rows = db().execute("SELECT * FROM items" + cond, args).fetchall()  # search: how well it matches, then full cards, then how hot
@@ -1310,7 +1357,7 @@ a{{color:#9DBEFF}}small{{color:#8C96A8}}pre{{background:#090D14;color:#E5E9F2;pa
 <p class="top"><a href="{SITE}/"><img src="/brand/logo-dark.png" alt="Nextfit"></a><small>The next thing that fits.</small></p>
 <h1>{e(it['name'])}</h1><p>{e(it['what'])}</p>
 <section class="fit"><small>DOES IT FIT?</small><div class="v">{VERDICT_EN[it['verdict']]}</div><p><b>{e(it['reason'])}</b></p>
-<small>{it['confidence'].capitalize()} confidence. {"AI review by Gemini, " + e(it['reviewed_at']) + ". No person checked it." if it['worded'] else "Quick card from rules, before its review."} {e(it['confidence_why'])}</small>
+<small>{it['confidence'].capitalize()} confidence. {"AI review, " + e(it['reviewed_at']) + ". No person checked it." if it['worded'] else "Quick card from rules, before its review."} {e(it['confidence_why'])}</small>
 <dl>{fits}</dl></section>
 {f"<h2>Business fit</h2><p>{e(it['business'])}</p>" if it['business'] else ""}<h2>Technical fit</h2><p>{e(it['technical'])}</p>
 {f"<h2>Try it locally</h2><pre>{e(run)}</pre>" if run else ""}

@@ -23,7 +23,8 @@
   contain: layout paint;
 }
 .nx-off { display: none; }
-@media (max-width: 719px) { .nx { display: none; } }
+/* below the minWidth option the module adds .nx-off and renders nothing */
+.nx-off { display: none; }
 
 .nx-fit { position: absolute; left: 0; top: 0; width: 1200px; height: 700px; transform: scale(var(--s)); transform-origin: 0 0; }
 .nx-persp { position: absolute; inset: 0; perspective: 2400px; perspective-origin: 52% 38%; }
@@ -94,12 +95,15 @@
 }
 
 /* labels on the faces */
-.nx-head { display: flex; align-items: center; gap: 10px; }
+.nx-head { display: flex; align-items: center; gap: 10px; max-width: 100%; min-width: 0; padding: 0 6px; box-sizing: border-box; }
+.nx-head > span:last-child, .nx-head .nx-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.nx-ico { flex: none; }
 .nx-ico { display: inline-grid; color: color-mix(in srgb, var(--c) 50%, #fff); filter: drop-shadow(0 0 6px var(--c)); }
 .nx-ico svg { width: 30px; height: 30px; }
 .nx-pink { color: #f47ad9; filter: drop-shadow(0 0 6px #f47ad9); }
 .nx-name { font-weight: 800; font-size: 19px; letter-spacing: -.01em; white-space: nowrap; text-shadow: 0 0 12px color-mix(in srgb, var(--c) 70%, transparent); }
-.nx-meta { display: flex; align-items: center; gap: 8px; min-height: 14px; }
+.nx-meta { display: flex; align-items: center; gap: 8px; min-height: 14px; max-width: 100%; min-width: 0; padding: 0 8px; box-sizing: border-box; }
+.nx-meta .nx-dots { flex: 0 1 auto; min-width: 8px; }
 .nx-count { font: 700 12px/1 var(--mono, ui-monospace, Consolas, monospace); color: #cdd6ff; white-space: nowrap; }
 .nx-count small { font: 600 10px/1 var(--font, system-ui); color: #8e9ad0; }
 .nx-dots { /* one dot ≈ a doubling of repos: a quick "how full is this part" read */
@@ -116,7 +120,9 @@
 .nx-b--xl .nx-front { flex-direction: column; }
 .nx-b--xl .nx-front > .nx-head { margin-top: -2px; }
 .nx-b--xl[data-k] .nx-head + .nx-meta { position: absolute; left: 14px; top: 9px; }
-.nx-b--lg .nx-name { font-size: 18px; }
+.nx-b--lg .nx-name { font-size: 17px; }
+.nx-b--lg .nx-ico svg { width: 24px; height: 24px; }
+.nx-b--lg .nx-head { gap: 7px; }
 .nx-b--md .nx-head { flex-direction: column; gap: 3px; }
 .nx-b--md .nx-ico svg { width: 30px; height: 30px; }
 .nx-b--md .nx-name { font-size: 16px; }
@@ -153,14 +159,16 @@
 }
 
 /* ---------- rising this week: pulsing chips inside their component ---------- */
-.nx-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; max-width: 100%; }
+.nx-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; width: 100%; max-width: 100%; min-width: 0; padding: 0 4px; box-sizing: border-box; }
 .nx-rise {
   position: relative;
   display: inline-flex;
   align-items: center;
   gap: 5px;
   height: 22px;
-  max-width: 132px;
+  max-width: min(132px, 100%);
+  min-width: 0;
+  box-sizing: border-box;
   padding: 0 8px 0 3px;
   border-radius: 999px;
   border: 1px solid rgb(255 138 91 / .75);
@@ -169,8 +177,8 @@
   font: 700 11px/1 var(--font, system-ui);
   cursor: pointer;
 }
-.nx-rise b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.nx-rise em { font: 700 10px/1 var(--mono, monospace); font-style: normal; color: #ffb895; }
+.nx-rise b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nx-rise em { flex: none; font: 700 10px/1 var(--mono, monospace); font-style: normal; color: #ffb895; }
 .nx-rise img, .nx-av { position: relative; width: 16px; height: 16px; border-radius: 50%; flex: none; }
 .nx-av { display: grid; place-items: center; background: #ff8a5b; color: #1a0f08; font: 800 9px/1 var(--font, system-ui); }
 .nx-rise:hover, .nx-rise:focus-visible { background: rgb(255 138 91 / .32); outline: none; }

@@ -52,19 +52,42 @@ ARRIVAL_MIN = 30                            # minutes a briefing click keeps att
 NEW_DAYS = 30            # "genuinely new": first discovered by Nextfit in the last 30 days
 PENDING_DAYS = 7         # an address that never confirmed is forgotten after a week
 
-# Which topics each persona leans to when they pick no interests, and a small nudge for how hard a setup suits them.
+# Who each persona is, in what Nextfit picks for them. Topics are ordered: the first ones weigh most. They decide what a
+# briefing carries when someone picks no interests, and nudge the order when they did (a vibecoder and a developer who
+# both follow AI and developer tools still get differently ordered picks). The onboarding reads the same tables.
 PERSONA_TOPICS = {
-    "vibecoder": ("ai", "devtools", "web", "auto", "creative"),
-    "developer": ("devtools", "web", "data", "ops", "security", "ai"),
-    "founder": ("biz", "auto", "productivity", "ai", "data"),
-    "explorer": ("learn", "ai", "creative", "productivity", "language"),
+    "vibecoder": ("ai", "auto", "web", "devtools", "creative", "productivity"),   # builds with AI tools, ships fast
+    "developer": ("devtools", "ai", "ops", "web", "data", "security"),          # cares about the stack and the setup
+    "founder": ("biz", "auto", "ai", "productivity", "data", "security"),        # what moves the business
+    "explorer": ("learn", "ai", "creative", "productivity", "language"),        # sees what's new, learns as they go
 }
+# How hard a setup suits them: a vibecoder or explorer wants it running in minutes; a developer leans a little to depth.
 PERSONA_EFFORT = {
-    "vibecoder": {"easy": 0.6, "medium": 0.2, "hard": -0.5},
+    "vibecoder": {"easy": 0.8, "medium": 0.1, "hard": -0.8},
     "explorer": {"easy": 0.6, "medium": 0.0, "hard": -0.7},
     "founder": {"easy": 0.4, "medium": 0.1, "hard": -0.4},
-    "developer": {},
+    "developer": {"easy": 0.0, "medium": 0.2, "hard": 0.25},
 }
+# What the onboarding recommends (and preselects only while nothing was chosen). The briefing never imposes the fit
+# defaults as filters; an unset level is explained at the persona's level.
+PERSONA_DEFAULTS = {
+    "vibecoder": {"level": "simple", "setup": "quick", "sources": "both"},
+    "developer": {"level": "technical", "setup": "any", "sources": "both"},
+    "founder": {"level": "practical", "setup": "some", "licence": "commercial"},
+    "explorer": {"level": "simple", "setup": "quick"},
+}
+
+
+def leaning(persona, topic):
+    """How much a topic suits a persona: 1.0 for its first topic, a little less down its list, 0 when not on it."""
+    order = PERSONA_TOPICS.get(persona or "", ())
+    return round(max(0.5, 1.0 - 0.1 * order.index(topic)), 2) if topic in order else 0.0
+
+
+def level_of(s):
+    """How to explain things to this subscriber: their choice, else what suits their persona, else practical."""
+    return s["level"] or PERSONA_DEFAULTS.get(s["persona"] or "", {}).get("level") or "practical"
+
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS subscribers (
@@ -588,16 +611,16 @@ def relevance(s, r, it, tastes):
     """How well a qualifying project matches this subscriber, or None when it does not match at all. Their declared
     interests decide; a topic they keep choosing without having picked it may come in too (and is said so)."""
     interests = json.loads(s["interests"] or "[]")
-    leaning = PERSONA_TOPICS.get(s["persona"] or "", ())
+    lean = PERSONA_TOPICS.get(s["persona"] or "", ())
     by_topic, by_effort, left_out, growing = tastes
     tp = r["topic"]
     if tp in left_out or not fits(s, it):
         return None
     if interests and tp not in interests and tp not in growing:
         return None
-    if not interests and leaning and tp not in leaning and tp not in growing:
+    if not interests and lean and tp not in lean and tp not in growing:
         return None
-    score = (r["score"] or 0) + (1.0 if tp in leaning else 0)
+    score = (r["score"] or 0) + leaning(s["persona"], tp)
     score += PERSONA_EFFORT.get(s["persona"] or "", {}).get(it["effort"], 0)
     score += by_topic.get(tp, 0) + by_effort.get(it["effort"], 0)
     return round(score, 3)
@@ -750,7 +773,7 @@ def tuned(s):
     """Their preferences in one line, for the footer: what the picks were tuned to, and where to change it."""
     interests = json.loads(s["interests"] or "[]")
     topics = topic_names(interests, 3) if interests else "All topics that suit you"
-    return " · ".join([topics, f"{LEVEL_EN.get(s['level'] or 'practical')} explanations", TUNE_SETUP[pref(s, "setup")],
+    return " · ".join([topics, f"{LEVEL_EN.get(level_of(s))} explanations", TUNE_SETUP[pref(s, "setup")],
                        TUNE_SOURCES[pref(s, "sources")], TUNE_LICENCE[pref(s, "licence")]])
 
 
@@ -760,7 +783,7 @@ def render(s, picks, bid):
     full review on Nextfit. The review itself (fit, confidence, health, commands) stays on the site. The footer says what
     the picks were tuned to, with one link to change it. Tables and inline styles, so it holds up in every mail app."""
     e = html.escape
-    level = s["level"] or "practical"
+    level = level_of(s)
     freq = s["frequency"] or "weekly"
     period = {"daily": "today", "weekly": "this week", "monthly": "this month"}[freq]
     unsub = f"{hub.SITE}/unsubscribe?t={token({'s': s['id'], 'a': 'unsub'})}"
@@ -925,13 +948,13 @@ def run_briefings(at=None, only=None):
         if not picks:
             with hub.lock:
                 db().execute("INSERT INTO briefings(subscriber_id, created_at, status, frequency, level, items, error) VALUES(?,?,?,?,?,0,?)",
-                             (s["id"], t, "skipped", s["frequency"], s["level"], "nothing new qualified"))
+                             (s["id"], t, "skipped", s["frequency"], level_of(s), "nothing new qualified"))
                 db().commit()
             summary["skipped"] += 1
             continue
         with hub.lock:
             cur = db().execute("INSERT INTO briefings(subscriber_id, created_at, status, frequency, level, items) VALUES(?,?,?,?,?,?)",
-                               (s["id"], t, "building", s["frequency"], s["level"], len(picks)))
+                               (s["id"], t, "building", s["frequency"], level_of(s), len(picks)))
             bid = cur.lastrowid
             db().commit()
         subject, body, text, headers = render(s, picks, bid)
@@ -1393,7 +1416,7 @@ def get(h, path, params):
     s = session(h)
     if path == "/api/me":
         out = {"signed_in": bool(s), "sign_in": sign_in_open(), "dev": DEV and not mail_via(), "topics": topics_out(),
-               "personas": PERSONAS, "levels": LEVELS, "sources": SOURCES, "setups": SETUPS, "licences": LICENCES, "frequencies": list(FREQ_DAYS), "reasons": REASONS, "unsub_reasons": UNSUB_REASONS,
+               "personas": PERSONAS, "persona_topics": PERSONA_TOPICS, "persona_defaults": PERSONA_DEFAULTS, "levels": LEVELS, "sources": SOURCES, "setups": SETUPS, "licences": LICENCES, "frequencies": list(FREQ_DAYS), "reasons": REASONS, "unsub_reasons": UNSUB_REASONS,
                "track": bool(s) or bool(arrival(h))}
         if s:
             out["me"] = public_sub(s)

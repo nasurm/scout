@@ -117,6 +117,26 @@ h1 { margin: 0; font-size: 26px; line-height: 1.2; font-weight: 800; letter-spac
 .seg button[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--ink); box-shadow: inset 0 0 0 1px var(--accent); font-weight: 750; }
 .field .hint { font-weight: 500; }
 .fine { margin: 0; font-size: 12px; color: var(--muted); }
+/* topics: a short list that scrolls inside the screen, the persona's own first, each with a line in its words */
+.scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: grid; gap: 8px; align-content: start; margin: 0 -4px; padding: 2px 4px 4px; }
+.grp-h { margin: 6px 2px 0; font-size: 11.5px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+:root[lang="ar"] .grp-h { letter-spacing: 0; }
+.topic { position: relative; display: grid; grid-template-columns: 10px minmax(0, 1fr); align-items: center; gap: 2px 10px; text-align: start; border: 1px solid var(--line2); background: var(--surface); border-radius: 12px; padding: 9px 42px 9px 12px; color: var(--ink2); }
+[dir="rtl"] .topic { padding: 9px 12px 9px 42px; }
+.topic:hover { border-color: var(--muted); }
+.topic i { grid-row: span 2; width: 10px; height: 10px; border-radius: 50%; }
+.topic b { font-size: 14px; color: var(--ink); font-weight: 700; }
+.topic small { color: var(--muted); font-size: 12.5px; line-height: 1.35; }
+.topic[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); }
+.topic[aria-pressed="true"]::after { content: "\2713"; position: absolute; inset-inline-end: 14px; top: 50%; transform: translateY(-50%); width: 20px; height: 20px; border-radius: 50%; background: var(--accent); color: var(--on-accent); font-size: 12px; font-weight: 800; display: grid; place-items: center; }
+/* what suits their persona: a small mark, never a choice made for them */
+.rec { display: inline-block; margin-inline-start: 8px; font-style: normal; font-size: 10.5px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: var(--worth); background: var(--worth-bg); border-radius: 6px; padding: 1px 6px; vertical-align: 2px; }
+:root[lang="ar"] .rec { letter-spacing: 0; }
+.seg button.is-rec { position: relative; }
+.seg button.is-rec::after, .rec-line::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--worth); }
+.seg button.is-rec::after { position: absolute; top: 5px; inset-inline-end: 5px; }
+.rec-line { display: inline-flex; align-items: center; gap: 6px; margin-inline-end: 4px; color: var(--worth); font-weight: 650; }
+.rec-line::before { flex: none; }
 .chip.all { grid-column: 1 / -1; justify-content: center; border-style: dashed; color: var(--accent-ink); }
 .chip.all[aria-pressed="true"] { border-style: solid; }
 .chip.all[aria-pressed="true"]::after { content: none; }
@@ -211,6 +231,15 @@ addEventListener("DOMContentLoaded", function () {
       founder: "Founder", founder_d: "I run a product or company and want what moves the business.",
       explorer: "Curious explorer", explorer_d: "I like to see what's new and learn as I go.",
       q_interests: "What would you like to hear about?", p_interests: "Pick any. None means everything that suits you.",
+      q_interests_vibecoder: "What do you want to build with?", p_interests_vibecoder: "We started with what vibecoders use most. Change anything; none means everything that suits you.",
+      q_interests_developer: "Which parts of the stack do you follow?", p_interests_developer: "We started with what developers dig into. Change anything; none means everything that suits you.",
+      q_interests_founder: "What would help your business?", p_interests_founder: "We started with what moves a company. Change anything; none means everything that suits you.",
+      q_interests_explorer: "What are you curious about?", p_interests_explorer: "We started with good places to begin. Change anything; none means everything that suits you.",
+      rec: "Recommended", rec_for: "Recommended for you", more_topics: "More topics", rec_is: "Recommended for you: {v}",
+      p_fit_vibecoder: "We suggest quick setups, so things just work. Change anything.",
+      p_fit_developer: "No filters suggested: you can handle any setup. Narrow it if you like.",
+      p_fit_founder: "We suggest licences you can use commercially, and nothing heavy to install. Change anything.",
+      p_fit_explorer: "We suggest quick setups, so you can try things right away. Change anything.",
       q_level: "How should we explain things?", p_level: "The review and verdict stay the same; only the detail changes.",
       simple: "Simple", simple_d: "What it is, who it's for and the verdict. No jargon.",
       practical: "Practical", practical_d: "Plus the setup effort, what it changes and a command to try.",
@@ -260,6 +289,15 @@ addEventListener("DOMContentLoaded", function () {
       founder: "مؤسس", founder_d: "أدير منتجًا أو شركة وأريد ما يحرّك العمل.",
       explorer: "مستكشف فضولي", explorer_d: "أحب أن أرى الجديد وأتعلم.",
       q_interests: "عن أي شيء تريد أن تسمع؟", p_interests: "اختر ما شئت. عدم الاختيار يعني كل ما يناسبك.",
+      q_interests_vibecoder: "بماذا تريد أن تبني؟", p_interests_vibecoder: "بدأنا بما يستخدمه المبرمجون بالذكاء الاصطناعي أكثر. غيّر ما شئت؛ عدم الاختيار يعني كل ما يناسبك.",
+      q_interests_developer: "أي أجزاء التقنية تتابع؟", p_interests_developer: "بدأنا بما يتعمق فيه المطورون. غيّر ما شئت؛ عدم الاختيار يعني كل ما يناسبك.",
+      q_interests_founder: "ما الذي يفيد عملك؟", p_interests_founder: "بدأنا بما يحرّك الشركة. غيّر ما شئت؛ عدم الاختيار يعني كل ما يناسبك.",
+      q_interests_explorer: "ما الذي يثير فضولك؟", p_interests_explorer: "بدأنا بأماكن جيدة للبداية. غيّر ما شئت؛ عدم الاختيار يعني كل ما يناسبك.",
+      rec: "مقترح", rec_for: "مقترح لك", more_topics: "مواضيع أخرى", rec_is: "المقترح لك: {v}",
+      p_fit_vibecoder: "نقترح الإعداد السريع ليعمل كل شيء مباشرة. غيّر ما شئت.",
+      p_fit_developer: "لا نقترح تصفية: تستطيع التعامل مع أي إعداد. ضيّقها إن شئت.",
+      p_fit_founder: "نقترح رخصًا تسمح بالاستخدام التجاري، ودون تثبيت ثقيل. غيّر ما شئت.",
+      p_fit_explorer: "نقترح الإعداد السريع لتجرّب الأشياء فورًا. غيّر ما شئت.",
       q_level: "كيف نشرح لك؟", p_level: "المراجعة والحكم لا يتغيران؛ يتغير مقدار التفاصيل فقط.",
       simple: "مبسّط", simple_d: "ما هو، ولمن، والحكم. دون مصطلحات.",
       practical: "عملي", practical_d: "ومعه جهد الإعداد، وما يغيّره، وأمر لتجربته.",
@@ -302,6 +340,50 @@ addEventListener("DOMContentLoaded", function () {
     }
   };
   var lang = document.documentElement.lang === "ar" ? "ar" : "en";
+
+  // each topic in a line that speaks to the persona; "_" is the plain line (English falls back to the catalog's blurb)
+  var TD = {
+    en: {
+      vibecoder: { ai: "AI app builders, agents and prompts you can use today", auto: "Connect apps and automate tasks without writing code", web: "Templates and UI kits to ship a site or app fast",
+        devtools: "AI coding assistants and tools that make building easier", creative: "Make images, video, audio and 3D with AI", productivity: "Notes, docs and AI helpers for everyday work",
+        data: "Turn spreadsheets and data into charts and answers", ops: "One-click hosting and deploys for what you build", security: "Keep your app and your users' data safe, simply",
+        biz: "Ready-made shops, CRMs and tools to sell what you make", language: "Translate, transcribe and speak with AI, Arabic included", learn: "Guides and courses to level up your building" },
+      developer: { ai: "LLM SDKs, inference servers, agent frameworks", devtools: "Editors, CLIs, linters, test runners and build tools", ops: "Containers, Kubernetes, CI/CD, observability",
+        web: "Frameworks, component libraries, runtimes", data: "Databases, query engines, ETL and pipelines", security: "Auth, secrets, scanners and hardening",
+        creative: "Game engines, 3D, graphics and media libraries", auto: "Workflow engines, queues and integration SDKs", productivity: "Docs-as-code, knowledge bases, team tooling",
+        biz: "Open-source ERP, CRM and commerce platforms to extend", language: "NLP, speech and translation models and libraries", learn: "Awesome lists, deep dives and reference guides" },
+      founder: { ai: "AI that saves your team time or money", biz: "CRM, invoicing, accounting and shops you can own", auto: "Automate busywork and connect your tools",
+        productivity: "Docs, wikis and tools that keep the team in sync", data: "Dashboards and analytics to know your numbers", security: "Protect customer data and stay compliant",
+        web: "Launch a site, landing page or app quickly", ops: "Host it yourself and cut SaaS bills", devtools: "Tools that make your engineers faster",
+        creative: "Make marketing images, video and media", language: "Reach Arabic and multilingual customers", learn: "Playbooks and guides before you invest" },
+      explorer: { learn: "Curated lists and guides, a good place to start", ai: "The newest AI models and what they can do", creative: "Fun with images, video, music, 3D and games",
+        productivity: "Apps that make notes and daily work easier", language: "Arabic, translation and speech tools to try", web: "Apps and sites you can try in the browser",
+        auto: "Little bots and automations for everyday life", data: "Interesting datasets and charts to explore", security: "Simple ways to keep your accounts and data private",
+        devtools: "Tools programmers love, explained simply", ops: "Run your own apps at home", biz: "Open-source tools that run a small business" }
+    },
+    ar: {
+      vibecoder: { ai: "منشئات تطبيقات ووكلاء وأوامر ذكاء اصطناعي تستخدمها اليوم", auto: "اربط التطبيقات وأتمت المهام دون كتابة شيفرة", web: "قوالب وواجهات جاهزة لتطلق موقعًا أو تطبيقًا بسرعة",
+        devtools: "مساعدو برمجة بالذكاء الاصطناعي وأدوات تسهّل البناء", creative: "اصنع صورًا وفيديو وصوتًا وثلاثي الأبعاد بالذكاء الاصطناعي", productivity: "ملاحظات ومستندات ومساعدون أذكياء للعمل اليومي",
+        data: "حوّل الجداول والبيانات إلى رسوم وإجابات", ops: "استضافة ونشر بنقرة لما تبنيه", security: "احمِ تطبيقك وبيانات مستخدميك ببساطة",
+        biz: "متاجر وأنظمة عملاء جاهزة لتبيع ما تصنعه", language: "ترجمة وتفريغ صوتي ونطق بالذكاء الاصطناعي، والعربية منها", learn: "أدلة ودورات لتطوّر طريقة بنائك" },
+      developer: { ai: "حزم تطوير للنماذج اللغوية، وخوادم تشغيل، وأطر للوكلاء", devtools: "محررات وأدوات سطر أوامر وفحص واختبار وبناء", ops: "حاويات وKubernetes وCI/CD ومراقبة",
+        web: "أطر عمل ومكتبات مكونات وبيئات تشغيل", data: "قواعد بيانات ومحركات استعلام وخطوط معالجة", security: "مصادقة وأسرار وماسحات وتحصين",
+        creative: "محركات ألعاب وثلاثي الأبعاد ومكتبات رسوميات ووسائط", auto: "محركات سير عمل وطوابير وحزم تكامل", productivity: "توثيق كشيفرة وقواعد معرفة وأدوات للفريق",
+        biz: "أنظمة ERP وCRM وتجارة مفتوحة المصدر قابلة للتوسعة", language: "نماذج ومكتبات لمعالجة اللغة والكلام والترجمة", learn: "قوائم مختارة وشروحات معمّقة ومراجع" },
+      founder: { ai: "ذكاء اصطناعي يوفّر وقت فريقك أو ماله", biz: "أنظمة عملاء وفواتير ومحاسبة ومتاجر تملكها", auto: "أتمت الأعمال المتكررة واربط أدواتك",
+        productivity: "مستندات وويكي وأدوات تبقي الفريق متناغمًا", data: "لوحات وتحليلات لتعرف أرقامك", security: "احمِ بيانات عملائك والتزم بالمتطلبات",
+        web: "أطلق موقعًا أو صفحة هبوط أو تطبيقًا بسرعة", ops: "استضفه بنفسك وخفّض فواتير الاشتراكات", devtools: "أدوات تجعل مهندسيك أسرع",
+        creative: "اصنع صورًا وفيديو ووسائط للتسويق", language: "صِل إلى عملاء بالعربية وبلغات متعددة", learn: "أدلة وخطط عمل قبل أن تستثمر" },
+      explorer: { learn: "قوائم وأدلة مختارة، بداية جيدة", ai: "أحدث نماذج الذكاء الاصطناعي وما تستطيع فعله", creative: "متعة مع الصور والفيديو والموسيقى وثلاثي الأبعاد والألعاب",
+        productivity: "تطبيقات تسهّل الملاحظات والعمل اليومي", language: "أدوات للعربية والترجمة والكلام لتجربتها", web: "تطبيقات ومواقع تجربها في المتصفح",
+        auto: "روبوتات وأتمتة صغيرة للحياة اليومية", data: "بيانات ورسوم مثيرة للاستكشاف", security: "طرق بسيطة لتحمي حساباتك وخصوصيتك",
+        devtools: "أدوات يحبها المبرمجون، بشرح مبسّط", ops: "شغّل تطبيقاتك الخاصة في المنزل", biz: "أدوات مفتوحة المصدر تدير مشروعًا صغيرًا" },
+      _: { ai: "النماذج والوكلاء والأدوات المحيطة بها", devtools: "محررات وأدوات أوامر واختبار وكل ما يسرّع صناعة البرمجيات", web: "أطر وواجهات وقوالب لتطبيقات الويب والجوال",
+        data: "قواعد بيانات ولوحات وتحليل ومجموعات بيانات", ops: "خوادم ونشر ومراقبة ونسخ احتياطي تتحكم بها", security: "حماية التطبيقات والخوادم والحسابات والبيانات",
+        creative: "ثلاثي الأبعاد ومحركات ألعاب وصور وفيديو وصوت", biz: "أنظمة العملاء والموارد والفواتير والمحاسبة والمتاجر", auto: "سير عمل وروبوتات وأدوات تربط الأنظمة دون شيفرة كثيرة",
+        productivity: "ملاحظات ومستندات وقواعد معرفة وأدوات للفريق", language: "أدوات العربية والترجمة والكلام والنصوص", learn: "قوائم ودورات وأدلة لتقرأها قبل أن تبني" }
+    }
+  };
   function t(k, v) { var s = (STR[lang] && STR[lang][k]) || STR.en[k] || k; if (v) for (var x in v) s = s.split("{" + x + "}").join(v[x]); return s; }
   function $(id) { return document.getElementById(id); }
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
@@ -335,6 +417,13 @@ addEventListener("DOMContentLoaded", function () {
   var info = null;  // what /api/me says
   var params = new URLSearchParams(location.search);
   var TOPICS = [];
+  function tdesc(x, persona) { var L = TD[lang] || TD.en; return (L[persona] && L[persona][x.id]) || (L._ && L._[x.id]) || (lang === "en" ? x.blurb : "") || ""; }
+  // what suits a persona (from the server, the same tables the briefing uses): its topics in order, and its defaults
+  function recFor(p) {
+    var ids = ((info && info.persona_topics) || {})[p] || [];
+    return { topics: ids.filter(function (id) { return TOPICS.some(function (x) { return x.id === id; }); }), defaults: ((info && info.persona_defaults) || {})[p] || {} };
+  }
+  function tkey(base) { return prefs.persona && STR.en[base + "_" + prefs.persona] ? base + "_" + prefs.persona : base; }
   function tname(id) { var x = TOPICS.filter(function (q) { return q.id === id; })[0]; return x ? (lang === "ar" ? x.ar : x.label) : id; }
 
   // ---------- the steps: one question per screen ----------
@@ -352,6 +441,9 @@ addEventListener("DOMContentLoaded", function () {
     return out.length ? out.join(" · ") : t("fit_default");
   }
   var flow = { step: "persona", edit: false, mode: "join", email: "" };  // mode: join | signin
+  // answers filled in from the persona's recommendation and never touched: they follow a change of persona; anything the
+  // person chose (or saved before, as in an edit from the account) is never replaced
+  var auto = {};
 
   function summary() {
     // what was already chosen, tappable to go back to that question
@@ -398,45 +490,64 @@ addEventListener("DOMContentLoaded", function () {
       if ($("f-skip")) $("f-skip").onclick = function () { go("interests"); };
       if ($("f-signin")) $("f-signin").onclick = function () { flow.mode = "signin"; go("email"); };
     } else if (step === "interests") {
-      var picked = (prefs.interests || []).slice();
-      draw(head(t("q_interests"), t("p_interests")) + '<div class="chips"><button type="button" class="chip all" id="f-all" aria-pressed="false"></button>' + TOPICS.map(function (x) {
-        return '<button type="button" class="chip" data-v="' + x.id + '" aria-pressed="' + (picked.indexOf(x.id) >= 0) + '"><i style="background:' + esc(x.color) + '"></i><span>' + esc(lang === "ar" ? x.ar : x.label) + "</span></button>";
-      }).join("") + '</div><div class="foot"><button type="button" class="pill" id="f-next"></button>' + backBtn() + "</div>");
+      var R = recFor(prefs.persona);
+      var fresh = !flow.edit && R.topics.length > 0 && (prefs.interests === undefined || !!auto.interests);
+      var picked = fresh ? R.topics.slice() : (prefs.interests || []).slice(), autoNow = fresh;
+      var row = function (x) {
+        return '<button type="button" class="topic" data-v="' + x.id + '" aria-pressed="' + (picked.indexOf(x.id) >= 0) + '"><i style="background:' + esc(x.color) + '"></i><b>' + esc(lang === "ar" ? x.ar : x.label) + "</b><small>" + esc(tdesc(x, prefs.persona)) + "</small></button>";
+      };
+      var recd = R.topics.map(function (id) { return TOPICS.filter(function (x) { return x.id === id; })[0]; });
+      var rest = TOPICS.filter(function (x) { return R.topics.indexOf(x.id) < 0; });
+      draw(head(t(tkey("q_interests")), t(flow.edit ? "p_interests" : tkey("p_interests"))) + '<div class="scroll"><button type="button" class="chip all" id="f-all" aria-pressed="false"></button>' +
+        (recd.length ? '<div class="grp-h">' + esc(t("rec_for")) + "</div>" + recd.map(row).join("") + '<div class="grp-h">' + esc(t("more_topics")) + "</div>" : "") +
+        rest.map(row).join("") + '</div><div class="foot"><button type="button" class="pill" id="f-next"></button>' + backBtn() + "</div>");
       var label = function () {
         $("f-next").textContent = flow.edit ? t("save") : picked.length ? t("next") : t("skip");
         var every = picked.length === TOPICS.length;
         $("f-all").textContent = t(every ? "clear_all" : "select_all"); $("f-all").setAttribute("aria-pressed", String(every));
       };
       label();
-      V.querySelectorAll(".chip[data-v]").forEach(function (b) {
-        b.onclick = function () { var i = picked.indexOf(b.dataset.v); if (i >= 0) picked.splice(i, 1); else picked.push(b.dataset.v); b.setAttribute("aria-pressed", String(i < 0)); label(); };
+      V.querySelectorAll(".topic[data-v]").forEach(function (b) {
+        b.onclick = function () { autoNow = false; var i = picked.indexOf(b.dataset.v); if (i >= 0) picked.splice(i, 1); else picked.push(b.dataset.v); b.setAttribute("aria-pressed", String(i < 0)); label(); };
       });
       $("f-all").onclick = function () {
+        autoNow = false;
         picked = picked.length === TOPICS.length ? [] : TOPICS.map(function (x) { return x.id; });
-        V.querySelectorAll(".chip[data-v]").forEach(function (b) { b.setAttribute("aria-pressed", String(picked.indexOf(b.dataset.v) >= 0)); });
+        V.querySelectorAll(".topic[data-v]").forEach(function (b) { b.setAttribute("aria-pressed", String(picked.indexOf(b.dataset.v) >= 0)); });
         label();
       };
-      $("f-next").onclick = function () { chose("interests", picked, "level"); };
+      $("f-next").onclick = function () { auto.interests = autoNow; chose("interests", picked, "level"); };
     } else if (step === "level") {
+      // the persona's level is marked and, while nothing was chosen, preselected; Continue takes it, a tap picks another
+      var dl = recFor(prefs.persona).defaults.level;
+      var lvAuto = !flow.edit && !!dl && (!prefs.level || !!auto.level);
+      var cur = lvAuto ? dl : prefs.level;
       draw(head(t("q_level"), t("p_level")) + '<div class="choices">' + info.levels.map(function (p) {
-        return '<button type="button" class="choice" data-v="' + p + '" aria-pressed="' + (prefs.level === p) + '"><span class="ci">' + svg(p) + "</span><b>" + esc(t(p)) + "</b><small>" + esc(t(p + "_d")) + "</small></button>";
-      }).join("") + '</div><div class="foot">' + (flow.edit ? "" : '<button type="button" class="ghost" id="f-skip">' + esc(t("skip")) + "</button>") + backBtn() + "</div>");
-      V.querySelectorAll(".choice").forEach(function (b) { b.onclick = function () { chose("level", b.dataset.v, "fit"); }; });
+        return '<button type="button" class="choice" data-v="' + p + '" aria-pressed="' + (cur === p) + '"><span class="ci">' + svg(p) + "</span><b>" + esc(t(p)) + (p === dl ? '<em class="rec">' + esc(t("rec")) + "</em>" : "") + "</b><small>" + esc(t(p + "_d")) + "</small></button>";
+      }).join("") + '</div><div class="foot">' + (!flow.edit && cur ? '<button type="button" class="pill" id="f-next">' + esc(t("next")) + "</button>" : "") +
+        (flow.edit || cur ? "" : '<button type="button" class="ghost" id="f-skip">' + esc(t("skip")) + "</button>") + backBtn() + "</div>");
+      V.querySelectorAll(".choice").forEach(function (b) { b.onclick = function () { auto.level = false; chose("level", b.dataset.v, "fit"); }; });
+      if ($("f-next")) $("f-next").onclick = function () { auto.level = lvAuto; chose("level", cur, "fit"); };
       if ($("f-skip")) $("f-skip").onclick = function () { go("fit"); };
     } else if (step === "fit") {
       // three compact choices; the defaults filter nothing, so Skip and Continue both work untouched
-      var fit = { sources: prefs.sources || "both", setup: prefs.setup || "any", licence: prefs.licence || "any" };
+      // the persona's recommendation fills only what was never chosen; an edit keeps what is saved
+      var df = recFor(prefs.persona).defaults, fit = {}, fitAuto = {};
+      Object.keys(FIT).forEach(function (k) {
+        if (!flow.edit && prefs.persona && (prefs[k] === undefined || auto[k])) { fit[k] = df[k] || FIT[k][0]; fitAuto[k] = true; }
+        else fit[k] = prefs[k] || FIT[k][0];
+      });
       var group = function (k) {
         return '<div class="field"><span id="g-' + k + '">' + esc(t("f_" + k)) + '</span><div class="seg' + (FIT[k].length === 2 ? " two" : "") + '" role="group" aria-labelledby="g-' + k + '">' +
-          FIT[k].map(function (o) { return '<button type="button" data-k="' + k + '" data-v="' + o + '" aria-pressed="' + (fit[k] === o) + '">' + esc(t(FIT_PFX[k] + o)) + "</button>"; }).join("") +
-          '</div><small class="fine hint">' + esc(t("h_" + k)) + "</small></div>";
+          FIT[k].map(function (o) { return '<button type="button" data-k="' + k + '" data-v="' + o + '" aria-pressed="' + (fit[k] === o) + '"' + (df[k] === o ? ' class="is-rec" title="' + esc(t("rec")) + '"' : "") + ">" + esc(t(FIT_PFX[k] + o)) + "</button>"; }).join("") +
+          '</div><small class="fine">' + (df[k] ? '<span class="rec-line">' + esc(t("rec_is", { v: t(FIT_PFX[k] + df[k]) })) + "</span> " : "") + '<span class="hint">' + esc(t("h_" + k)) + "</span></small></div>";
       };
-      draw(head(t("q_fit"), t("p_fit")) + '<div class="choices">' + group("sources") + group("setup") + group("licence") + '</div><div class="foot"><button type="button" class="pill" id="f-next">' + esc(t(flow.edit ? "save" : "next")) + "</button>" +
+      draw(head(t("q_fit"), t(flow.edit ? "p_fit" : tkey("p_fit"))) + '<div class="choices">' + group("sources") + group("setup") + group("licence") + '</div><div class="foot"><button type="button" class="pill" id="f-next">' + esc(t(flow.edit ? "save" : "next")) + "</button>" +
         (flow.edit ? "" : '<button type="button" class="ghost" id="f-skip">' + esc(t("skip")) + "</button>") + backBtn() + "</div>");
       V.querySelectorAll("[data-k]").forEach(function (b) {
-        b.onclick = function () { fit[b.dataset.k] = b.dataset.v; V.querySelectorAll('[data-k="' + b.dataset.k + '"]').forEach(function (x) { x.setAttribute("aria-pressed", String(x === b)); }); };
+        b.onclick = function () { fitAuto[b.dataset.k] = false; fit[b.dataset.k] = b.dataset.v; V.querySelectorAll('[data-k="' + b.dataset.k + '"]').forEach(function (x) { x.setAttribute("aria-pressed", String(x === b)); }); };
       });
-      $("f-next").onclick = function () { choseAll(fit, "email"); };
+      $("f-next").onclick = function () { for (var k in fit) auto[k] = !!fitAuto[k]; choseAll(fit, "email"); };
       if ($("f-skip")) $("f-skip").onclick = function () { go("email"); };
     } else if (step === "email") {
       var signin = flow.mode === "signin", joined = flow.mode === "joined";
@@ -495,7 +606,7 @@ addEventListener("DOMContentLoaded", function () {
         api("api/auth/verify", { email: flow.email, code: $("code").value }).then(function (d) {
           if (!d.ok) { $("f-verify").disabled = false; var er = $("f-err"); er.textContent = t(d.error === "slow_down" ? "slow" : "bad_code"); er.hidden = false; return; }
           store("invited", "1");
-          if (d.new && flow.mode === "signin") { flow = { step: "persona", edit: false, mode: "joined", email: flow.email }; prefs = {}; return api("api/me").then(function (m) { info = m; go("persona"); }); }
+          if (d.new && flow.mode === "signin") { flow = { step: "persona", edit: false, mode: "joined", email: flow.email }; prefs = {}; auto = {}; return api("api/me").then(function (m) { info = m; go("persona"); }); }
           load("profile");
         }, function () { $("f-verify").disabled = false; });
       };
@@ -503,7 +614,7 @@ addEventListener("DOMContentLoaded", function () {
     wireFlow();
   }
   function start() {
-    flow = { step: "persona", edit: false, mode: "join", email: "" };
+    flow = { step: "persona", edit: false, mode: "join", email: "" }; auto = {};
     api("api/onboarding/event", { kind: "flow_started" }).catch(function () {});
     go("persona");
   }
