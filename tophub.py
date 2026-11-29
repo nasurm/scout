@@ -12,7 +12,9 @@ WORDS_PER_DAY cards are written a day (1,000), spread over the hours, so the sha
 owner's other projects.
 
 Search covers the whole catalog; when it finds little, Nextfit asks GitHub and Hugging Face directly, adds what they
-return, and writes those cards first.
+return, and writes those cards first. Each cycle it also adds the GitHub repos people are showing on Hacker News (Show
+HN) and Lobsters. A GitHub repo's health includes, from public sources with no key and refreshed weekly, its OpenSSF
+Scorecard, the package built from it (deps.dev) with its weekly downloads, and its Hacker News stories.
 
 Standard library only. `python3 tophub.py serve` runs it (page at /, data under /api/, tophub.json for the office);
 `python3 tophub.py once` runs one cycle and prints a summary.
@@ -341,6 +343,9 @@ def guard(it, card):
         return "maybe", "Promising, but its README says too little to judge it properly."
     h = it["health"] if "health" in it.keys() else None
     h = json.loads(h or "{}") if isinstance(h, str) or h is None else h
+    sc = security_score(h)
+    if sc is not None and sc < 3:
+        return "maybe", f"Promising, but weak security practices (OpenSSF {sc:g}/10)."
     if confidence({**dict(it), "worded_at": "reviewed"}, h)[0] == "low":
         return "maybe", "Promising, but there is too little to go on yet (README, activity, licence or real use)."
     return v, why
@@ -608,11 +613,13 @@ def hf_meta(it):
     health = {}
     try:
         if it["sort"] == "model":
-            d = get_json(f"https://huggingface.co/api/models/{it['name']}?expand[]=safetensors&expand[]=spaces&expand[]=downloads", timeout=12)
+            d = get_json(f"https://huggingface.co/api/models/{it['name']}?expand[]=safetensors&expand[]=spaces&expand[]=downloads&expand[]=tags", timeout=12)
             spaces = d.get("spaces") or []
             # demos to try it in: not "uncensored" remixes or tools that merely mention it
             fit = [sp for sp in spaces if not re.search(r"uncensor|nsfw|jailbreak|abliterat|calculator|leaderboard|arena|compare", sp, re.I)]
             health.update(spaces=len(spaces), demo_spaces=fit[:3])
+            if papers_of(d.get("tags")):
+                health["papers"] = papers_of(d.get("tags"))
             return (d.get("safetensors") or {}).get("total"), health
         if it["sort"] == "space":
             rt = get_json(f"https://huggingface.co/api/spaces/{it['name']}/runtime", timeout=12)
@@ -664,6 +671,176 @@ def gh_health(full):
     except Exception:
         pass
     return h
+
+
+# ---------- outside signals: public sources that need no key ----------
+# OpenSSF Scorecard (security practices), deps.dev (the package built from the repo) with its weekly downloads (npm,
+# PyPI, crates.io), and Hacker News (Algolia). Each is kept in the project's health with the day it was asked ("at")
+# and asked again only after EXT_EVERY days. A source that fails keeps what it had and is tried on a later read; it
+# never stops the read. A few projects an hour, and a short gap between calls to the same host, out of politeness.
+
+EXT = ("scorecard", "package", "hn")
+EXT_EVERY = 7                                                          # days before a source is asked again
+EXT_PER_HOUR = int(os.environ.get("TOPHUB_SIGNALS_PER_HOUR", "40"))    # projects whose outside signals are refreshed an hour
+EXT_GAP = 0.5                                                          # seconds between two calls to one host
+EXT_TIMEOUT = 8
+_ext_turns = {"hour": "", "n": 0}
+_ext_lock = threading.Lock()
+_host_next = {}
+
+
+def ext_turn():
+    """One more project's outside signals this hour, or False when the hour's share is used."""
+    with _ext_lock:
+        hour = now().strftime("%Y-%m-%dT%H")
+        if _ext_turns["hour"] != hour:
+            _ext_turns.update(hour=hour, n=0)
+        if _ext_turns["n"] >= EXT_PER_HOUR:
+            return False
+        _ext_turns["n"] += 1
+        return True
+
+
+def ext_get(url, headers=None):
+    """JSON from a public source, spaced from the last call to the same host; None when it answers 404 (not known there)."""
+    host = urllib.parse.urlsplit(url).hostname or ""
+    with _ext_lock:  # reserve a slot, then wait outside the lock
+        t = time.time()
+        slot = max(t, _host_next.get(host, 0.0))
+        _host_next[host] = slot + EXT_GAP
+    if slot > t:
+        time.sleep(slot - t)
+    try:
+        return json.loads(fetch(url, headers, timeout=EXT_TIMEOUT))
+    except urllib.error.HTTPError as e:
+        if e.code == 404:
+            return None
+        raise
+
+
+def scorecard(full, lang=None):
+    """OpenSSF Scorecard: an overall 0-10 for security practices (branch protection, reviews, pinned dependencies...)."""
+    d = ext_get(f"https://api.securityscorecards.dev/projects/github.com/{full}")
+    if d is None:
+        return {"score": None}  # not scored
+    score = float(d["score"])
+    if not 0 <= score <= 10:
+        raise ValueError("score out of range")
+    return {"score": round(score, 1), "date": (d.get("date") or "")[:10]}
+
+
+PKG_SYSTEMS = {"NPM": "npm", "PYPI": "pypi", "CARGO": "cargo"}
+PKG_NAME = {"npm": "npm", "pypi": "PyPI", "cargo": "crates.io", "go": "Go"}
+
+
+def _core(name):
+    """A package or repo name without punctuation, case and the usual language affixes (py-, -js, -rs, python-...)."""
+    n = re.sub(r"[^a-z0-9]", "", (name or "").lower())
+    for a in ("python", "node", "py", "js", "rs"):
+        if n.startswith(a) and len(n) - len(a) >= 3:
+            n = n[len(a):]
+        if n.endswith(a) and len(n) - len(a) >= 3:
+            n = n[:-len(a)]
+    return n
+
+
+def main_package(versions, full, lang=None):
+    """The package built from the repo, from deps.dev's package versions: (system, name) or None. Anyone can claim a repo
+    in their package's metadata, so only a package named like the repo counts (a scope, if any, must be the owner's)."""
+    owner, repo = full.split("/", 1)
+    count = {}
+    go = False
+    for v in versions or []:
+        k = (v or {}).get("versionKey") or {}
+        system, name = k.get("system"), k.get("name")
+        if system == "GO" and name and name.lower() == f"github.com/{full}".lower():
+            go = True
+        if system not in PKG_SYSTEMS or not name:
+            continue
+        scope, _, base = name.rpartition("/")
+        if _core(base) != _core(repo):
+            continue
+        if scope and _core(scope.lstrip("@")) not in (_core(owner), _core(repo)):
+            continue  # someone else's copy under their own scope
+        key = (PKG_SYSTEMS[system], name)
+        count[key] = count.get(key, 0) + (2 if not scope else 1)  # an unscoped name is the usual main package
+    if count:
+        return max(count, key=lambda k: (count[k], k[0] == "npm"))
+    if go and lang == "Go":
+        return ("go", f"github.com/{full}")
+    return None
+
+
+def weekly_downloads(system, name):
+    """Downloads in the last week, from the registry's own public numbers (crates.io gives 90 days: a weekly share)."""
+    if system == "npm":
+        d = ext_get(f"https://api.npmjs.org/downloads/point/last-week/{urllib.parse.quote(name, safe='@/')}")
+        return int(d["downloads"]) if d else None
+    if system == "pypi":
+        d = ext_get(f"https://pypistats.org/api/packages/{urllib.parse.quote(name.lower())}/recent")
+        return int(d["data"]["last_week"]) if d else None
+    if system == "cargo":
+        d = ext_get(f"https://crates.io/api/v1/crates/{urllib.parse.quote(name)}")  # crates.io asks for a User-Agent: UA
+        return round(int(d["crate"]["recent_downloads"]) * 7 / 90) if d else None
+    return None
+
+
+def package(full, lang=None):
+    """deps.dev: which npm / PyPI / crates.io package (or Go module) is built from the repo, and its weekly downloads."""
+    pid = urllib.parse.quote(f"github.com/{full}", safe="")
+    d = ext_get(f"https://api.deps.dev/v3/projects/{pid}:packageversions")
+    found = main_package((d or {}).get("versions"), full, lang)
+    if not found:
+        return {"name": None}
+    system, name = found
+    return {"system": system, "name": name, "weekly": weekly_downloads(system, name)}
+
+
+def hn(full, lang=None):
+    """Hacker News stories that link to the repo (Algolia): how many, and the best one's points and comments."""
+    q = urllib.parse.urlencode({"query": f"https://github.com/{full}", "restrictSearchableAttributes": "url", "tags": "story", "hitsPerPage": 50})
+    d = ext_get("https://hn.algolia.com/api/v1/search?" + q) or {}
+    mine = re.compile(r"^https?://(www\.)?github\.com/" + re.escape(full) + r"(\.git)?([/#?]|$)", re.I)  # this repo, not one named like it
+    hits = [h for h in d.get("hits") or [] if isinstance(h, dict) and mine.match(h.get("url") or "")]
+    if not hits:
+        return {"stories": 0}
+    best = max(hits, key=lambda h: h.get("points") or 0)
+    return {"stories": len(hits), "points": int(best.get("points") or 0), "comments": int(best.get("num_comments") or 0),
+            "id": str(best.get("objectID") or "")}
+
+
+EXT_SOURCES = {"scorecard": scorecard, "package": package, "hn": hn}
+
+
+def ext_fresh(entry):
+    return isinstance(entry, dict) and days_since(entry.get("at")) < EXT_EVERY
+
+
+def ext_signals(full, old, lang=None):
+    """The outside signals for a GitHub repo: the ones asked within a week as they were, the rest asked now (if this hour
+    has a turn left). Never raises: a source that fails keeps its last answer."""
+    out = {k: old[k] for k in EXT if isinstance(old.get(k), dict)}
+    try:
+        stale = [k for k in EXT if not ext_fresh(old.get(k))]
+        if not stale or not ext_turn():
+            return out
+        day = now().strftime("%Y-%m-%d")
+        for k in stale:
+            try:
+                out[k] = {**EXT_SOURCES[k](full, lang), "at": day}
+            except Exception:
+                continue
+    except Exception:
+        pass
+    return out
+
+
+ARXIV = re.compile(r"^arxiv:(\d{4}\.\d{4,5}|[a-z-]+(\.[A-Z]{2})?/\d{7})(v\d+)?$", re.I)
+
+
+def papers_of(tags):
+    """arXiv ids from a Hugging Face card's tags ("arxiv:2401.12345"): no call needed to link the paper."""
+    return list(dict.fromkeys(m.group(1) for m in (ARXIV.match(t or "") for t in tags or []) if m))[:3]
 
 
 # checks, logins, placeholders, secrets, calls to a running local server, and lines cut in the middle of a pipe
@@ -748,9 +925,15 @@ def run_lines(it, files, picked):
 def read_item(it):
     """README text, run files, size and health signals for one project."""
     if it["source"] == "github":
-        with ThreadPoolExecutor(3) as ex:
+        try:
+            old = json.loads(it.get("health") or "{}") if isinstance(it.get("health"), str) else dict(it.get("health") or {})
+        except ValueError:
+            old = {}
+        old = old if isinstance(old, dict) else {}
+        with ThreadPoolExecutor(4) as ex:
             text, files, health = ex.submit(gh_readme, it["name"]), ex.submit(gh_files, it["name"]), ex.submit(gh_health, it["name"])
-            return text.result(), files.result(), None, health.result()
+            ext = ex.submit(ext_signals, it["name"], old, it.get("lang"))
+            return text.result(), files.result(), None, {**health.result(), **ext.result()}
     params, health = hf_meta(it)
     return hf_readme(it), set(), params, health
 
@@ -836,7 +1019,8 @@ Projects:
 
 # A library, a model, a dataset and a demo are not judged by one yardstick.
 JUDGE_BY = {
-    "repo": "maintenance (releases, issues and pull requests closed, how fast, contributors), docs, setup, licence, security advisories",
+    "repo": "maintenance (releases, issues and pull requests closed, how fast, contributors), docs, setup, licence, security advisories, "
+            "OpenSSF security score, package downloads and Hacker News discussion when given",
     "model": "size and the hardware it needs, licence and any use limits in its card, intended uses and limitations, how many apps (Spaces) already use it",
     "dataset": "licence, where the data comes from and whether it may be used, size, documentation, known gaps or biases",
     "space": "whether the demo runs, what model it wraps, whether it can be self-hosted, and what it costs to run",
@@ -845,7 +1029,8 @@ JUDGE_BY = {
 
 def health_for_model(it):
     h = json.loads(it.get("health") or "{}") if isinstance(it.get("health"), str) else (it.get("health") or {})
-    return {k: v for k, v in h.items() if k != "demo_spaces"}
+    # the outside signals without the day they were asked
+    return {k: ({a: b for a, b in v.items() if a != "at"} if k in EXT and isinstance(v, dict) else v) for k, v in h.items() if k != "demo_spaces"}
 
 
 def word(ep, batch):
@@ -928,7 +1113,8 @@ def work(read_limit, word_limit):
         looked = list(ex.map(read_item, todo))
     for it, (_t, _f, _p, health) in zip(todo, looked):  # the model sees this read's health signals
         old = json.loads(it.get("health") or "{}")
-        it["health"] = json.dumps({**{k: v for k, v in old.items() if k == "licence_change"}, **health})
+        keep = ("licence_change",) + EXT  # outside signals are refreshed weekly, not on every read
+        it["health"] = json.dumps({**{k: v for k, v in old.items() if k in keep}, **health})
     batch = [(it, text, files, readme_commands(text)) for it, (text, files, _p, _h) in zip(todo, looked)][:n_words]
     words = {}
     for i in range(0, len(batch), 5):
@@ -970,6 +1156,10 @@ def cycle():
     errors = []
     t0 = time.time()
     added = gather_github(errors) + gather_hf(errors)
+    try:
+        added += discover(errors)  # what people are showing on Hacker News and Lobsters
+    except Exception as e:
+        errors.append(f"discover: {e}")
     read, worded = work(READS_PER_HOUR, WORDS_PER_HOUR)
     purge_adult()  # a review can reveal what a description hid
     t = now()
@@ -1061,15 +1251,9 @@ def live_lookup(q):
     with lock:
         for src, r in found:
             if src == "gh":
-                if not r.get("description") or lure(r) or not latin(r["description"]):
+                row = gh_candidate(r, named=all(w in r["full_name"].lower() for w in words))  # the very repo asked for, however small
+                if not row:
                     continue
-                named = all(w in r["full_name"].lower() for w in words)  # the very repo asked for, however small
-                if r.get("stargazers_count", 0) < 10 and not named:
-                    continue
-                if days_since((r.get("pushed_at") or "")[:10]) > 730 and not named:  # untouched for two years
-                    continue
-                row = gh_row(r, guess_topic(r.get("topics") or [], r.get("description") or ""),
-                             "rising" if days_since((r.get("created_at") or "")[:10]) <= 45 else "proven")
             else:
                 named = all(w in r["id"].lower() for w in words)
                 if (r.get("likes") or 0) < 5 and (r.get("downloads") or 0) < 500 and not named:  # nobody uses it yet
@@ -1079,6 +1263,96 @@ def live_lookup(q):
             added += new
             db().execute("UPDATE items SET priority=1 WHERE id=? AND worded_at IS NULL", (row["id"],))
         db().commit()
+    return added
+
+
+def gh_candidate(r, named=False):
+    """A GitHub repo (a search result or /repos record) as a catalog row, or None when the catalog's filters keep it out:
+    forks, archived, no description, lures, scripts the page cannot show, barely starred or untouched for two years (unless
+    it is the very repo someone asked for). Adult projects are refused by upsert()."""
+    if r.get("fork") or r.get("archived") or r.get("private") or r.get("disabled"):
+        return None
+    if not r.get("description") or lure(r) or not latin(r["description"]):
+        return None
+    if (r.get("stargazers_count") or 0) < 10 and not named:
+        return None
+    if days_since((r.get("pushed_at") or "")[:10]) > 730 and not named:
+        return None
+    return gh_row(r, guess_topic(r.get("topics") or [], r.get("description") or ""),
+                  "rising" if days_since((r.get("created_at") or "")[:10]) <= 45 else "proven")
+
+
+# ---------- discovery: what people are showing on Hacker News and Lobsters ----------
+
+DISCOVER_PER_CYCLE = 15
+SHOW_HN = "https://hn.algolia.com/api/v1/search_by_date?" + urllib.parse.urlencode(
+    {"tags": "show_hn", "numericFilters": "points>20", "hitsPerPage": 50})
+LOBSTERS = "https://lobste.rs/hottest.json"
+GH_URL = re.compile(r"^https?://(?:www\.)?github\.com/([A-Za-z0-9](?:[A-Za-z0-9-]{0,38}))/([A-Za-z0-9._-]{1,100})", re.I)
+GH_NOT_OWNER = {"orgs", "topics", "sponsors", "features", "marketplace", "apps", "settings", "collections", "trending", "about",
+                "login", "join", "explore", "enterprise", "pricing", "site", "security", "customer-stories", "readme", "events",
+                "notifications", "search", "users", "advisories", "github", "resources", "solutions"}
+
+
+def gh_repo_of(url):
+    """"owner/repo" from a link to a GitHub repo (or a page inside one), else None."""
+    m = GH_URL.match((url or "").strip())
+    if not m or m.group(1).lower() in GH_NOT_OWNER:
+        return None
+    repo = re.sub(r"\.git$", "", m.group(2), flags=re.I)
+    return f"{m.group(1)}/{repo}" if repo.strip(".") else None
+
+
+def discovered(errors):
+    """GitHub repos people are showing: recent Show HN posts with 20+ points, and Lobsters' hottest stories. Newest first."""
+    names = []
+    try:
+        names += [gh_repo_of(h.get("url")) for h in get_json(SHOW_HN, timeout=10).get("hits") or [] if isinstance(h, dict)]
+    except Exception as e:
+        errors.append(f"show hn: {e}")
+    try:
+        stories = get_json(LOBSTERS, timeout=10)
+        names += [gh_repo_of(s.get("url")) for s in stories if isinstance(s, dict)] if isinstance(stories, list) else []
+    except Exception as e:
+        errors.append(f"lobsters: {e}")
+    return list(dict.fromkeys(n for n in names if n))
+
+
+def discover(errors, limit=DISCOVER_PER_CYCLE):
+    """Adds the repos people are showing on Hacker News and Lobsters, through the same filters as a live lookup, first in
+    line for a review. At most `limit` GitHub calls a cycle; repos already known or turned away are not asked again."""
+    names = discovered(errors)
+    skip = json.loads(meta("discover_skip") or "[]")
+    skipped, added, asked = set(skip), 0, 0
+    for full in names:
+        key = full.lower()
+        if asked >= limit:
+            break
+        if key in skipped or db().execute("SELECT 1 FROM items WHERE lower(id)=?", ("gh:" + key,)).fetchone():
+            continue
+        asked += 1
+        try:
+            r = get_json(f"https://api.github.com/repos/{full}", gh_headers(), timeout=10)
+        except urllib.error.HTTPError as e:
+            if e.code in (404, 451):  # gone, or blocked
+                skip.append(key); skipped.add(key)
+            continue
+        except Exception as e:
+            errors.append(f"discover {full}: {e}")
+            continue
+        row = gh_candidate(r) if isinstance(r, dict) and r.get("full_name") else None
+        if not row:
+            skip.append(key); skipped.add(key)
+            continue
+        with lock:
+            new = upsert(row, iso(now()))
+            if new:
+                db().execute("UPDATE items SET priority=1 WHERE id=? AND worded_at IS NULL", (row["id"],))
+            db().commit()
+        added += new
+        if not new:  # refused by upsert (adult)
+            skip.append(key); skipped.add(key)
+    meta("discover_skip", json.dumps(skip[-500:]))
     return added
 
 
@@ -1123,7 +1397,10 @@ def health_lines(r, h):
             out.append(("Contributors", f"{h['contributors']:,}", "good" if h["contributors"] >= 5 else "warn"))
         if h.get("advisories"):
             out.append(("Security", f"{h['advisories']} advisor{'ies' if h['advisories'] != 1 else 'y'} published, last {h.get('advisory_at') or '?'}", "plain"))
+        out += ext_lines(r, h)
     else:
+        if h.get("papers"):
+            out.append(("Paper", "arXiv " + ", ".join(h["papers"]), "plain"))
         if r["sort"] == "model" and "spaces" in h:
             out.append(("Used by", f"{'100+' if h['spaces'] >= 100 else h['spaces']} Spaces", "good" if h["spaces"] else "plain"))
         if r["sort"] == "space" and h.get("stage"):
@@ -1134,6 +1411,47 @@ def health_lines(r, h):
             out.append(("Downloads", f"{r['downloads']:,} last month", "good" if r["downloads"] > 1000 else "plain"))
     pushed = days_since(r["pushed"])
     out.append(("Last change", ago_days(r["pushed"]), "good" if pushed < 30 else "plain" if pushed < 180 else "warn"))
+    return out
+
+
+def security_score(h):
+    """The OpenSSF Scorecard score in a project's health, or None when it was not scored (or not asked yet)."""
+    s = (h or {}).get("scorecard")
+    s = s.get("score") if isinstance(s, dict) else None
+    return s if isinstance(s, (int, float)) and not isinstance(s, bool) else None
+
+
+def real_use(h):
+    """Strong real-world use, from outside GitHub: its package downloaded 1,000+ times a week, or a Hacker News story
+    with 100+ points."""
+    p, n = (h or {}).get("package"), (h or {}).get("hn")
+    weekly = p.get("weekly") if isinstance(p, dict) else None
+    points = n.get("points") if isinstance(n, dict) else None
+    return (isinstance(weekly, int) and weekly >= 1000) or (isinstance(points, int) and points >= 100)
+
+
+def short_n(n):
+    return f"{n / 1e6:.1f}M".replace(".0M", "M") if n >= 1e6 else f"{n / 1e3:.0f}k" if n >= 10000 else f"{n:,}"
+
+
+def ext_lines(r, h):
+    """The outside signals as health lines (label, value, tone)."""
+    out = []
+    sc = security_score(h)
+    if sc is not None:
+        out.append(("Security score", f"{sc:g}/10 (OpenSSF Scorecard)", "good" if sc >= 7 else "warn" if sc < 3 else "plain"))
+    p = h.get("package") if isinstance(h.get("package"), dict) else {}
+    if p.get("name"):
+        where = PKG_NAME.get(p.get("system"), p.get("system") or "")
+        if isinstance(p.get("weekly"), int):
+            about = "about " if p.get("system") == "cargo" else ""
+            out.append(("Downloads", f"{about}{short_n(p['weekly'])} a week on {where} ({p['name']})", "good" if p["weekly"] >= 1000 else "plain"))
+        elif p.get("system") == "go":
+            out.append(("Package", "published as a Go module", "plain"))
+    n = h.get("hn") if isinstance(h.get("hn"), dict) else {}
+    if n.get("stories"):
+        more = f", {n['stories']} stories" if n["stories"] > 1 else ""
+        out.append(("Hacker News", f"{n.get('points', 0):,} points, {n.get('comments', 0):,} comments{more}", "good" if (n.get("points") or 0) >= 100 else "plain"))
     return out
 
 
@@ -1157,7 +1475,9 @@ def confidence(r, h):
     if r["source"] == "github":
         if h.get("closed_90") or (h.get("release_at") and days_since(h["release_at"]) < 180):
             points += 1
-        elif h:
+        elif real_use(h):  # no sign of upkeep on GitHub, but plenty of real use elsewhere
+            points += 1
+        elif "closed_90" in h or "releases" in h:
             why.append("few closed issues or releases")
     elif (r["downloads"] or 0) > 1000 or h.get("spaces") or h.get("stage") == "RUNNING":
         points += 1
@@ -1167,17 +1487,34 @@ def confidence(r, h):
     return level, ("Based on the README, activity, licence and health signals." if not why else "Lower because of " + ", ".join(why) + ".")
 
 
-def evidence(r):
-    u = r["url"]
+PKG_PAGE = {"npm": "https://www.npmjs.com/package/{}", "pypi": "https://pypi.org/project/{}/", "cargo": "https://crates.io/crates/{}",
+            "go": "https://pkg.go.dev/{}"}
+
+
+def evidence(r, h=None):
+    u, h = r["url"], h or {}
     if r["source"] == "github":
         links = [("README", u + "#readme"), ("Releases", u + "/releases"), ("Issues", u + "/issues"), ("Pull requests", u + "/pulls"),
                  ("Commits", u + "/commits"), ("Security", u + "/security")]
         if r["licence_kind"] != "none":
             links.append(("Licence", u + "#license"))
+        if security_score(h) is not None:
+            links.append(("OpenSSF Scorecard", f"https://scorecard.dev/viewer/?uri=github.com/{r['name']}"))
+        p = h.get("package") if isinstance(h.get("package"), dict) else {}
+        if p.get("name") and p.get("system") in PKG_PAGE:
+            links.append((f"On {PKG_NAME[p['system']]}", PKG_PAGE[p["system"]].format(urllib.parse.quote(p["name"], safe="@/"))))
+        n = h.get("hn") if isinstance(h.get("hn"), dict) else {}
+        if n.get("stories") and re.fullmatch(r"\d+", n.get("id") or ""):
+            links.append(("Hacker News discussion", f"https://news.ycombinator.com/item?id={n['id']}"))
         return links
     if r["sort"] == "space":
         return [("The app", u), ("Files", u + "/tree/main"), ("Community", u + "/discussions")]
-    return [("Card", u), ("Files", u + "/tree/main"), ("Community", u + "/discussions")]
+    links = [("Card", u), ("Files", u + "/tree/main"), ("Community", u + "/discussions")]
+    for pid in (h.get("papers") or [])[:1]:  # the model's paper: on arXiv, and Hugging Face's page for it
+        links.append(("Paper", f"https://arxiv.org/abs/{pid}"))
+        if re.fullmatch(r"\d{4}\.\d{4,5}", pid):  # Hugging Face's paper pages use the new-style ids
+            links.append(("Paper page", f"https://huggingface.co/papers/{pid}"))
+    return links
 
 
 def try_links(r, h, files):
@@ -1219,7 +1556,7 @@ def out_item(r, day=None):
         "review": "ai" if r["worded_at"] else "rules", "reviewed_at": (r["worded_at"] or r["read_at"] or "")[:10],
         "confidence": conf[0], "confidence_why": conf[1],
         "health": [{"label": a, "value": v, "tone": tone} for a, v, tone in health_lines(r, h)],
-        "evidence": [{"label": a, "url": b} for a, b in evidence(r)],
+        "evidence": [{"label": a, "url": b} for a, b in evidence(r, h)],
         "try": [{"label": a, "url": b} for a, b in try_links(r, h, files)],
     }
 
@@ -1512,6 +1849,10 @@ def llms_txt():
               f"- [RSS]({SITE}/feed.xml): the newest reviews.", f"- [Sitemap]({SITE}/sitemap.xml): every reviewed project's page at /p/<id>.", "",
               "## Rules", "",
               "- \"Worth it\" only comes from a full review, and only stands with a licence, an update in the last six months, a reasonable setup and medium or high confidence.",
+              "- A GitHub repo whose OpenSSF Scorecard security score is below 3 out of 10 is at most \"Maybe\".",
+              "- Real use outside GitHub counts toward confidence when a repo shows few releases or closed issues: its package downloaded 1,000+ times a week (npm, PyPI or crates.io, found through deps.dev), or a Hacker News story with 100+ points.",
+              "- Outside signals come from public sources that need no key: OpenSSF Scorecard, deps.dev, npm, PyPI Stats, crates.io, Hacker News (Algolia) and arXiv ids in Hugging Face model cards. They are refreshed at most once a week.",
+              "- Besides GitHub search and Hugging Face trends, repos shown on Hacker News (Show HN) and Lobsters are added, through the same filters.",
               "- Adult, NSFW and uncensored projects are not listed."]
     return "\n".join(lines) + "\n"
 

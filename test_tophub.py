@@ -361,4 +361,149 @@ r = tophub.feed({"topic": "ai", "sort": "rated", "per": "60"})["items"]
 order = [{"worth": 0, "maybe": 1, "not": 2}[x["verdict"]] for x in r]
 assert order == sorted(order)
 assert all(x["kind"] == "rising" and x["verdict"] != "not" for x in tophub.feed({"sort": "rising", "per": "60"})["items"])
+
+# ---------- outside signals (no key): OpenSSF Scorecard, deps.dev + downloads, Hacker News, arXiv; Show HN and Lobsters ----------
+import urllib.error, urllib.parse
+tophub.EXT_GAP = 0  # no politeness wait in tests
+calls = []
+def http_error(url, code):
+    return urllib.error.HTTPError(url, code, "x", {}, None)
+def stub(routes):
+    """fetch() answering from {url part: dict | list | int (an HTTP error) | Exception}; anything else is a test failure."""
+    def fetch(url, headers=None, data=None, timeout=20, method=None):
+        calls.append(url)
+        for part, ans in routes.items():
+            if part in url:
+                if isinstance(ans, int):
+                    raise http_error(url, ans)
+                if isinstance(ans, Exception):
+                    raise ans
+                return json.dumps(ans).encode()
+        raise AssertionError("unexpected call " + url)
+    tophub.fetch = fetch
+_real_fetch = tophub.fetch
+
+pv = {"versions": [
+    {"versionKey": {"system": "NPM", "name": "alemmi", "version": "1"}},                # someone else's package claiming the repo
+    {"versionKey": {"system": "NPM", "name": "@depup/express", "version": "1"}},        # a copy under another scope
+    {"versionKey": {"system": "NPM", "name": "express", "version": "4.22.3"}},
+    {"versionKey": {"system": "NPM", "name": "express", "version": "5.0.0"}},
+    {"versionKey": {"system": "GO", "name": "github.com/expressjs/express", "version": "v0.0.0-1"}}]}
+assert tophub.main_package(pv["versions"], "expressjs/express") == ("npm", "express")
+assert tophub.main_package([{"versionKey": {"system": "PYPI", "name": "requests"}}], "psf/requests") == ("pypi", "requests")
+assert tophub.main_package([{"versionKey": {"system": "PYPI", "name": "fastmcp-py"}}], "x/fastmcp") == ("pypi", "fastmcp-py")
+assert tophub.main_package([{"versionKey": {"system": "NPM", "name": "@vercel/thing"}}], "someone/thing") is None
+assert tophub.main_package([{"versionKey": {"system": "NPM", "name": "@acme/thing"}}], "acme/thing") == ("npm", "@acme/thing")
+assert tophub.main_package([{"versionKey": {"system": "NPM", "name": "@next/bundle-analyzer"}}], "vercel/next.js") is None
+assert tophub.main_package(pv["versions"][4:], "expressjs/express", "Go") == ("go", "github.com/expressjs/express")
+assert tophub.main_package(pv["versions"][4:], "expressjs/express", "JavaScript") is None  # every repo has a Go "module"
+
+hn_hits = {"hits": [{"objectID": "27491583", "points": 547, "num_comments": 150, "url": "https://github.com/BurntSushi/ripgrep/releases/tag/13.0.0"},
+                    {"objectID": "1", "points": 900, "num_comments": 9, "url": "https://github.com/BurntSushi/ripgrep-all"},   # another repo
+                    {"objectID": "2", "points": 40, "num_comments": 3, "url": "https://github.com/burntsushi/ripgrep"}]}
+stub({"securityscorecards.dev": {"date": "2026-11-23T21:19:55Z", "score": 8.94},
+      "deps.dev": {"versions": [{"versionKey": {"system": "CARGO", "name": "ripgrep"}}, {"versionKey": {"system": "CARGO", "name": "grep"}}]},
+      "crates.io/api/v1/crates/ripgrep": {"crate": {"recent_downloads": 146992}},
+      "hn.algolia.com": hn_hits})
+assert tophub.scorecard("BurntSushi/ripgrep") == {"score": 8.9, "date": "2026-11-23"}
+assert tophub.package("BurntSushi/ripgrep") == {"system": "cargo", "name": "ripgrep", "weekly": 11433}
+assert tophub.hn("BurntSushi/ripgrep") == {"stories": 2, "points": 547, "comments": 150, "id": "27491583"}
+assert "github.com%2FBurntSushi%2Fripgrep:packageversions" in next(u for u in calls if "deps.dev" in u)
+assert "restrictSearchableAttributes=url" in next(u for u in calls if "algolia" in u)
+stub({"api.npmjs.org/downloads/point/last-week/express": {"downloads": 194683576, "package": "express"},
+      "pypistats.org/api/packages/requests/recent": {"data": {"last_week": 329504863}},
+      "securityscorecards.dev": 404, "deps.dev": 404, "hn.algolia.com": {"hits": []}})
+assert tophub.weekly_downloads("npm", "express") == 194683576 and tophub.weekly_downloads("pypi", "Requests") == 329504863
+assert tophub.scorecard("a/b") == {"score": None} and tophub.package("a/b") == {"name": None} and tophub.hn("a/b") == {"stories": 0}
+
+# a read gathers them; a source that fails (or answers nonsense) keeps its last answer and never breaks the read
+tophub.gh_readme = lambda full: "# A readme\n" * 200
+tophub.gh_files = lambda full: {"package.json"}
+tophub.gh_health = lambda full: {}
+stub({"securityscorecards.dev": TimeoutError("slow"), "deps.dev": 500, "hn.algolia.com": {"hits": "junk"},
+      "api.npmjs.org": {"downloads": 1}})
+old = {"scorecard": {"score": 6.5, "date": "2026-10-01", "at": d(30)}, "licence_change": {"from": "MIT", "to": "BUSL-1.1", "on": "2026-10-01"}}
+text, files, params, health = tophub.read_item({"source": "github", "name": "o/fails", "lang": "Go", "health": json.dumps(old)})
+assert text.startswith("# A readme") and files == {"package.json"} and params is None
+assert health["scorecard"]["score"] == 6.5 and "package" not in health  # kept; nothing new invented
+assert health["hn"] == {"stories": 0, "at": d(0)}  # junk hits read as none
+# asked within the week: not asked again
+calls.clear()
+stub({})
+fresh = {k: {"stories": 0, "score": None, "name": None, "at": d(2)} for k in tophub.EXT}
+assert tophub.read_item({"source": "github", "name": "o/fresh", "lang": None, "health": json.dumps(fresh)})[3] == fresh and not calls
+# and only a few projects an hour
+tophub._ext_turns.update(hour=tophub.now().strftime("%Y-%m-%dT%H"), n=tophub.EXT_PER_HOUR)
+assert tophub.ext_signals("o/later", {}) == {} and not calls
+tophub._ext_turns.update(n=0)
+assert tophub.read_item({"source": "github", "name": "o/junk", "lang": None, "health": "[1, 2]"})[3] == {}  # unreadable health, every source failing: no crash
+
+# shown: compact health lines, links to check them, a model's paper
+r = {"source": "github", "sort": "repo", "name": "o/r", "url": "https://github.com/o/r", "licence_kind": "open", "pushed": d(3), "downloads": 0}
+h = {"scorecard": {"score": 7.4, "at": d(1)}, "package": {"system": "npm", "name": "@o/r", "weekly": 120345, "at": d(1)},
+     "hn": {"stories": 3, "points": 412, "comments": 180, "id": "123", "at": d(1)}}
+lines = {a: (v, tone) for a, v, tone in tophub.health_lines(r, h)}
+assert lines["Security score"] == ("7.4/10 (OpenSSF Scorecard)", "good")
+assert lines["Downloads"] == ("120k a week on npm (@o/r)", "good")
+assert lines["Hacker News"] == ("412 points, 180 comments, 3 stories", "good")
+ev = dict(tophub.evidence(r, h))
+assert ev["Hacker News discussion"] == "https://news.ycombinator.com/item?id=123" and ev["On npm"] == "https://www.npmjs.com/package/@o/r"
+assert ev["OpenSSF Scorecard"].endswith("github.com/o/r")
+assert tophub.health_lines(r, {"package": {"system": "cargo", "name": "x", "weekly": 900}, "scorecard": {"score": 2.1}})[:2] == [
+    ("Security score", "2.1/10 (OpenSSF Scorecard)", "warn"), ("Downloads", "about 900 a week on crates.io (x)", "plain")]
+assert tophub.papers_of(["arxiv:2501.12948", "license:mit", "arxiv:2401.1234v2", "arxiv:hep-th/9901001", "arxiv:junk"]) == ["2501.12948", "2401.1234", "hep-th/9901001"]
+m = {"source": "huggingface", "sort": "model", "name": "o/m", "url": "https://huggingface.co/o/m", "licence_kind": "open", "pushed": d(3), "downloads": 10}
+assert ("Paper", "arXiv 2501.12948", "plain") in tophub.health_lines(m, {"papers": ["2501.12948"]})
+ev = dict(tophub.evidence(m, {"papers": ["2501.12948"]}))
+assert ev["Paper"] == "https://arxiv.org/abs/2501.12948" and ev["Paper page"] == "https://huggingface.co/papers/2501.12948"
+stub({"huggingface.co/api/models/o/m": {"tags": ["arxiv:2501.12948", "license:mit"], "spaces": [], "safetensors": {"total": 7e9}}})
+assert tophub.hf_meta(m) == (7e9, {"spaces": 0, "demo_spaces": [], "papers": ["2501.12948"]})
+
+# judging: real use counts toward confidence where upkeep on GitHub is not shown; a weak Scorecard caps "Worth it"
+rv = {**base, "worded_at": "x", "readme_len": 4000, "licence_kind": "other", "pushed": d(5)}  # README + activity: 2 points
+assert tophub.confidence(rv, {"closed_90": 0, "releases": 0})[0] == "medium"
+assert tophub.confidence(rv, {"closed_90": 0, "releases": 0, "package": {"weekly": 5000}})[1] == "Lower because of an unclear licence."
+assert "few closed issues" in tophub.confidence(rv, {"closed_90": 0, "releases": 0, "package": {"weekly": 999}})[1]
+assert tophub.confidence(rv, {"hn": {"points": 150}})[1] == "Lower because of an unclear licence."
+low = {**base, "readme_len": 600, "licence_kind": "other", "pushed": d(100)}
+assert tophub.guard(low, w)[0] == "maybe" and tophub.guard({**low, "health": json.dumps({"hn": {"points": 300}})}, w)[0] == "maybe"  # one point is not enough alone
+lift = {**base, "readme_len": 600, "licence_kind": "other"}  # activity only: low, until real use adds a point
+assert tophub.guard(lift, w)[0] == "maybe" and tophub.guard({**lift, "health": {"package": {"weekly": 2500}}}, w)[0] == "worth"
+assert tophub.confidence({**base, "worded_at": "x"}, {"scorecard": {"score": 5}})[1].startswith("Based on")  # outside signals alone: no "few issues" note
+weak = tophub.guard({**base, "health": json.dumps({"scorecard": {"score": 2.4}})}, w)
+assert weak == ("maybe", "Promising, but weak security practices (OpenSSF 2.4/10)."), weak
+assert tophub.guard({**base, "health": {"scorecard": {"score": 3}}}, w)[0] == "worth"
+assert tophub.guard({**base, "health": {"scorecard": {"score": None}}}, w)[0] == "worth"  # not scored is not weak
+assert tophub.guard({**base, "health": {"scorecard": {"score": 1}}}, {**w, "verdict": "not"})[0] == "not"  # caps, never lifts
+assert "OpenSSF" in tophub.llms_txt() and "Hacker News" in tophub.llms_txt()
+
+# discovery: Show HN and Lobsters links to GitHub, through the live lookups' filters, capped
+assert tophub.gh_repo_of("https://github.com/Zabaca/peat") == "Zabaca/peat"
+assert tophub.gh_repo_of("http://www.github.com/a-b/c.js.git#readme") == "a-b/c.js"
+assert tophub.gh_repo_of("https://github.com/topics/llm") is None and tophub.gh_repo_of("https://gitlab.com/a/b") is None
+assert tophub.gh_repo_of("https://github.com/someone") is None and tophub.gh_repo_of(None) is None
+def gh_api(name, **kw):
+    return repo(name, owner="show", desc=kw.pop("desc", "A neat tool for teams"), stargazers_count=kw.pop("stars", 80), **kw)
+stub({"search_by_date": {"hits": [{"url": "https://github.com/show/good"}, {"url": "https://example.com/x"}, {"url": "https://github.com/show/forked"},
+                                  {"url": "https://github.com/show/good/tree/main"}, {"url": "https://github.com/show/gone"},
+                                  {"url": "https://github.com/show/naughty"}, {"url": "https://github.com/show/tiny"}]},
+      "lobste.rs": [{"url": "https://github.com/show/old"}, {"url": "https://github.com/show/lure"}, {"url": "https://github.com/show/c2"},
+                    {"url": "https://lobste.rs/s/abc"}],
+      "repos/show/good": gh_api("good", topics=["llm"]), "repos/show/forked": gh_api("forked", fork=True),
+      "repos/show/gone": 404, "repos/show/naughty": gh_api("naughty", desc="An uncensored nsfw chat"),
+      "repos/show/tiny": gh_api("tiny", stars=2), "repos/show/old": gh_api("old", archived=True),
+      "repos/show/lure": gh_api("lure", desc="Cracked full version, free download"), "repos/show/c2": gh_api("c2")})
+errs = []
+assert tophub.discover(errs, limit=6) == 1 and not errs  # six asked: only "good" passes
+g = tophub.db().execute("SELECT topic, priority, kind FROM items WHERE id='gh:show/good'").fetchone()
+assert tuple(g) == ("ai", 1, "rising"), tuple(g)
+assert not tophub.db().execute("SELECT 1 FROM items WHERE id IN ('gh:show/forked','gh:show/naughty','gh:show/tiny','gh:show/old','gh:show/lure')").fetchone()
+asked = [u for u in calls if "/repos/" in u]
+calls.clear()
+assert tophub.discover(errs) == 1 and [u.rsplit("/", 1)[1] for u in calls if "/repos/" in u] == ["lure", "c2"]  # known and refused ones are not asked again
+assert len(asked) == 6
+stub({"search_by_date": TimeoutError("down"), "lobste.rs": 503})
+errs = []
+assert tophub.discover(errs) == 0 and len(errs) == 2  # both sources down: nothing added, the cycle goes on
+tophub.fetch = _real_fetch
 print("ok")
