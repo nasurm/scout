@@ -553,7 +553,7 @@ dialog::backdrop { background: rgb(5 8 13 / .65); backdrop-filter: blur(4px); }
     </div>
     <p class="live" id="live" hidden></p>
     <nav class="nav" id="nav" aria-label="Topics"></nav>
-    <a class="side-cta" id="side-cta" href="account"><b data-i="cta_h">Your picks, by email</b><em data-i="cta_go">Personalise →</em></a>
+    <a class="side-cta" id="side-cta" href="account"><b data-i="cta_h">Your own briefing</b><em data-i="cta_go">Set up my briefing →</em></a>
     <div class="side-foot">
       <button type="button" class="ibtn langbtn" id="lang" lang="ar">ع</button>
       <button type="button" class="ibtn" id="theme"><span class="i-moon"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401" /></svg></span><span class="i-sun"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4" /> <path d="M12 2v2" /> <path d="M12 20v2" /> <path d="m4.93 4.93 1.41 1.41" /> <path d="m17.66 17.66 1.41 1.41" /> <path d="M2 12h2" /> <path d="M20 12h2" /> <path d="m6.34 17.66-1.41 1.41" /> <path d="m19.07 4.93-1.41 1.41" /></svg></span></button>
@@ -684,8 +684,8 @@ dialog::backdrop { background: rgb(5 8 13 / .65); backdrop-filter: blur(4px); }
 </dialog>
 <aside class="invite" id="invite" hidden aria-labelledby="inv-h">
   <span class="inv-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/></svg></span>
-  <p><b id="inv-h" data-i="inv_h">Get the tools that fit you, in your inbox</b><span data-i="inv_p">5 quick questions. Only what fits your work. Free, unsubscribe anytime.</span></p>
-  <a class="pillbtn" href="account" id="inv-go" data-i="inv_go">Personalise my picks</a>
+  <p><b id="inv-h" data-i="inv_h">Your own briefing, by email</b><span data-i="inv_p">5 quick questions so we know what suits you. Completely free, and you can unsubscribe anytime.</span></p>
+  <a class="pillbtn" href="account" id="inv-go" data-i="inv_go">Set up my briefing</a>
   <button type="button" class="linkbtn" id="inv-no" data-i="inv_no">Not now</button>
 </aside>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
@@ -733,11 +733,11 @@ addEventListener("DOMContentLoaded", function () {
       my_project: "My project", my_project_p: "Describe your project once. It stays in this browser, and every AI prompt uses it.",
       my_project_l: "What it is, who uses it, your stack and team", save: "Save", how_title: "How Nextfit judges a project", got_it: "Got it",
       side_hide: "Hide the sidebar", side_show: "Show the sidebar", dark: "Dark mode", light: "Light mode", lang: "العربية", by: "by Nassir Majed",
-      filters: "Filters", rising_in: "Rising in {t}", top_rated_in: "Top rated in {t}", swipe_map: "Tap a part to see its projects", blocked: "Nextfit doesn't list adult, NSFW or uncensored projects.", live: "Updated {a} · {n} projects", cta_h: "New picks, by email", cta_p: "", cta_go: "Set up my email →", rising_here: "Rising this week here",
+      filters: "Filters", rising_in: "Rising in {t}", top_rated_in: "Top rated in {t}", swipe_map: "Tap a part to see its projects", blocked: "Nextfit doesn't list adult, NSFW or uncensored projects.", live: "Updated {a} · {n} projects", cta_h: "Your own briefing", cta_p: "", cta_go: "Set up my briefing →", rising_here: "Rising this week here",
       now: "just now", min: "{n} min ago", hr: "{n} h ago", day_ago: "{n} d ago", today: "today", yesterday: "yesterday", days_ago: "{n} days ago", months_ago: "{n} months ago",
       unknown: "unknown",
       acct: "Your Nextfit: briefing and saved projects", sign_in: "Sign in", account: "Your account", see_all: "See all {n} in {t}", rank: "Rising #{n}",
-      pace_day: "{n} a day", pace_week: "+{n} this week", rising_tip: "Gaining {p} since it appeared {d}: the fastest-climbing new projects on {s}", about_me: "About me", inv_h: "Get new picks by email", inv_p: "5 quick questions. Free. Unsubscribe anytime.", inv_go: "Set up my email", inv_no: "Not now",
+      pace_day: "{n} a day", pace_week: "+{n} this week", rising_tip: "Gaining {p} since it appeared {d}: the fastest-climbing new projects on {s}", about_me: "About me", inv_h: "Your own briefing, by email", inv_p: "5 quick questions so we know what suits you. Completely free, and you can unsubscribe anytime.", inv_go: "Set up my briefing", inv_no: "Not now",
       a_tried: "Tried", a_saved: "Save for later", a_using: "Already using", a_not_relevant: "Not relevant", noted: "Noted", cancel: "Cancel",
       nr_title: "Why isn't it relevant?", nr_p: "Tell us why and we'll send fewer like it.", nr_note: "Anything else? (optional)",
       r_wrong_topic: "Wrong topic for me", r_too_advanced: "Too advanced", r_too_basic: "Too basic", r_not_useful: "Not useful", r_have_alternative: "I already have an alternative"
@@ -780,11 +780,11 @@ addEventListener("DOMContentLoaded", function () {
       my_project: "مشروعي", my_project_p: "صف مشروعك مرة واحدة. يبقى في هذا المتصفح، وتستخدمه كل الطلبات.",
       my_project_l: "ما هو، ومن يستخدمه، وتقنياتك وفريقك", save: "حفظ", how_title: "كيف يحكم Nextfit على مشروع", got_it: "فهمت",
       side_hide: "إخفاء الشريط الجانبي", side_show: "إظهار الشريط الجانبي", dark: "الوضع الداكن", light: "الوضع الفاتح", lang: "English", by: "من ناصر ماجد",
-      filters: "تصفية", rising_in: "الصاعد في {t}", top_rated_in: "الأعلى تقييمًا في {t}", swipe_map: "المس جزءًا لترى مشاريعه", blocked: "لا يعرض Nextfit المشاريع الإباحية أو غير الآمنة أو غير الخاضعة للرقابة.", live: "حُدّث {a} · {n} مشروع", cta_h: "الجديد، بالبريد", cta_p: "", cta_go: "جهّز رسالتي ←", rising_here: "صاعد هذا الأسبوع هنا",
+      filters: "تصفية", rising_in: "الصاعد في {t}", top_rated_in: "الأعلى تقييمًا في {t}", swipe_map: "المس جزءًا لترى مشاريعه", blocked: "لا يعرض Nextfit المشاريع الإباحية أو غير الآمنة أو غير الخاضعة للرقابة.", live: "حُدّث {a} · {n} مشروع", cta_h: "الجديد بالبريد", cta_p: "", cta_go: "جهز نشرتي الخاصة ←", rising_here: "صاعد هذا الأسبوع هنا",
       now: "الآن", min: "قبل {n} د", hr: "قبل {n} س", day_ago: "قبل {n} يوم", today: "اليوم", yesterday: "أمس", days_ago: "قبل {n} يوم", months_ago: "قبل {n} شهر",
       unknown: "غير معروف",
       acct: "Nextfit الخاص بك: النشرة والمشاريع المحفوظة", sign_in: "تسجيل الدخول", account: "حسابك", see_all: "عرض الكل ({n}) في {t}", rank: "صاعد #{n}",
-      pace_day: "{n} يوميًا", pace_week: "+{n} هذا الأسبوع", rising_tip: "يكسب {p} منذ ظهوره {d}: أسرع المشاريع الجديدة صعودًا على {s}", about_me: "عني", inv_h: "احصل على الجديد بالبريد", inv_p: "5 أسئلة سريعة. مجانًا. ألغِ متى شئت.", inv_go: "جهّز رسالتي", inv_no: "ليس الآن",
+      pace_day: "{n} يوميًا", pace_week: "+{n} هذا الأسبوع", rising_tip: "يكسب {p} منذ ظهوره {d}: أسرع المشاريع الجديدة صعودًا على {s}", about_me: "عني", inv_h: "الجديد بالبريد", inv_p: "5 أسئلة سريعة. نفهم منها ايش يناسبك. بشكل مجاني تماما وتقدر تلغي الاشتراك بأي وقت.", inv_go: "جهز نشرتي الخاصة", inv_no: "ليس الآن",
       a_tried: "جرّبته", a_saved: "احفظه لاحقًا", a_using: "أستخدمه", a_not_relevant: "لا يهمني", noted: "سُجّل", cancel: "إلغاء",
       nr_title: "لماذا لا يهمك؟", nr_p: "أخبرنا بالسبب لنرسل لك أقل مما يشبهه.", nr_note: "شيء آخر؟ (اختياري)",
       r_wrong_topic: "موضوع لا يهمني", r_too_advanced: "متقدم جدًا", r_too_basic: "بسيط جدًا", r_not_useful: "غير مفيد", r_have_alternative: "لدي بديل"
