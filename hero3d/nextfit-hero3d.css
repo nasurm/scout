@@ -34,7 +34,7 @@
   transform-style: preserve-3d;
   transform: translateY(-46px) rotateX(-11deg) rotateY(11deg) scale(.93);
   transform-origin: 640px 380px;
-  animation: nx-in .7s ease-out both;
+  animation: nx-in .7s ease-out backwards;  /* "backwards", not "both": once it ends the planes are drawn sharp again */
 }
 
 /* ---------- a 3D block: front + top + left side ---------- */
@@ -98,9 +98,9 @@
 .nx-head { display: flex; align-items: center; gap: 10px; max-width: 100%; min-width: 0; padding: 0 6px; box-sizing: border-box; }
 .nx-head > span:last-child, .nx-head .nx-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .nx-ico { flex: none; }
-.nx-ico { display: inline-grid; color: color-mix(in srgb, var(--c) 50%, #fff); filter: drop-shadow(0 0 6px var(--c)); }
+.nx-ico { display: inline-grid; color: color-mix(in srgb, var(--c) 45%, #fff); }
 .nx-ico svg { width: 30px; height: 30px; }
-.nx-pink { color: #f47ad9; filter: drop-shadow(0 0 6px #f47ad9); }
+.nx-pink { color: #f47ad9; }
 .nx-name { font-weight: 800; font-size: 19px; letter-spacing: -.01em; white-space: nowrap; text-shadow: 0 0 12px color-mix(in srgb, var(--c) 70%, transparent); }
 .nx-meta { display: flex; align-items: center; gap: 8px; min-height: 14px; max-width: 100%; min-width: 0; padding: 0 8px; box-sizing: border-box; }
 .nx-meta .nx-dots { flex: 0 1 auto; min-width: 8px; }
@@ -120,9 +120,9 @@
 .nx-b--xl .nx-front { flex-direction: column; }
 .nx-b--xl .nx-front > .nx-head { margin-top: -2px; }
 .nx-b--xl[data-k] .nx-head + .nx-meta { position: absolute; left: 14px; top: 9px; }
-.nx-b--lg .nx-name { font-size: 17px; }
-.nx-b--lg .nx-ico svg { width: 24px; height: 24px; }
-.nx-b--lg .nx-head { gap: 7px; }
+.nx-b--lg .nx-name { font-size: 16px; }
+.nx-b--lg .nx-ico svg { width: 22px; height: 22px; }
+.nx-b--lg .nx-head { gap: 6px; padding: 0 4px; }
 .nx-b--md .nx-head { flex-direction: column; gap: 3px; }
 .nx-b--md .nx-ico svg { width: 30px; height: 30px; }
 .nx-b--md .nx-name { font-size: 16px; }
@@ -281,7 +281,7 @@
   position: absolute;
   left: 16px;
   top: 168px;
-  width: 210px;
+  width: 194px;
   padding: 10px;
   border-radius: 13px;
   border: 1.5px solid rgb(70 200 255 / .45);
@@ -393,6 +393,7 @@
 @keyframes nx-scan { from { transform: translateY(0); } to { transform: translateY(470px); } }
 @keyframes nx-shimmer { 0%, 100% { opacity: .75; } 50% { opacity: 1; } }
 .nx-paused * { animation-play-state: paused !important; }
+.nx-paused .nx-world { animation-play-state: running !important; }  /* the intro always finishes, or the map would stay hidden */
 @media (prefers-reduced-motion: reduce) {
   .nx *, .nx *::before, .nx *::after { animation: none !important; transition: none !important; }
   .nx-b.is-rising .nx-front::after { opacity: 1; }

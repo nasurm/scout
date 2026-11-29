@@ -137,7 +137,7 @@ const BLOCKS = [
   { k: 'frontend', x: 440, y: 188, w: 460, h: 80, z: 0, d: 70, c: IND, kind: 'xl', badge: true },
   { k: 'api', x: 430, y: 290, w: 480, h: 54, z: 8, d: 70, c: PUR, kind: 'xl' },
   { k: 'backend', x: 430, y: 366, w: 480, h: 122, z: 16, d: 80, c: BLU, kind: 'xl', services: true },
-  { k: 'security', x: 234, y: 392, w: 182, h: 96, z: 70, d: 70, c: CYA, kind: 'lg' },
+  { k: 'security', x: 216, y: 392, w: 200, h: 96, z: 70, d: 70, c: CYA, kind: 'lg' },
   { k: 'integrations', x: 945, y: 172, w: 215, h: 96, z: 0, d: 70, c: TEA, kind: 'lg' },
   { k: 'ai', x: 945, y: 284, w: 215, h: 96, z: 0, d: 70, c: TEA, kind: 'lg', pink: true },
   { k: 'game', x: 945, y: 396, w: 215, h: 96, z: 0, d: 70, c: PUR, kind: 'lg' },
