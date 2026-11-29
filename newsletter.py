@@ -792,17 +792,18 @@ def tuned(s):
                        TUNE_SOURCES[pref(s, "sources")], TUNE_LICENCE[pref(s, "licence")]])
 
 
-def render(s, picks, bid):
+def render(s, picks, bid, sample=False):
     """The briefing: a short, personal invitation to the site. A warm headline, a scan list when there are several, then
     each discovery with a name, what it does in a sentence, why it fits this person, its verdict, and one clear way to the
     full review on Nextfit. The review itself (fit, confidence, health, commands) stays on the site. The footer says what
-    the picks were tuned to, with one link to change it. Tables and inline styles, so it holds up in every mail app."""
+    the picks were tuned to, with one link to change it. Tables and inline styles, so it holds up in every mail app.
+    sample=True: the public sample on the site, for no one; its links open the reviews directly and count nothing."""
     e = html.escape
     level = level_of(s)
     freq = s["frequency"] or "weekly"
     period = {"daily": "today", "weekly": "this week", "monthly": "this month"}[freq]
-    unsub = f"{hub.SITE}/unsubscribe?t={token({'s': s['id'], 'a': 'unsub'})}"
-    manage = f"{hub.SITE}/account"
+    unsub = "/account" if sample else f"{hub.SITE}/unsubscribe?t={token({'s': s['id'], 'a': 'unsub'})}"
+    manage = "/account" if sample else f"{hub.SITE}/account"
     ink, ink2, muted, line, bg, accent, green, greenbg, soft = "#111827", "#364152", "#667085", "#E6EAF0", "#F4F6FA", "#2563EB", "#13834F", "#EAF7EF", "#EEF3FF"
     font = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif"
     show_setup = level != "simple" or pref(s, "setup") != "any"
@@ -810,9 +811,13 @@ def render(s, picks, bid):
     interests = json.loads(s["interests"] or "[]")
 
     def go(it):
+        if sample:
+            return "/#" + urllib.parse.quote(it["id"], safe=":/")
         return f"{hub.SITE}/go?t={token({'s': s['id'], 'i': it['id'], 'b': bid}, 365)}"
 
     def act(it, a):
+        if sample:
+            return "/account"
         return f"{hub.SITE}/account?act={token({'s': s['id'], 'i': it['id'], 'a': a, 'b': bid}, 90)}"
 
     def name_of(it):
@@ -890,6 +895,8 @@ def render(s, picks, bid):
     headline = f"Your {n} picks {period}" if n > 1 else f"Your pick {period}"
     who = PERSONA_ONE.get(s["persona"] or "")
     sub = "For you: " + (f"{topic_names(interests)}, " if interests else "") + f"{LEVEL_PHRASE.get(level, 'practical level')}."
+    if sample:
+        sub = "For you: the topics you pick, at the level you pick."
     pre = f"{top} leads your {n} picks {period}." if n > 1 else f"{top}: your pick {period}."
     toc = ""
     if n >= 3:  # several: a list to scan first, in the order they appear below
@@ -900,6 +907,14 @@ def render(s, picks, bid):
                f'<tr><td style="padding:14px 18px 10px;font-size:12px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:{muted}">In this issue</td></tr>'
                f'{rows}</table></td></tr>')
     tune = tuned(s)
+    # the public sample: says what it is and how yours differs, and ends where yours begins
+    sample_top = (f'<tr><td style="padding:0 0 14px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:{soft};border-radius:14px"><tr>'
+                  f'<td style="padding:12px 16px;font-size:13.5px;line-height:1.55;color:{ink2}"><a href="/" style="color:{accent};font-weight:700;text-decoration:none">&larr; Nextfit</a>'
+                  f'&nbsp; <b style="color:{ink}">A sample briefing</b>, from this week\'s real picks. Yours follows your topics and level, and arrives by email '
+                  f'daily, weekly or monthly. Tap “Not for me” on one and you get fewer like it.</td></tr></table></td></tr>')
+    sample_end = (f'<tr><td align="center" style="padding:22px 0 0"><table role="presentation" cellpadding="0" cellspacing="0"><tr>'
+                  f'<td style="background:{accent};border-radius:12px"><a href="/account" style="display:inline-block;padding:14px 26px;font-size:16px;font-weight:800;color:#FFFFFF;text-decoration:none">Set up my briefing &rarr;</a></td>'
+                  f'</tr></table></td></tr>')
     html_body = f'''<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light"><title>Nextfit</title></head>
@@ -907,6 +922,7 @@ def render(s, picks, bid):
 <div style="display:none;max-height:0;overflow:hidden;opacity:0">{e(pre)}&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:{bg}"><tr><td align="center" style="padding:22px 12px 34px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px">
+{sample_top if sample else ""}
 <tr><td style="padding:0 4px 16px">
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
     <td><a href="{hub.SITE}" style="text-decoration:none"><img src="{hub.SITE}/brand/logo-light.png" width="92" height="24" alt="Nextfit" style="display:block;border:0;height:24px;width:auto"></a></td>
@@ -928,8 +944,9 @@ def render(s, picks, bid):
 <tr><td style="padding:14px 8px 0;font-size:12px;line-height:1.7;color:{muted};text-align:center">
   <b style="color:{ink2}">Nextfit</b> · GitHub &amp; Hugging Face in one place. “Not for me” makes the next one fit better.<br>
   <a href="{manage}" style="color:{ink2}">Preferences &amp; frequency</a> &nbsp;·&nbsp; <a href="{unsub}" style="color:{ink2}">Unsubscribe</a>
-  {f'<br>To keep these in your inbox, add {e(sender_address())} to your contacts.' if sender_address() else ""}
+  {f'<br>To keep these in your inbox, add {e(sender_address())} to your contacts.' if sender_address() and not sample else ""}
 </td></tr>
+{sample_end if sample else ""}
 </table></td></tr></table></body></html>'''
     texts = []
     for it in order:
@@ -1056,6 +1073,32 @@ def preview_briefing():
         out[s["id"]] = {"items": len(picks), "sent": ok, "error": err or None}
     print(json.dumps(out), flush=True)
     return out
+
+
+SAMPLE_N = 3
+_sample = {"t": 0, "html": None}
+
+
+def sample_briefing():
+    """The sample on the site: a weekly edition for no one in particular, made from the best current picks (one per
+    project, at most two per topic), so a visitor sees exactly what arrives. Kept ten minutes. None when nothing qualifies."""
+    if time.time() - _sample["t"] < 600 and _sample["html"]:
+        return _sample["html"]
+    s = {"id": 0, "persona": None, "interests": "[]", "level": "practical", "frequency": "weekly"}
+    seen, per_topic, picks = set(), {}, []
+    for r, it in sorted(qualifying(), key=lambda x: -(x[0]["score"] or 0)):
+        fam = family(it)
+        if fam in seen or per_topic.get(it["topic"], 0) >= 2:
+            continue
+        seen.add(fam)
+        per_topic[it["topic"]] = per_topic.get(it["topic"], 0) + 1
+        it["_why"], it["_variants"] = "declared", []
+        picks.append((0, it))
+        if len(picks) == SAMPLE_N:
+            break
+    html_body = render(s, picks, None, sample=True)[1] if picks else None
+    _sample.update(t=time.time(), html=html_body)
+    return html_body
 
 
 # ---------- the subscriber's account, as JSON ----------
@@ -1241,7 +1284,7 @@ PAGES = {"/account": "account.html", "/unsubscribe": "account.html", "/admin": "
 
 
 def handles(path):
-    return path in PAGES or path == "/go" or path.startswith(("/api/me", "/api/auth/", "/api/admin", "/api/unsubscribe", "/api/onboarding", "/api/track"))
+    return path in PAGES or path in ("/go", "/sample") or path.startswith(("/api/me", "/api/auth/", "/api/admin", "/api/unsubscribe", "/api/onboarding", "/api/track"))
 
 
 class Reply:
@@ -1416,6 +1459,12 @@ def get(h, path, params):
     if path in PAGES:
         with open(os.path.join(HERE, PAGES[path]), "rb") as f:
             return rep.send(200, f.read(), "text/html; charset=utf-8")
+    if path == "/sample":  # a sample briefing, for anyone deciding whether to subscribe
+        with hub.lock:
+            page = sample_briefing()
+        if not page:
+            return rep.send(302, b"", extra={"Location": "/account"})
+        return rep.send(200, page.replace("<title>Nextfit</title>", "<title>Nextfit · A sample briefing</title>"), "text/html; charset=utf-8")
     if path == "/go":  # a briefing's link: count the click, then open the project's full review on Nextfit
         p = read_token(params.get("t"))
         if not p or not p.get("i"):

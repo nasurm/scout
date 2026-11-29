@@ -288,6 +288,10 @@ assert "Why this one:" in body and "Suits a developer" in body and "Free for com
 assert "Easy or moderate setups" in body and "Why it may matter" not in body
 assert "In this issue:" in text and "Why this one:" in text and "Tuned to you:" in text and "Unsubscribe:" in text
 assert "List-Unsubscribe" in hdrs and "this week" in subj and len(subj) < 70, subj
+# the public sample: real picks, for no one, its links open reviews directly and count nothing
+sample = nl.sample_briefing()
+assert sample and "A sample briefing" in sample and "Set up my briefing" in sample and "/go?t=" not in sample
+assert "?act=" not in sample and "unsubscribe?t=" not in sample and "Your 3 picks this week" in sample
 subj1, body1, _, _ = nl.render(nl.subscriber(fid), fpicks[:1], 6)
 assert "In this issue" not in body1 and "Your pick this week" in body1 and subj1.endswith("your pick this week")
 
