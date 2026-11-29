@@ -255,6 +255,42 @@ assert any("Inferred" in x for x in rep["takeaways"])
 me_ = insights.person(sg)
 assert me_["inferred"] == ["AI & agents"] and me_["declared"] == ["Business apps"] and me_["sessions"] >= 1
 
+# what fits their work: sources, setup and licence are hard filters; unset means no filtering
+assert nl.clean_prefs({"sources": "github", "setup": "quick", "licence": "commercial"}) == {"sources": "github", "setup": "quick", "licence": "commercial"}
+assert nl.clean_prefs({"sources": "gitlab", "setup": "slow", "licence": "gpl"}) == {}
+assert nl.pref({}, "setup") == "any" and nl.pref({"sources": None}, "sources") == "both" and nl.pref({"licence": "x"}, "licence") == "any"
+nl.mail_via = lambda: ""  # development: the code goes to the log
+assert nl.request_code("fit@y.co", {"persona": "developer", "interests": ["ai"], "level": "simple", "newsletter": False,
+                                    "sources": "github", "setup": "quick", "licence": "commercial"}, "t2")[0] == 200
+fid, _ = nl.verify_code("fit@y.co", sent["code"])
+fme = nl.public_sub(nl.subscriber(fid))
+assert (fme["sources"], fme["setup"], fme["licence"]) == ("github", "quick", "commercial"), fme
+assert nl.public_sub(nl.subscriber(sg))["setup"] == "any"  # never chosen: the default
+reviewed("gh:o/ai4", "ai", effort="medium"); reviewed("gh:o/ai5", "ai"); reviewed("gh:o/ai6", "ai")
+with tophub.lock:
+    tophub.db().execute("UPDATE items SET source='huggingface' WHERE id='gh:o/ai5'")
+    tophub.db().execute("UPDATE items SET licence_kind='none' WHERE id='gh:o/ai6'")
+    tophub.db().commit()
+fpicked = {it["id"] for _, it in nl.pick_for(nl.subscriber(fid))}
+assert fpicked == {"gh:o/ai1", "gh:o/ai3"}, fpicked  # no hard or medium setup, no Hugging Face, no unlicensed project
+with tophub.lock:
+    nl.apply_prefs(fid, {"setup": "some", "sources": "both"})
+    tophub.db().commit()
+fpicked = {it["id"] for _, it in nl.pick_for(nl.subscriber(fid))}
+assert fpicked == {"gh:o/ai1", "gh:o/ai3", "gh:o/ai4", "gh:o/ai5"}, fpicked  # still no unlicensed one: commercial use stays on
+pe = json.loads(tophub.db().execute("SELECT detail FROM events WHERE subscriber_id=? AND kind='prefs' ORDER BY id DESC", (fid,)).fetchone()[0])
+assert pe["setup"] == {"from": "quick", "to": "some"} and pe["sources"] == {"from": "github", "to": "both"}
+# the email: a warm headline, a scan list from three picks, why each fits, and what it was tuned to
+fpicks = nl.pick_for(nl.subscriber(fid))[:3]
+subj, body, text, hdrs = nl.render(nl.subscriber(fid), fpicks, 5)
+assert "Your 3 picks this week" in body and "In this issue" in body and "Tuned to you" in body and "/account" in body
+assert "Why you:" in body and "Suits a developer" in body and "Free for commercial use" in body and "Quick setup" in body
+assert "Easy or moderate setups" in body and "Why it may matter" not in body
+assert "In this issue:" in text and "Why you:" in text and "Tuned to you:" in text and "Unsubscribe:" in text
+assert "List-Unsubscribe" in hdrs and "this week" in subj and len(subj) < 70, subj
+subj1, body1, _, _ = nl.render(nl.subscriber(fid), fpicks[:1], 6)
+assert "In this issue" not in body1 and "Your pick this week" in body1 and subj1.endswith("your pick this week")
+
 # no email provider and not in development: sign-in is closed, nothing is stored
 nl.DEV, nl.mail_via = False, lambda: ""
 assert nl.request_code("new@y.co", None, "t") == (503, {"error": "email_off"})
@@ -263,4 +299,13 @@ assert not tophub.db().execute("SELECT 1 FROM subscribers WHERE email='new@y.co'
 # cleaning
 assert tophub.clean("**Fast** `tool` 🚀 for you", 100) == "Fast tool for you"
 assert tophub.clean("word " * 50, 20).endswith("…")
+
+# adult, NSFW and uncensored projects: never stored, never searched for
+assert tophub.adult("Llama-3-8B-abliterated") and tophub.adult("an uncensored chat model") and tophub.adult("", "nsfw image generator")
+assert not tophub.adult("Middlesex transit data") and not tophub.adult("a React UI kit")
+assert tophub.feed({"q": "uncensored llm"}).get("blocked") is True
+bad = {"id": "hf:x/model-uncensored", "source": "huggingface", "sort": "model", "name": "x/model-uncensored", "url": "u", "topic": "ai",
+       "kind": "rising", "stars": 9, "downloads": 9, "lang": None, "task": None, "params": None, "licence": "", "licence_kind": "none",
+       "created": "", "pushed": "", "homepage": "", "about": "", "tags": "", "trend": None}
+assert tophub.upsert(bad, tophub.iso(tophub.now())) is False and not tophub.item("hf:x/model-uncensored")
 print("ok")

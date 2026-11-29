@@ -30,6 +30,12 @@ OUTBOX = os.path.join(hub.STATE, "outbox")
 
 PERSONAS = ("vibecoder", "developer", "founder", "explorer")
 LEVELS = ("simple", "practical", "technical")
+# What fits someone's work, beyond topics: all optional, and the first value of each (the default) filters nothing.
+SOURCES = ("both", "github", "huggingface")     # open-source projects, AI models and datasets, or both
+SETUPS = ("any", "some", "quick")               # quick: only easy setups ; some: easy or medium
+LICENCES = ("any", "commercial")                # commercial: only permissive licences (licence_kind "open")
+SETUP_OK = {"any": ("easy", "medium", "hard"), "some": ("easy", "medium"), "quick": ("easy",)}
+FIT_PREFS = {"sources": SOURCES, "setup": SETUPS, "licence": LICENCES}
 FREQ_DAYS = {"daily": 1, "weekly": 7, "monthly": 30}
 MAX_ITEMS = {"daily": 3, "weekly": 5, "monthly": 6}   # at most; an edition carries only what qualifies, never padded
 ACTIONS = ("saved", "tried", "using", "not_relevant", "cleared")
@@ -66,6 +72,7 @@ CREATE TABLE IF NOT EXISTS subscribers (
   email TEXT NOT NULL UNIQUE,         -- lower-cased; never served outside the owner's own account and the admin view
   persona TEXT, interests TEXT,       -- vibecoder | developer | founder | explorer ; JSON list of topic ids
   level TEXT,                         -- simple | practical | technical
+  sources TEXT, setup TEXT, licence TEXT,   -- both | github | huggingface ; any | some | quick ; any | commercial (NULL: no filter)
   newsletter INTEGER NOT NULL DEFAULT 0, frequency TEXT,   -- explicit opt-in ; daily | weekly | monthly
   created_at TEXT NOT NULL, confirmed_at TEXT, updated_at TEXT,
   subscribed_at TEXT, unsubscribed_at TEXT, last_seen_at TEXT
@@ -112,6 +119,10 @@ def setup():
         for table in ("events", "feedback"):  # which briefing an event or a mark came from (added after the first release)
             if "briefing_id" not in {r["name"] for r in hub.db().execute(f"PRAGMA table_info({table})")}:
                 hub.db().execute(f"ALTER TABLE {table} ADD COLUMN briefing_id INTEGER")
+        have = {r["name"] for r in hub.db().execute("PRAGMA table_info(subscribers)")}
+        for col in FIT_PREFS:  # what fits their work (added later): sources, setup, licence
+            if col not in have:
+                hub.db().execute(f"ALTER TABLE subscribers ADD COLUMN {col} TEXT")
         hub.db().execute("CREATE INDEX IF NOT EXISTS events_kind_sub ON events(subscriber_id, kind, at)")
         hub.db().commit()
 
@@ -285,7 +296,31 @@ def clean_prefs(p):
         out["newsletter"] = bool(p["newsletter"])
     if p.get("frequency") in FREQ_DAYS:
         out["frequency"] = p["frequency"]
+    for k, allowed in FIT_PREFS.items():
+        if p.get(k) in allowed:
+            out[k] = p[k]
     return out
+
+
+def pref(s, k):
+    """A fit preference of this subscriber, or its default (no filtering) when it was never set."""
+    try:
+        v = s[k]
+    except (IndexError, KeyError):
+        v = None
+    return v if v in FIT_PREFS[k] else FIT_PREFS[k][0]
+
+
+def fits(s, it):
+    """The hard filters: where it comes from, how much setup it takes, and whether its licence allows commercial use."""
+    src = pref(s, "sources")
+    if src != "both" and it.get("source") != src:
+        return False
+    if it.get("effort") not in SETUP_OK[pref(s, "setup")] and pref(s, "setup") != "any":
+        return False
+    if pref(s, "licence") == "commercial" and it.get("licence_kind") != "open":
+        return False
+    return True
 
 
 def event(kind, sid=None, item_id=None, detail=None, at=None, briefing_id=None):
@@ -310,6 +345,9 @@ def apply_prefs(sid, prefs, actor_event=True):
         sets.append("interests=?"); args.append(json.dumps(prefs["interests"]))
     if "level" in prefs:
         sets.append("level=?"); args.append(prefs["level"])
+    for k in FIT_PREFS:
+        if k in prefs:
+            sets.append(f"{k}=?"); args.append(prefs[k])
     freq = prefs.get("frequency")
     if freq and freq != s["frequency"]:
         sets.append("frequency=?"); args.append(freq)
@@ -326,8 +364,8 @@ def apply_prefs(sid, prefs, actor_event=True):
             event("unsubscribe", sid)
     db().execute(f"UPDATE subscribers SET {', '.join(sets)} WHERE id=?", args + [sid])
     if actor_event:
-        before = {"persona": s["persona"], "interests": json.loads(s["interests"] or "[]"), "level": s["level"]}
-        changed = {k: {"from": before[k], "to": prefs[k]} for k in ("persona", "interests", "level") if k in prefs and prefs[k] != before[k]}
+        before = {"persona": s["persona"], "interests": json.loads(s["interests"] or "[]"), "level": s["level"], **{k: pref(s, k) for k in FIT_PREFS}}
+        changed = {k: {"from": before[k], "to": prefs[k]} for k in ("persona", "interests", "level", *FIT_PREFS) if k in prefs and prefs[k] != before[k]}
         if changed:
             event("prefs", sid, detail=changed)
 
@@ -407,8 +445,8 @@ def verify_code(email, code):
         prefs = json.loads(row["prefs"]) if row["prefs"] else {}
         if prefs:
             apply_prefs(s["id"], prefs, actor_event=not new)
-            if new and any(k in prefs for k in ("persona", "interests", "level", "newsletter")):
-                event("onboarded", s["id"], detail={k: prefs[k] for k in ("persona", "level", "frequency") if k in prefs})
+            if new and any(k in prefs for k in ("persona", "interests", "level", "newsletter", *FIT_PREFS)):
+                event("onboarded", s["id"], detail={k: prefs[k] for k in ("persona", "level", "frequency", *FIT_PREFS) if k in prefs})
         db().commit()
     return s["id"], new
 
@@ -416,6 +454,7 @@ def verify_code(email, code):
 def public_sub(s):
     """The subscriber's own view of their account."""
     return {"email": s["email"], "persona": s["persona"], "interests": json.loads(s["interests"] or "[]"), "level": s["level"],
+            "sources": pref(s, "sources"), "setup": pref(s, "setup"), "licence": pref(s, "licence"),
             "newsletter": bool(s["newsletter"]), "frequency": s["frequency"], "since": (s["confirmed_at"] or "")[:10],
             "subscribed_at": s["subscribed_at"], "unsubscribed_at": s["unsubscribed_at"]}
 
@@ -552,7 +591,7 @@ def relevance(s, r, it, tastes):
     leaning = PERSONA_TOPICS.get(s["persona"] or "", ())
     by_topic, by_effort, left_out, growing = tastes
     tp = r["topic"]
-    if tp in left_out:
+    if tp in left_out or not fits(s, it):
         return None
     if interests and tp not in interests and tp not in growing:
         return None
@@ -673,19 +712,64 @@ def teaser(txt, n=150):
     return t if len(t) <= n else t[:n].rsplit(" ", 1)[0].rstrip(",;:") + "…"
 
 
+PERSONA_ONE = {"vibecoder": "a vibecoder", "developer": "a developer", "founder": "a founder", "explorer": "a curious explorer"}
+LEVEL_PHRASE = {"simple": "explained simply", "practical": "with the practical details", "technical": "with the technical detail"}
+SETUP_CHIP = {"easy": "Quick setup", "medium": "Some setup", "hard": "Serious setup"}
+SETUP_WHY = {"easy": "sets up in minutes", "medium": "needs only some setup"}
+TUNE_SETUP = {"any": "Any setup", "some": "Easy or moderate setups", "quick": "Quick setups only"}
+TUNE_SOURCES = {"both": "GitHub + Hugging Face", "github": "Open-source projects (GitHub)", "huggingface": "AI models & datasets (Hugging Face)"}
+TUNE_LICENCE = {"any": "Any licence", "commercial": "Free for commercial use"}
+
+
+def topic_names(ids, n=2):
+    names = [hub.TOPIC[t][2] for t in ids if t in hub.TOPIC]
+    if len(names) > n:
+        return ", ".join(names[:n]) + f" and {len(names) - n} more"
+    return ", ".join(names[:-1]) + " and " + names[-1] if len(names) > 1 else "".join(names)
+
+
+def why_line(s, it):
+    """Why this one is in their briefing: who it is built for, then what about it fits them (their persona, a growing
+    interest, the setup they asked for). Plain words, one or two short sentences."""
+    who = teaser(it.get("who") or "", 110).rstrip(". ")
+    fit = []
+    if it.get("_why") == "growing":
+        fit.append(f"follows your recent interest in {hub.TOPIC[it['topic']][2]}")
+    elif s["persona"] in PERSONA_ONE and s["persona"][:6] not in who.lower():  # not when "built for" already says it
+        fit.append(f"suits {PERSONA_ONE[s['persona']]}")
+    if pref(s, "setup") != "any" and it.get("effort") in SETUP_WHY:
+        fit.append(SETUP_WHY[it["effort"]])
+    out = f"Built for {who[0].lower() + who[1:]}." if who else ""
+    if fit:
+        f = " and ".join(fit)
+        out += (" " if out else "") + f[0].upper() + f[1:] + "."
+    return out
+
+
+def tuned(s):
+    """Their preferences in one line, for the footer: what the picks were tuned to, and where to change it."""
+    interests = json.loads(s["interests"] or "[]")
+    topics = topic_names(interests, 3) if interests else "All topics that suit you"
+    return " · ".join([topics, f"{LEVEL_EN.get(s['level'] or 'practical')} explanations", TUNE_SETUP[pref(s, "setup")],
+                       TUNE_SOURCES[pref(s, "sources")], TUNE_LICENCE[pref(s, "licence")]])
+
+
 def render(s, picks, bid):
-    """The briefing: a short, personal invitation. Each discovery gets a name, what it does in a sentence, why it may
-    matter to this person, its verdict, and one clear way to the full review on Nextfit. The review itself (fit,
-    confidence, setup, health, commands) stays on the site. Tables and inline styles, so it holds up in every mail app."""
+    """The briefing: a short, personal invitation to the site. A warm headline, a scan list when there are several, then
+    each discovery with a name, what it does in a sentence, why it fits this person, its verdict, and one clear way to the
+    full review on Nextfit. The review itself (fit, confidence, health, commands) stays on the site. The footer says what
+    the picks were tuned to, with one link to change it. Tables and inline styles, so it holds up in every mail app."""
     e = html.escape
     level = s["level"] or "practical"
     freq = s["frequency"] or "weekly"
     period = {"daily": "today", "weekly": "this week", "monthly": "this month"}[freq]
     unsub = f"{hub.SITE}/unsubscribe?t={token({'s': s['id'], 'a': 'unsub'})}"
     manage = f"{hub.SITE}/account"
-    ink, ink2, muted, line, bg, accent, green, greenbg = "#111827", "#364152", "#667085", "#E6EAF0", "#F4F6FA", "#2563EB", "#13834F", "#EAF7EF"
+    ink, ink2, muted, line, bg, accent, green, greenbg, soft = "#111827", "#364152", "#667085", "#E6EAF0", "#F4F6FA", "#2563EB", "#13834F", "#EAF7EF", "#EEF3FF"
     font = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif"
-    who = {"vibecoder": "a vibecoder", "developer": "a developer", "founder": "a founder", "explorer": "a curious explorer"}.get(s["persona"] or "", "you")
+    show_setup = level != "simple" or pref(s, "setup") != "any"
+    commercial = pref(s, "licence") == "commercial"
+    interests = json.loads(s["interests"] or "[]")
 
     def go(it):
         return f"{hub.SITE}/go?t={token({'s': s['id'], 'i': it['id'], 'b': bid}, 365)}"
@@ -693,18 +777,35 @@ def render(s, picks, bid):
     def act(it, a):
         return f"{hub.SITE}/account?act={token({'s': s['id'], 'i': it['id'], 'a': a, 'b': bid}, 90)}"
 
+    def name_of(it):
+        return it["name"].split("/", 1)[-1]
+
+    def chips_of(it):
+        out = []
+        if show_setup and it.get("effort") in SETUP_CHIP:
+            out.append(SETUP_CHIP[it["effort"]])
+        if commercial and it.get("licence_kind") == "open":
+            out.append("Free for commercial use")
+        return out
+
+    def chip(txt):
+        free = txt.startswith("Free")
+        return (f'<span style="display:inline-block;font-size:11.5px;font-weight:700;color:{green if free else ink2};background:{greenbg if free else bg};'
+                f'border-radius:999px;padding:3px 9px;margin:0 6px 0 0;white-space:nowrap">{e(txt)}</span>')
+
     def card(it, first):
         hf = it["source"] == "huggingface"
-        name = it["name"].split("/", 1)[-1]
         bits = [("♥ " if hf else "★ ") + short(it["stars"]) + (" likes" if hf else " stars")]
         if it.get("week"):
             bits.append(f"+{short(it['week'])} this week")
-        if level != "simple":
-            bits.append({"easy": "easy to try", "medium": "some setup", "hard": "serious setup"}.get(it["effort"], ""))
         if level == "technical":
             bits.append(it.get("params") and f"{it['params']} params" or it.get("lang") or it.get("task") or "")
         meta = " · ".join(b for b in bits if b)
-        matters = teaser(it.get("who") or "", 110)
+        why = why_line(s, it)
+        tags = chips_of(it)
+        tag_row = f'<div style="padding:10px 0 0">{"".join(chip(x) for x in tags)}</div>' if tags else ""
+        why_row = (f'<div style="font-size:14px;line-height:1.5;color:{ink};padding:10px 0 0"><span style="color:{accent};font-weight:700">Why you:</span> {e(why)}</div>'
+                   if why else "")
         variants = it.get("_variants") or []
         also = (f'<div style="font-size:12.5px;color:{muted};padding:8px 0 0">Also out as {len(variants)} other format{"s" if len(variants) > 1 else ""} '
                 f'(like {e(variants[0].split("/")[-1])}): compared on Nextfit.</div>') if variants else ""
@@ -715,9 +816,10 @@ def render(s, picks, bid):
     <td style="font-size:12px;color:{muted}">{"🤗 Hugging Face" if hf else "GitHub"} · {e(meta)}</td>
     <td align="right"><span style="display:inline-block;font-size:11px;font-weight:800;color:{green};background:{greenbg};border-radius:999px;padding:3px 9px;white-space:nowrap">Worth it</span></td>
   </tr></table>
-  <a href="{go(it)}" style="display:block;padding:8px 0 4px;font-size:{21 if first else 19}px;line-height:1.25;font-weight:800;color:{ink};text-decoration:none;letter-spacing:-.01em">{e(name)}</a>
+  <a href="{go(it)}" style="display:block;padding:8px 0 4px;font-size:{21 if first else 19}px;line-height:1.25;font-weight:800;color:{ink};text-decoration:none;letter-spacing:-.01em">{e(name_of(it))}</a>
   <div style="font-size:15px;line-height:1.5;color:{ink2}">{e(teaser(it["what"]))}</div>
-  {f'<div style="font-size:14px;line-height:1.5;color:{ink};padding:10px 0 0"><span style="color:{accent};font-weight:700">Why it may matter to you:</span> made for {e(matters[0].lower() + matters[1:])}</div>' if matters else ""}
+  {tag_row}
+  {why_row}
   {also}
   <table role="presentation" cellpadding="0" cellspacing="0" style="margin:16px 0 0"><tr>
     <td style="background:{accent};border-radius:10px"><a href="{go(it)}" style="display:inline-block;padding:12px 20px;font-size:15px;font-weight:700;color:#FFFFFF;text-decoration:none;white-space:nowrap">Explore this discovery &rarr;</a></td>
@@ -735,7 +837,7 @@ def render(s, picks, bid):
             g = (it["topic"], why_you(s, it), [])
             groups.append(g)
         g[2].append(it)
-    body, first = "", True
+    body, first, order = "", True, []
     for topic, why, items in groups:
         # the topic you follow needs no saying; a reason is shown only when it tells you something (a growing interest, your persona)
         note = "" if items[0].get("_why") == "declared" else (why.split(",")[-1].strip() if "," in why else why)
@@ -743,11 +845,23 @@ def render(s, picks, bid):
                  f'{e(hub.TOPIC[topic][2])}' + (f'<span style="font-weight:600;letter-spacing:0;text-transform:none;color:{accent}"> &nbsp;·&nbsp; {e(note)}</span>' if note else "") + '</td></tr>')
         for it in items:
             body += card(it, first)
+            order.append(it)
             first = False
     n = len(picks)
-    count = f"{n} discover{'ies' if n != 1 else 'y'}"
-    top = picks[0][1]["name"].split("/", 1)[-1]
-    pre = f"{count} picked for you {period}, starting with {top}."
+    top = name_of(picks[0][1])
+    headline = f"Your {n} picks {period}" if n > 1 else f"Your pick {period}"
+    who = PERSONA_ONE.get(s["persona"] or "")
+    sub = "Picked for " + (who or "you") + (f" into {topic_names(interests)}" if interests else "") + f", {LEVEL_PHRASE.get(level, 'with the practical details')}."
+    pre = f"{top} leads your {n} picks {period}." if n > 1 else f"{top}: your pick {period}."
+    toc = ""
+    if n >= 3:  # several: a list to scan first, in the order they appear below
+        rows = "".join(f'<tr><td style="padding:0 18px {14 if i == n else 7}px;font-size:14.5px;line-height:1.4">'
+                       f'<span style="color:{muted};font-weight:700">{i}.</span>&nbsp; <a href="{go(it)}" style="color:{ink};font-weight:700;text-decoration:none">{e(name_of(it))}</a>'
+                       f'<span style="color:{muted}"> &nbsp;·&nbsp; {e(hub.TOPIC[it["topic"]][2])}</span></td></tr>' for i, it in enumerate(order, 1))
+        toc = (f'<tr><td style="padding:4px 0 6px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:{soft};border-radius:14px">'
+               f'<tr><td style="padding:14px 18px 10px;font-size:12px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:{muted}">In this issue</td></tr>'
+               f'{rows}</table></td></tr>')
+    tune = tuned(s)
     html_body = f'''<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light"><title>Nextfit</title></head>
@@ -758,23 +872,36 @@ def render(s, picks, bid):
 <tr><td style="padding:0 4px 16px">
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
     <td><a href="{hub.SITE}" style="text-decoration:none"><img src="{hub.SITE}/brand/logo-light.png" width="92" height="24" alt="Nextfit" style="display:block;border:0;height:24px;width:auto"></a></td>
-    <td align="right" style="font-size:12px;color:{muted}">Your {e(freq)} picks</td>
+    <td align="right" style="font-size:12px;color:{muted}">Your {e(freq)} briefing</td>
   </tr></table>
 </td></tr>
-<tr><td style="padding:0 4px 6px">
-  <div style="font-size:24px;line-height:1.25;font-weight:800;letter-spacing:-.02em;color:{ink}">{e(count.capitalize())} for {e(who)}, {e(period)}.</div>
-  <div style="font-size:14.5px;line-height:1.55;color:{ink2};padding:8px 0 0">New on GitHub and Hugging Face, each judged <b style="color:{green}">Worth it</b>. Open one to see Nextfit's full review: how it fits your stack, what setting it up takes, how healthy it is, and how to try it.</div>
+<tr><td style="padding:0 4px 12px">
+  <div style="font-size:26px;line-height:1.2;font-weight:800;letter-spacing:-.02em;color:{ink}">{e(headline)}</div>
+  <div style="font-size:15px;line-height:1.5;color:{ink};padding:6px 0 0">{e(sub)}</div>
+  <div style="font-size:13.5px;line-height:1.55;color:{muted};padding:6px 0 0">New on GitHub and Hugging Face, each judged <b style="color:{green}">Worth it</b> in a full review. Open one to see how it fits your stack, what setup takes and how to try it.</div>
 </td></tr>
+{toc}
 {body}
+<tr><td style="padding:10px 0 0">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px dashed #D2D9E5;border-radius:14px"><tr>
+    <td style="padding:12px 16px;font-size:12.5px;line-height:1.6;color:{ink2}"><b style="color:{ink}">Tuned to you:</b> {e(tune)} &nbsp;<a href="{manage}" style="color:{accent};font-weight:700;text-decoration:none">Change</a></td>
+  </tr></table>
+</td></tr>
 <tr><td style="padding:14px 8px 0;font-size:12px;line-height:1.7;color:{muted};text-align:center">
-  <b style="color:{ink2}">Nextfit</b> · GitHub &amp; Hugging Face in one place. Picked from what you told us and what you explore; “Not for me” makes the next one fit better.<br>
-  <a href="{manage}" style="color:{ink2}">Topics &amp; level</a> &nbsp;·&nbsp; <a href="{manage}" style="color:{ink2}">Frequency</a> &nbsp;·&nbsp; <a href="{unsub}" style="color:{ink2}">Unsubscribe</a>
+  <b style="color:{ink2}">Nextfit</b> · GitHub &amp; Hugging Face in one place. “Not for me” makes the next one fit better.<br>
+  <a href="{manage}" style="color:{ink2}">Preferences &amp; frequency</a> &nbsp;·&nbsp; <a href="{unsub}" style="color:{ink2}">Unsubscribe</a>
 </td></tr>
 </table></td></tr></table></body></html>'''
-    texts = [f"{it['name'].split('/', 1)[-1]} (Worth it)\n{teaser(it['what'])}\nExplore: {go(it)}\n" for rel, it in picks]
-    text = f"Nextfit · {count} for {who}, {period}.\n\n" + "\n".join(texts) + f"\nTopics, level and frequency: {manage}\nUnsubscribe: {unsub}\n"
+    texts = []
+    for it in order:
+        why, tags = why_line(s, it), chips_of(it)
+        texts.append(f"{name_of(it)} (Worth it" + "".join(f", {x.lower()}" for x in tags) + f")\n{teaser(it['what'])}\n"
+                     + (f"Why you: {why}\n" if why else "") + f"Explore: {go(it)}\n")
+    scan = ("In this issue:\n" + "".join(f"{i}. {name_of(it)}\n" for i, it in enumerate(order, 1)) + "\n") if n >= 3 else ""
+    text = (f"Nextfit · {headline}\n{sub}\n\n" + scan + "\n".join(texts)
+            + f"\nTuned to you: {tune}\nChange it: {manage}\nUnsubscribe: {unsub}\n")
     headers = {"List-Unsubscribe": f"<{hub.SITE}/api/unsubscribe?t={token({'s': s['id'], 'a': 'unsub'})}>", "List-Unsubscribe-Post": "List-Unsubscribe=One-Click"}
-    subject = f"{top}" + (f", and {n - 1} more discover{'ies' if n > 2 else 'y'} for you" if n > 1 else f": a new discovery for you")
+    subject = f"{top} and {n - 1} more pick{'s' if n > 2 else ''} {period}" if n > 1 else f"{top}: your pick {period}"
     return subject, html_body, text, headers
 
 
@@ -1266,7 +1393,7 @@ def get(h, path, params):
     s = session(h)
     if path == "/api/me":
         out = {"signed_in": bool(s), "sign_in": sign_in_open(), "dev": DEV and not mail_via(), "topics": topics_out(),
-               "personas": PERSONAS, "levels": LEVELS, "frequencies": list(FREQ_DAYS), "reasons": REASONS, "unsub_reasons": UNSUB_REASONS,
+               "personas": PERSONAS, "levels": LEVELS, "sources": SOURCES, "setups": SETUPS, "licences": LICENCES, "frequencies": list(FREQ_DAYS), "reasons": REASONS, "unsub_reasons": UNSUB_REASONS,
                "track": bool(s) or bool(arrival(h))}
         if s:
             out["me"] = public_sub(s)
@@ -1360,7 +1487,7 @@ def post(h, path, params, addr):
         with hub.lock:
             apply_prefs(s["id"], prefs)
             if data.get("onboarding") and not db().execute("SELECT 1 FROM events WHERE subscriber_id=? AND kind='onboarded'", (s["id"],)).fetchone():
-                event("onboarded", s["id"], detail={k: prefs[k] for k in ("persona", "level", "frequency") if k in prefs})
+                event("onboarded", s["id"], detail={k: prefs[k] for k in ("persona", "level", "frequency", *FIT_PREFS) if k in prefs})
             db().commit()
         return rep.send(200, {"ok": True, "me": public_sub(subscriber(s["id"]))})
     if path == "/api/me/feedback":

@@ -112,6 +112,16 @@ NOT_CODE = {None, "", "Jupyter Notebook", "TeX", "Markdown"}
 LURE = re.compile(r"\b(crack(ed)?|keygen|activat(or|ion key)|license key|serial key|full version|free download|premium unlocked|"
                   r"cheats?|aimbot|spoofer|executor|injector|loader|mod menu|unlocker|bypass)\b|windows 10/11", re.I)
 LURE_NAME = re.compile(r"-(win|windows|pc|mac|macos|free|download|full)$", re.I)
+# Adult, NSFW and "uncensored" projects: never gathered, never searched for, never shown (Hugging Face's own NSFW tag included).
+ADULT = re.compile(r"(?<![a-z])(nsfw|uncensored|de-?censored|abliterat\w*|unfiltered|unaligned|jailbr[eo]\w*|porn\w*|hentai|"
+                   r"nud(e|es|ity|ify)|naked|erotic\w*|sexual\w*|sexy|sex|xxx|onlyfans|lewd|r-?18|adult[- ]?(content|only|chat)|"
+                   r"not[- ]for[- ]all[- ]audiences|undress\w*|deepnude|ecchi|fetish\w*|nsfl)(?![a-z])", re.I)
+
+
+def adult(*texts):
+    return any(ADULT.search(t) for t in texts if t)
+
+
 # paid software named in a repo that its maker does not own
 BRANDS = ("microsoft", "adobe", "autodesk", "tableau", "qlik", "power-bi", "photoshop", "visio", "fl-studio", "ableton",
           "solidworks", "coreldraw", "camtasia", "matlab", "davinci", "office-365", "windows-11")
@@ -189,6 +199,7 @@ def setup():
                 db().execute(f"ALTER TABLE items ADD COLUMN {col} {kind}")
         db().commit()
     migrate_old_shelf()
+    purge_adult()
     newsletter().setup()
 
 
@@ -368,6 +379,9 @@ def hf_list(sort, kind="models", limit=60, search=None):
 
 def upsert(row, seen_at):
     """Insert a new project or refresh one we know: numbers and dates change, its card stays."""
+    if adult(row.get("name"), row.get("about"), row.get("tags"), row.get("task")):
+        drop(row["id"])
+        return False
     hist_row = db().execute("SELECT hist, first_seen, card, files, topic, priority, licence, health FROM items WHERE id=?", (row["id"],)).fetchone()
     hist = json.loads(hist_row["hist"]) if hist_row and hist_row["hist"] else {}
     hist[seen_at[:10]] = row["stars"] or 0
@@ -391,6 +405,26 @@ def upsert(row, seen_at):
                  {**{c: row.get(c) for c in cols}, "seen": seen_at})
     index(row["id"])
     return True
+
+
+def drop(item_id):
+    with lock:
+        db().execute("DELETE FROM items WHERE id=?", (item_id,))
+        db().execute("DELETE FROM search WHERE id=?", (item_id,))
+
+
+def purge_adult():
+    """Removes adult / NSFW / uncensored projects already in the catalog, judged by their name, description, tags and review."""
+    gone = 0
+    with lock:
+        for r in db().execute("SELECT id, name, about, tags, task, card FROM items").fetchall():
+            card = json.loads(r["card"]) if r["card"] else {}
+            if adult(r["name"], r["about"], r["tags"], r["task"], card.get("what"), card.get("who")):
+                drop(r["id"]); gone += 1
+        db().commit()
+    if gone:
+        print(f"tophub: removed {gone} adult or uncensored projects", flush=True)
+    return gone
 
 
 def index(item_id):
@@ -892,6 +926,7 @@ def cycle():
     t0 = time.time()
     added = gather_github(errors) + gather_hf(errors)
     read, worded = work(READS_PER_HOUR, WORDS_PER_HOUR)
+    purge_adult()  # a review can reveal what a description hid
     t = now()
     meta("at", iso(t))
     meta("next", iso(t + timedelta(seconds=EVERY)))
@@ -1169,6 +1204,8 @@ def feed(params, addr="?"):
         args.append(verdict)
     page, per = max(0, int(params.get("page") or 0)), min(60, max(10, int(params.get("per") or 40)))
     ids, extra = None, {}
+    if q and adult(q):  # not searched here, and never looked up on GitHub or Hugging Face
+        return {"items": [], "total": 0, "page": page, "blocked": True}
     if q:
         fq = fts_query(q)
         if not fq:

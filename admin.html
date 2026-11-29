@@ -471,6 +471,7 @@ addEventListener("DOMContentLoaded", function () {
       D.innerHTML = '<button type="button" class="ghost back" id="d-back">← All subscribers</button>' +
         '<dl class="kv"><dt>Email</dt><dd>' + esc(s.email) + "</dd><dt>Status</dt><dd>" + esc(s.status) + "</dd><dt>Persona</dt><dd>" + esc(s.persona || "not set") + "</dd>" +
         "<dt>Interests</dt><dd>" + esc(s.interests.length ? s.interests.join(", ") : "everything") + "</dd><dt>Explanations</dt><dd>" + esc(s.level || "not set") + "</dd>" +
+        "<dt>Fit</dt><dd>" + esc(["sources: " + (s.sources || "both"), "setup: " + (s.setup || "any"), "licence: " + (s.licence || "any")].join(" · ")) + "</dd>" +
         "<dt>Briefing</dt><dd>" + (s.newsletter ? "subscribed, " + esc(s.frequency) : "not subscribed") + "</dd><dt>Created</dt><dd>" + esc(when(s.created_at)) + "</dd>" +
         "<dt>Confirmed</dt><dd>" + esc(when(s.confirmed_at)) + "</dd><dt>Last seen</dt><dd>" + esc(when(s.last_seen_at)) + "</dd></dl>" +
         '<div class="adm">' + (s.newsletter ? '<button type="button" class="ghost danger" id="a-unsub">Unsubscribe</button>' : "") +

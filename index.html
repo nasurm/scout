@@ -107,7 +107,22 @@ svg { flex: none; }
 .topic span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .topic .cnt { font-style: normal; font-size: 11px; font-variant-numeric: tabular-nums; color: var(--muted); }
 .topic:hover { background: var(--soft); color: var(--ink); }
+.topic { position: relative; }
 .topic[aria-current="true"] { background: var(--accent-soft); color: var(--ink); font-weight: 650; }
+.topic[aria-current="true"]::before { content: ""; position: absolute; inset-inline-start: -12px; top: 7px; bottom: 7px; width: 3px; border-radius: 0 3px 3px 0; background: var(--accent); }
+[dir="rtl"] .topic[aria-current="true"]::before { border-radius: 3px 0 0 3px; }
+.topic .cnt { padding: 1px 6px; border-radius: 999px; background: var(--soft); }
+.topic .rdot { position: absolute; inset-inline-start: 21px; top: 6px; width: 7px; height: 7px; border-radius: 50%; background: var(--new, #FF8A5B); box-shadow: 0 0 0 0 rgba(255,138,91,.6); animation: rdot 2.4s ease-out infinite; }
+@keyframes rdot { 70% { box-shadow: 0 0 0 6px rgba(255,138,91,0); } 100% { box-shadow: 0 0 0 0 rgba(255,138,91,0); } }
+.live { margin: -4px 0 0; padding: 0 8px; display: flex; align-items: center; gap: 7px; font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.live::before { content: ""; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--worth); box-shadow: 0 0 0 3px var(--worth-bg); }
+.side-cta { display: grid; gap: 3px; margin: 4px 2px 0; padding: 12px 14px; border-radius: 14px; text-decoration: none; border: 1px solid var(--accent-line); background: linear-gradient(150deg, color-mix(in srgb, var(--accent) 18%, transparent), transparent 75%); }
+.side-cta b { font-size: 13px; color: var(--ink); }
+.side-cta span { font-size: 12px; line-height: 1.45; color: var(--ink2); }
+.side-cta em { font-style: normal; font-size: 12.5px; font-weight: 700; color: var(--accent-hi); margin-top: 4px; }
+.side-cta:hover { border-color: var(--accent); }
+.signed .side-cta { display: none; }
+@media (prefers-reduced-motion: reduce) { .topic .rdot { animation: none; } }
 .topic[aria-current="true"] svg, .topic[aria-current="true"] .cnt { color: var(--accent-hi); }
 .grp { padding: 12px 8px 4px; margin: 0; font-size: 11px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
 :root[lang="ar"] .grp { letter-spacing: 0; font-size: 12px; }
@@ -320,10 +335,15 @@ svg { flex: none; }
 .acct.on .ini { display: inline-grid; } .acct.on svg { display: none; }
 .acct-m { display: none; }
 /* the first-visit invitation: small, at the bottom, gone with one tap; browsing never waits for it */
-.invite { position: fixed; z-index: 40; inset-inline: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); margin-inline: auto; max-width: 420px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px 12px; align-items: center; padding: 14px 14px 14px 16px; border-radius: 16px; border: 1px solid var(--accent-line); background: var(--surface); box-shadow: var(--shadow); }
-.invite p { margin: 0; font-size: 13px; color: var(--ink2); line-height: 1.45; grid-column: 1 / -1; }
-.invite b { color: var(--ink); display: block; font-size: 14px; }
-.invite .pillbtn { height: 40px; justify-self: start; }
+.invite { position: fixed; z-index: 40; inset-inline: 16px; bottom: calc(20px + env(safe-area-inset-bottom)); margin-inline: auto; max-width: 460px; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px 14px; align-items: center; padding: 18px 18px 16px; border-radius: 20px; border: 1px solid var(--accent); background: linear-gradient(160deg, color-mix(in srgb, var(--accent) 16%, var(--surface)), var(--surface) 60%); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 18%, transparent), 0 24px 60px rgba(0,0,0,.45); animation: inv-in .5s cubic-bezier(.2,.9,.3,1.2) both; }
+.invite[hidden] { display: none; }
+@keyframes inv-in { from { opacity: 0; transform: translateY(24px) scale(.96); } }
+.inv-ic { grid-row: 1; width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; color: #fff; background: var(--accent); box-shadow: 0 6px 18px color-mix(in srgb, var(--accent) 45%, transparent); }
+.invite p { margin: 0; font-size: 13.5px; color: var(--ink2); line-height: 1.5; grid-column: 2 / -1; }
+.invite b { color: var(--ink); display: block; font-size: 16px; font-weight: 800; margin-bottom: 3px; letter-spacing: -.01em; }
+.invite .pillbtn { height: 44px; padding-inline: 20px; justify-self: start; grid-column: 1 / 3; background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 700; }
+.invite .pillbtn:hover { filter: brightness(1.08); }
+@media (prefers-reduced-motion: reduce) { .invite { animation: none; } }
 .invite .linkbtn { justify-self: end; }
 .why-r { display: grid; gap: 6px; }
 .why-r button { height: 40px; border-radius: 10px; border: 1px solid var(--line2); background: transparent; text-align: start; padding: 0 12px; font-weight: 650; font-size: 13px; }
@@ -428,6 +448,14 @@ dialog::backdrop { background: rgb(5 8 13 / .65); backdrop-filter: blur(4px); }
   .logo small { display: none; }
   .nav { display: none; }
   .side-foot { margin: 0; padding: 0; border: 0; }
+  .live, .side-cta { display: none !important; }
+  /* thumbs: every control at least 40px tall; the invitation compact enough to leave the page visible */
+  .langbtn { width: 40px; height: 40px; } #feat-toggle, .invite .linkbtn { min-height: 40px; padding-inline: 10px; }
+  .invite { grid-template-columns: minmax(0, 1fr) auto; padding: 14px 14px 12px; gap: 10px; border-radius: 18px; }
+  .inv-ic { display: none; }
+  .invite p { grid-column: 1 / -1; font-size: 13px; }
+  .invite b { font-size: 15px; }
+  .invite .pillbtn { grid-column: 1; height: 42px; }
   .side-foot .by, .side-foot a.ibtn { display: none; }
   #side-hide, .side-show { display: none !important; }
   .noside .side { display: flex; }
@@ -480,6 +508,7 @@ dialog::backdrop { background: rgb(5 8 13 / .65); backdrop-filter: blur(4px); }
 /* the 3D map of where repos sit (hero3d/), on the landing only: the page then scrolls, the search stays on top and the
    list keeps a screen of its own below. A search, a topic, a filter or a project puts the page back as it was. */
 .hero3d { flex: none; width: min(100%, calc((100dvh - 230px) * 12 / 7)); margin-inline: auto; }
+.has3d .feat-wrap { display: none; }  /* the rising projects pulse inside the map instead */
 .hero3d:empty, .hero3d.nx-off, .viewing .hero3d, .narrowed .hero3d { display: none; }
 @media (min-width: 821px) {
   .has3d:not(.viewing):not(.narrowed) .main { overflow-y: auto; scrollbar-width: thin; }
@@ -505,7 +534,9 @@ dialog::backdrop { background: rgb(5 8 13 / .65); backdrop-filter: blur(4px); }
       </a>
       <button type="button" class="ibtn" id="side-hide" data-i-title="side_hide"><svg class="flip" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2" /> <path d="M9 3v18" /> <path d="m16 15-3-3 3-3" /></svg></button>
     </div>
+    <p class="live" id="live" hidden></p>
     <nav class="nav" id="nav" aria-label="Topics"></nav>
+    <a class="side-cta" id="side-cta" href="account"><b data-i="cta_h">Your picks, by email</b><span data-i="cta_p">Only the new tools that fit your work, at your level.</span><em data-i="cta_go">Personalise →</em></a>
     <div class="side-foot">
       <button type="button" class="ibtn langbtn" id="lang" lang="ar">ع</button>
       <button type="button" class="ibtn" id="theme"><span class="i-moon"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401" /></svg></span><span class="i-sun"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4" /> <path d="M12 2v2" /> <path d="M12 20v2" /> <path d="m4.93 4.93 1.41 1.41" /> <path d="m17.66 17.66 1.41 1.41" /> <path d="M2 12h2" /> <path d="M20 12h2" /> <path d="m6.34 17.66-1.41 1.41" /> <path d="m19.07 4.93-1.41 1.41" /></svg></span></button>
@@ -519,8 +550,8 @@ dialog::backdrop { background: rgb(5 8 13 / .65); backdrop-filter: blur(4px); }
   <main class="main">
     <section class="hero" aria-labelledby="h-title">
       <div>
-        <h1 id="h-title"><span data-i="hero1">The next thing</span> <span data-i="hero2">that fits.</span></h1>
-        <p data-i="hero_p">GitHub &amp; Hugging Face in one place</p>
+        <h1 id="h-title"><span data-i="hero1">Stay ahead in tech,</span> <span data-i="hero2">without the noise.</span></h1>
+        <p data-i="hero_p">Every hour, Nextfit finds the newest open-source tools and AI models on GitHub &amp; Hugging Face, reviews them in plain English and tells you which are worth your time.</p>
       </div>
       <p class="stats" id="stats" hidden></p>
       <a class="acct" id="acct-d" href="account?signin=1"><span class="ini" aria-hidden="true"></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="5" /> <path d="M20 21a8 8 0 0 0-16 0" /></svg><span data-i="sign_in">Sign in</span></a>
@@ -632,8 +663,9 @@ dialog::backdrop { background: rgb(5 8 13 / .65); backdrop-filter: blur(4px); }
   </form>
 </dialog>
 <aside class="invite" id="invite" hidden aria-labelledby="inv-h">
-  <p><b id="inv-h" data-i="inv_h">Make Nextfit yours</b><span data-i="inv_p">Get new projects that fit you, explained at your level. Four quick questions, all optional.</span></p>
-  <a class="pillbtn" href="account" id="inv-go" data-i="inv_go">Start</a>
+  <span class="inv-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/></svg></span>
+  <p><b id="inv-h" data-i="inv_h">Get the tools that fit you, in your inbox</b><span data-i="inv_p">Answer 5 quick questions and Nextfit sends only what suits your work, your level and your setup. Free, no spam, unsubscribe in one click.</span></p>
+  <a class="pillbtn" href="account" id="inv-go" data-i="inv_go">Personalise my picks</a>
   <button type="button" class="linkbtn" id="inv-no" data-i="inv_no">Not now</button>
 </aside>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
@@ -644,8 +676,8 @@ addEventListener("DOMContentLoaded", function () {
   // ---------- words: English and Arabic. The projects' own text (from the reviews) stays in English. ----------
   var STR = {
     en: {
-      tagline: "The next thing that fits.", hero1: "The next thing", hero2: "that fits.",
-      hero_p: "GitHub & Hugging Face in one place",
+      tagline: "The next thing that fits.", hero1: "Stay ahead in tech,", hero2: "without the noise.",
+      hero_p: "Every hour, Nextfit finds the newest open-source tools and AI models on GitHub & Hugging Face, reviews them in plain English and tells you which are worth your time.",
       stats: "{n} projects · {w} full reviews · updated {a}",
       search_label: "Search projects", search_ph: "Search a tool, a need, a language…",
       myproj: "Describe my project", myproj_set: "My project ✓", myproj_tip: "Describe your project once; every AI prompt judges projects for it", myproj_yours: "Your project: {p}",
@@ -681,17 +713,18 @@ addEventListener("DOMContentLoaded", function () {
       my_project: "My project", my_project_p: "Describe what you're building once. It stays in this browser, and every AI prompt uses it to judge each project's fit for you.",
       my_project_l: "What it is, who uses it, your stack and team", save: "Save", how_title: "How Nextfit judges a project", got_it: "Got it",
       side_hide: "Hide the sidebar", side_show: "Show the sidebar", dark: "Dark mode", light: "Light mode", lang: "العربية", by: "by Nassir Majed",
+      blocked: "Nextfit doesn't list adult, NSFW or uncensored projects.", live: "Updated {a} · {n} projects", cta_h: "Your picks, by email", cta_p: "Only the new tools that fit your work, at your level.", cta_go: "Personalise →", rising_here: "Rising this week here",
       now: "just now", min: "{n} min ago", hr: "{n} h ago", day_ago: "{n} d ago", today: "today", yesterday: "yesterday", days_ago: "{n} days ago", months_ago: "{n} months ago",
       unknown: "unknown",
       acct: "Your Nextfit: briefing and saved projects", sign_in: "Sign in", account: "Your account", see_all: "See all {n} in {t}", rank: "Rising #{n}",
-      pace_day: "{n} a day", pace_week: "+{n} this week", rising_tip: "Gaining {p} since it appeared {d}: the fastest-climbing new projects on {s}", about_me: "About me", inv_h: "Make Nextfit yours", inv_p: "Get new projects that fit you, explained at your level. Four quick questions, all optional.", inv_go: "Start", inv_no: "Not now",
+      pace_day: "{n} a day", pace_week: "+{n} this week", rising_tip: "Gaining {p} since it appeared {d}: the fastest-climbing new projects on {s}", about_me: "About me", inv_h: "Get the tools that fit you, in your inbox", inv_p: "Answer 5 quick questions and Nextfit sends only what suits your work, your level and your setup. Free, no spam, unsubscribe in one click.", inv_go: "Personalise my picks", inv_no: "Not now",
       a_tried: "Tried", a_saved: "Save for later", a_using: "Already using", a_not_relevant: "Not relevant", noted: "Noted", cancel: "Cancel",
       nr_title: "Why isn't it relevant?", nr_p: "One tap helps your next briefings fit better.", nr_note: "Anything else? (optional)",
       r_wrong_topic: "Wrong topic for me", r_too_advanced: "Too advanced", r_too_basic: "Too basic", r_not_useful: "Not useful", r_have_alternative: "I already have an alternative"
     },
     ar: {
-      tagline: "الشيء القادم الذي يناسبك.", hero1: "الشيء القادم", hero2: "الذي يناسبك.",
-      hero_p: "مشاريع مفتوحة المصدر من GitHub وHugging Face، مُقيَّمة حسب مدى ملاءمتها لتقنياتك واحتياجاتك وأهدافك.",
+      tagline: "الشيء القادم الذي يناسبك.", hero1: "ابقَ في مقدّمة التقنية،", hero2: "بلا ضجيج.",
+      hero_p: "كل ساعة يجد Nextfit أحدث الأدوات مفتوحة المصدر ونماذج الذكاء الاصطناعي على GitHub وHugging Face، ويراجعها بلغة واضحة، ويخبرك أيّها يستحق وقتك.",
       stats: "{n} مشروع · {w} مراجعة كاملة · آخر تحديث {a}",
       search_label: "ابحث في المشاريع", search_ph: "ابحث عن أداة أو حاجة أو لغة برمجة…",
       myproj: "صِف مشروعك", myproj_set: "مشروعي ✓", myproj_tip: "صِف مشروعك مرة واحدة، وكل نص للذكاء الاصطناعي يحكم على المشاريع لأجله", myproj_yours: "مشروعك: {p}",
@@ -727,10 +760,11 @@ addEventListener("DOMContentLoaded", function () {
       my_project: "مشروعي", my_project_p: "صِف ما تبنيه مرة واحدة. يبقى في هذا المتصفح، وكل نص للذكاء الاصطناعي يستخدمه ليحكم على ملاءمة كل مشروع لك.",
       my_project_l: "ما هو، ومن يستخدمه، وتقنياتك وفريقك", save: "حفظ", how_title: "كيف يحكم Nextfit على مشروع", got_it: "فهمت",
       side_hide: "إخفاء الشريط الجانبي", side_show: "إظهار الشريط الجانبي", dark: "الوضع الداكن", light: "الوضع الفاتح", lang: "English", by: "من ناصر ماجد",
+      blocked: "لا يعرض Nextfit المشاريع الإباحية أو غير الآمنة أو غير الخاضعة للرقابة.", live: "حُدّث {a} · {n} مشروع", cta_h: "اختياراتك عبر البريد", cta_p: "فقط الأدوات الجديدة التي تناسب عملك وبمستواك.", cta_go: "خصّص ←", rising_here: "صاعد هذا الأسبوع هنا",
       now: "الآن", min: "قبل {n} د", hr: "قبل {n} س", day_ago: "قبل {n} يوم", today: "اليوم", yesterday: "أمس", days_ago: "قبل {n} يوم", months_ago: "قبل {n} شهر",
       unknown: "غير معروف",
       acct: "Nextfit الخاص بك: النشرة والمشاريع المحفوظة", sign_in: "تسجيل الدخول", account: "حسابك", see_all: "عرض الكل ({n}) في {t}", rank: "صاعد #{n}",
-      pace_day: "{n} يوميًا", pace_week: "+{n} هذا الأسبوع", rising_tip: "يكسب {p} منذ ظهوره {d}: أسرع المشاريع الجديدة صعودًا على {s}", about_me: "عني", inv_h: "اجعل Nextfit لك", inv_p: "مشاريع جديدة تناسبك، مشروحة بمستواك. أربعة أسئلة سريعة، كلها اختيارية.", inv_go: "ابدأ", inv_no: "ليس الآن",
+      pace_day: "{n} يوميًا", pace_week: "+{n} هذا الأسبوع", rising_tip: "يكسب {p} منذ ظهوره {d}: أسرع المشاريع الجديدة صعودًا على {s}", about_me: "عني", inv_h: "الأدوات التي تناسبك، في بريدك", inv_p: "أجب عن 5 أسئلة سريعة، ويرسل لك Nextfit ما يناسب عملك ومستواك وإعدادك فقط. مجاني، بلا إزعاج، وإلغاء الاشتراك بنقرة.", inv_go: "خصّص اختياراتي", inv_no: "ليس الآن",
       a_tried: "جرّبته", a_saved: "احفظه لاحقًا", a_using: "أستخدمه", a_not_relevant: "لا يهمني", noted: "سُجّل", cancel: "إلغاء",
       nr_title: "لماذا لا يهمك؟", nr_p: "نقرة واحدة تجعل نشراتك القادمة أنسب.", nr_note: "شيء آخر؟ (اختياري)",
       r_wrong_topic: "موضوع لا يهمني", r_too_advanced: "متقدم جدًا", r_too_basic: "بسيط جدًا", r_not_useful: "غير مفيد", r_have_alternative: "لدي بديل"
@@ -845,8 +879,11 @@ addEventListener("DOMContentLoaded", function () {
   function starsOf(c) { return (c.source === "huggingface" ? "♥ " : "★ ") + k(c.stars); }
   function unit(c) { return t(c.source === "huggingface" ? "likes" : "stars"); }
   function stats() {
-    return;  // the hero now says it in one line: "GitHub & Hugging Face in one place"
+    // the sidebar's live line: when the hourly cycle last ran, and how big the catalog is
     if (!ov) return;
+    $("live").hidden = false;
+    $("live").textContent = t("live", { a: ov.at ? ago(ov.at) : "–", n: k(ov.total) });
+    return;
     $("stats").hidden = false;
     $("stats").textContent = t("stats", { n: k(ov.total), w: k(ov.worded || 0), a: ov.at ? ago(ov.at) : "–" });
   }
@@ -856,7 +893,8 @@ addEventListener("DOMContentLoaded", function () {
   var SIDE_OPEN = "<svg class=\"flip\" viewBox=\"0 0 24 24\" width=\"17\" height=\"17\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\" /> <path d=\"M9 3v18\" /> <path d=\"m14 9 3 3-3 3\" /></svg>";
   function nav() {
     if (!ov) return;
-    var item = function (x) { return '<button type="button" class="topic" data-t="' + esc(x.id) + '" aria-current="' + (state.topic === x.id) + '" title="' + esc(x.name) + '">' + ic(x.id) + "<span>" + esc(x.name) + '</span><em class="cnt">' + k(x.n) + "</em></button>"; };
+    var hot = {}; (ov.featured || []).forEach(function (f) { hot[f.topic] = 1; });  // topics with a project rising this week
+    var item = function (x) { return '<button type="button" class="topic" data-t="' + esc(x.id) + '" aria-current="' + (state.topic === x.id) + '" title="' + esc(x.name) + '">' + ic(x.id) + "<span>" + esc(x.name) + "</span>" + (hot[x.id] ? '<i class="rdot" title="' + esc(t("rising_here")) + '"></i>' : "") + '<em class="cnt">' + k(x.n) + "</em></button>"; };
     var html = item({ id: "all", name: t("everything"), n: ov.total });
     GROUPS.forEach(function (g) {
       var ts = ov.topics.filter(function (x) { return x.lane === g[0]; });
@@ -981,6 +1019,7 @@ addEventListener("DOMContentLoaded", function () {
       }
       var first = page === 1;
       drawRows();
+      if (d.blocked) { $("list").innerHTML = '<p class="empty">' + t("blocked") + "</p>"; return; }
       if (first) enter("#list .row", 14);
     }).catch(function () { if (mine === ask_n) { busy = false; $("list").innerHTML = '<p class="empty">' + t("offline") + "</p>"; } });
   }
@@ -1304,6 +1343,7 @@ addEventListener("DOMContentLoaded", function () {
   fetch("api/me", { cache: "no-store", credentials: "same-origin" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
     if (!d) return;
     me = d;
+    document.body.classList.toggle("signed", !!d.signed_in);
     signal("visit");
     if (sel && document.body.classList.contains("viewing")) signal("view", { item: sel.id });  // a briefing link opened this project before we knew
     ["acct-d", "acct-m"].forEach(function (id) {
@@ -1317,9 +1357,10 @@ addEventListener("DOMContentLoaded", function () {
     if (d.signed_in && sel && document.body.classList.contains("viewing")) detail();
     // the invitation: first visit only, never over a shared project link, never for someone signed in
     if (!d.signed_in && !store("invited") && !hashId()) {
-      store("invited", "1");
-      $("invite").hidden = false; beacon("invite_shown");
-      $("inv-no").onclick = function () { $("invite").hidden = true; beacon("invite_dismissed"); };
+      // shown after a moment, until it is answered ("Not now" or the button), so a reload doesn't lose it
+      setTimeout(function () { $("invite").hidden = false; beacon("invite_shown"); }, 1200);
+      $("inv-no").onclick = function () { store("invited", "1"); $("invite").hidden = true; beacon("invite_dismissed"); };
+      $("inv-go").addEventListener("click", function () { store("invited", "1"); });
     }
   }).catch(function () {});
 
@@ -1340,7 +1381,7 @@ addEventListener("DOMContentLoaded", function () {
 <script type="module">
   // the 3D map: lightweight CSS 3D, no libraries; hidden on phones, where it returns null
   import { mountHero3D } from "./hero3d/nextfit-hero3d.js";
-  var hero = mountHero3D(document.getElementById("hero3d"));
+  var hero = mountHero3D(document.getElementById("hero3d"), { title: false });
   if (hero) document.body.classList.add("has3d");
   window.nextfitHero3d = hero;
 </script>
