@@ -55,7 +55,7 @@ export const COMPONENTS = {
 const PRECISE = ['backups', 'cache', 'storage', 'api', 'game', 'frontend', 'mobile', 'desktop', 'web', 'database'];
 const LIFECYCLE = ['plan', 'design', 'develop', 'test', 'deploy', 'monitor'];
 const INFRA = ['cloud', 'containers', 'orchestration', 'cicd', 'logging', 'scalability'];
-const TOPIC_HOME = { ai: 'ai', language: 'ai', web: 'frontend', creative: 'game', biz: 'backend', productivity: 'backend', auto: 'integrations', data: 'database', security: 'security', devtools: 'develop', learn: 'plan', ops: 'cloud' };
+const TOPIC_HOME = { ai: 'ai', skills: 'ai', language: 'ai', web: 'frontend', creative: 'game', biz: 'backend', productivity: 'backend', auto: 'integrations', data: 'database', security: 'security', devtools: 'develop', learn: 'plan', ops: 'cloud' };
 
 /** Which component a repo sits in. */
 export function classify(item) {

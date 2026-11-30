@@ -1,7 +1,7 @@
 """Nextfit (Scout, then Tophub, before): the next thing that fits. GitHub and Hugging Face, explained. A catalog of open-source projects and models that grows every hour.
 
 Every hour it gathers, from GitHub's search, rising repos (created in the last 30 days) and proven ones (well starred
-and pushed in the last month) in 60 GitHub topics grouped into twelve, and from Hugging Face the trending models,
+and pushed in the last month) in 60 GitHub topics grouped into thirteen, and from Hugging Face the trending models,
 datasets and Spaces. Nothing is replaced: the catalog only grows, and every project keeps its page.
 
 A project is first stored as a quick card from its own metadata. Then, most popular first, Nextfit reads it (README and
@@ -50,11 +50,14 @@ WORDS_PER_HOUR = max(1, -(-WORDS_PER_DAY // 22))                    # spread ove
 READS_PER_HOUR = 160
 UA = "tophub"  # a plain name: nothing about the owner leaves the server
 
-# The twelve topics: id, colour, name, Arabic name (for the office), lane, a verb, one line about it, and the GitHub
+# The thirteen topics: id, colour, name, Arabic name (for the office), lane, a verb, one line about it, and the GitHub
 # topics gathered into it.
 TOPICS = [
     ("ai", "#C9A24A", "AI & agents", "الذكاء الاصطناعي", "technical", "Put AI to work",
-     "Models, agents and the tools around them.", ["llm", "ai-agents", "agent-skills", "mcp", "rag"]),
+     "Models, agents and the tools around them.", ["llm", "ai-agents", "mcp", "rag", "ai-tools"]),
+    ("skills", "#C15F3C", "Claude skills", "مهارات Claude", "both", "Teach Claude new tricks",
+     "Skills, plugins and commands that give Claude and other agents new abilities.",
+     ["claude-skills", "agent-skills", "claude-code-skills", "claude-skill", "claude-code-plugin"]),
     ("devtools", "#3F6E8C", "Developer tools", "أدوات المطورين", "technical", "Build faster",
      "Editors, CLIs, testing and everything that speeds up making software.", ["developer-tools", "cli", "claude-code", "vscode-extension", "testing"]),
     ("web", "#2E6F8E", "Web & apps", "تطبيقات الويب", "technical", "Ship the product",
@@ -202,6 +205,7 @@ def setup():
         db().commit()
     migrate_old_shelf()
     purge_adult()
+    retopic_skills()
     reguard()
     newsletter().setup()
 
@@ -534,7 +538,8 @@ def gather_github(errors):
                     for r in found:
                         if not r.get("description") or lure(r) or not latin(r["description"]):
                             continue
-                        added += upsert(gh_row(r, tid, kind), iso(t))
+                        topic = "skills" if is_skill(r.get("name"), r.get("description"), r.get("topics")) else tid
+                        added += upsert(gh_row(r, topic, kind), iso(t))
                     db().commit()
     return added
 
@@ -1241,10 +1246,69 @@ def start_lookup(q, addr):
     return cur
 
 
+HF_URL = re.compile(r"^(?:https?://)?(?:www\.)?huggingface\.co/(datasets/|spaces/)?([A-Za-z0-9][\w.-]{0,95})/([\w.-]{1,96})", re.I)
+OWNER_REPO = re.compile(r"^([A-Za-z0-9](?:[A-Za-z0-9-]{0,38}))/([A-Za-z0-9._-]{1,100})$")
+
+
+def named_in(q):
+    """The one project a search names, as (catalog id, kind, name): a GitHub or Hugging Face link, or "owner/repo".
+    None for ordinary words."""
+    q = (q or "").strip().rstrip("/")
+    full = gh_repo_of(q if "://" in q else "https://" + q) if re.match(r"^(?:https?://)?(?:www\.)?github\.com/", q, re.I) else None
+    if full:
+        return ("gh:" + full, "gh", full)
+    m = HF_URL.match(q)
+    if m:
+        sort = {"datasets/": "dataset", "spaces/": "space"}.get((m.group(1) or "").lower(), "model")
+        return ({"model": "hf", "dataset": "hfd", "space": "hfs"}[sort] + f":{m.group(2)}/{m.group(3)}", sort, f"{m.group(2)}/{m.group(3)}")
+    m = OWNER_REPO.match(q)
+    if m and m.group(1).lower() not in GH_NOT_OWNER and m.group(2).strip("."):
+        return ("gh:" + q, "gh", q)
+    return None
+
+
+def lookup_named(kind, full, seen_at):
+    """Fetches the very project a link names and adds it, however small, through the same safety filters. Returns 1 if new."""
+    if kind == "gh":
+        try:
+            r = get_json(f"https://api.github.com/repos/{full}", gh_headers(), timeout=10)
+        except urllib.error.HTTPError as e:
+            if e.code != 404:
+                print(f"tophub: named github {full} failed ({e})", flush=True)
+            r = None
+        except Exception as e:
+            print(f"tophub: named github {full} failed ({e})", flush=True)
+            r = None
+        if not (isinstance(r, dict) and r.get("full_name")):
+            return 0
+        row = gh_candidate(r, named=True)
+    else:
+        path = {"model": "models", "dataset": "datasets", "space": "spaces"}[kind]
+        try:
+            m = get_json(f"https://huggingface.co/api/{path}/{full}", timeout=10)
+        except Exception as e:
+            print(f"tophub: named huggingface {full} failed ({e})", flush=True)
+            return 0
+        if not isinstance(m, dict) or not m.get("id") or m.get("private") or m.get("disabled") or m.get("gated") == "manual":
+            return 0
+        row = hf_row(m, kind)
+    if not row:
+        return 0
+    with lock:
+        new = upsert(row, seen_at)
+        db().execute("UPDATE items SET priority=1 WHERE id=? AND worded_at IS NULL", (row["id"],))
+        db().commit()
+    return int(new)
+
+
 def live_lookup(q):
     """Ask GitHub and Hugging Face for q, add what they return, and put it first in line for a full card."""
     key = q.lower().strip()
     found, seen_at = [], iso(now())
+    named = named_in(q)
+    if named and re.search(r"(?:github|huggingface)\.co", q, re.I):  # a link: that very project, not a search for its words
+        return lookup_named(named[1], named[2], seen_at)
+    pre = lookup_named("gh", named[2], seen_at) if named else 0  # "owner/repo" text: the repo if there is one, then the words
     try:
         # the repo named like the search first (GitHub's best match on names), then the best-liked that mention it
         found += [("gh", r) for r in gh_search(f"{q} in:name archived:false fork:false", 8, best_match=True)]
@@ -1272,7 +1336,7 @@ def live_lookup(q):
             added += new
             db().execute("UPDATE items SET priority=1 WHERE id=? AND worded_at IS NULL", (row["id"],))
         db().commit()
-    return added
+    return added + pre
 
 
 def gh_candidate(r, named=False):
@@ -1281,14 +1345,16 @@ def gh_candidate(r, named=False):
     it is the very repo someone asked for). Adult projects are refused by upsert()."""
     if r.get("fork") or r.get("archived") or r.get("private") or r.get("disabled"):
         return None
-    if not r.get("description") or lure(r) or not latin(r["description"]):
-        return None
+    if (not r.get("description") and not named) or lure(r) or (r.get("description") and not latin(r["description"])):
+        return None  # the very repo asked for may have no description: its README speaks for it
     if (r.get("stargazers_count") or 0) < 10 and not named:
         return None
     if days_since((r.get("pushed_at") or "")[:10]) > 730 and not named:
         return None
-    return gh_row(r, guess_topic(r.get("topics") or [], r.get("description") or ""),
-                  "rising" if days_since((r.get("created_at") or "")[:10]) <= 45 else "proven")
+    topic = guess_topic(r.get("topics") or [], f"{r.get('name') or ''} {r.get('description') or ''}")
+    if topic != "skills" and {"skill", "skills"} & set(re.split(r"[^a-z0-9]+", (r.get("name") or "").lower())) and skill_repo(r["full_name"]):
+        topic = "skills"
+    return gh_row(r, topic, "rising" if days_since((r.get("created_at") or "")[:10]) <= 45 else "proven")
 
 
 # ---------- discovery: what people are showing on Hacker News and Lobsters ----------
@@ -1365,7 +1431,44 @@ def discover(errors, limit=DISCOVER_PER_CYCLE):
     return added
 
 
+SKILL_TAGS = {"claude-skills", "claude-skill", "agent-skills", "agent-skill", "claude-code-skills", "claude-code-skill",
+              "anthropic-skills", "skill-md", "claude-code-plugin", "claude-plugin"}
+SKILL_TEXT = re.compile(r"\b(?:claude|agent|anthropic)(?:[ -]code)?[ -]skills?\b|\bskill\.md\b", re.I)
+
+
+def is_skill(name, about, tags):
+    """A Claude (or agent) skill: tagged as one, or named and described as one."""
+    tags = set((tags or "").lower().split()) if isinstance(tags, str) else set(tags or [])
+    return bool(tags & SKILL_TAGS) or bool(SKILL_TEXT.search(f"{(name or '').replace('/', ' ')} {about or ''}"))
+
+
+def skill_repo(full):
+    """Whether a repo named as a skill is one for Claude or another agent: a SKILL.md at its root (the file that makes a
+    folder a Claude skill), or a README that speaks of Claude."""
+    try:
+        fetch(raw_gh(full, "SKILL.md"), timeout=8)
+        return True
+    except Exception:
+        return bool(re.search(r"\bclaude\b|\bskill\.md\b|agent skills?", gh_readme(full), re.I))
+
+
+def retopic_skills():
+    """Moves projects that are Claude or agent skills into their own topic, so ones gathered before it existed join it."""
+    with lock:
+        rows = db().execute("SELECT id, name, about, tags FROM items WHERE topic!='skills' AND source='github'").fetchall()
+        moved = [r["id"] for r in rows if is_skill(r["name"], r["about"], r["tags"])]
+        for i in moved:
+            db().execute("UPDATE items SET topic='skills' WHERE id=?", (i,))
+            index(i)
+        db().commit()
+    if moved:
+        print(f"tophub: {len(moved)} projects moved to Claude skills", flush=True)
+    return len(moved)
+
+
 def guess_topic(topics, text):
+    if is_skill("", text, topics):
+        return "skills"
     best, n = "devtools", 0
     words = set(topics) | set(re.findall(r"[a-z0-9-]+", text.lower()))
     for tid, *_r in TOPICS:
@@ -1603,6 +1706,21 @@ def feed(params, addr="?"):
     ids, extra = None, {}
     if q and adult(q):  # not searched here, and never looked up on GitHub or Hugging Face
         return {"items": [], "total": 0, "page": page, "blocked": True}
+    raw = (params.get("q") or "").strip()[:300]
+    named = named_in(raw) if raw else None
+    link = bool(named and re.match(r"^(?:https?://)?(?:www\.)?(?:github\.com|huggingface\.co)/", raw, re.I))
+    small = int(params.get("per") or 40) < 10  # the map's counts and hover lists: the catalog only, never a lookup
+    if named and page == 0:  # a link or "owner/repo": that very project, when the catalog has it
+        alt = "hf:" + named[2] if named[1] == "gh" else named[0]  # "owner/repo" may name a Hugging Face model
+        r = db().execute("SELECT * FROM items WHERE lower(id) IN (?, ?) ORDER BY source='github' DESC",
+                         (named[0].lower(), alt.lower())).fetchone()
+        if r:
+            return {"items": [out_item(r, iso(now() - timedelta(days=1)))], "total": 1, "page": 0, "per": per}
+    if link and page == 0:  # a link the catalog lacks: fetch that very project ("owner/repo" text searches its words too)
+        looking = None if small else start_lookup("https://github.com/" + named[2] if named[1] == "gh" else
+                               "https://huggingface.co/" + {"dataset": "datasets/", "space": "spaces/"}.get(named[1], "") + named[2], addr)
+        return {"items": [], "total": 0, "page": 0, "looking": bool(looking and looking["state"] == "running"),
+                "looked_up": looking["added"] if looking and looking["state"] == "done" else 0}
     if q:
         fq = fts_query(q)
         if not fq:
@@ -1611,7 +1729,7 @@ def feed(params, addr="?"):
         hits = lambda: [r["id"] for r in db().execute("SELECT id FROM search WHERE search MATCH ? ORDER BY bm25(search, 0, 10.0, 1.0) LIMIT 400", (fq,)).fetchall()]
         ids = hits()
         looking = None
-        if len(ids) < 20 and page == 0:  # not much in the catalog: look further on GitHub and Hugging Face, in the background
+        if len(ids) < 20 and page == 0 and not small:  # not much in the catalog: look further on GitHub and Hugging Face, in the background
             looking = start_lookup(q, addr)
         extra = {"looking": bool(looking and looking["state"] == "running"), "looked_up": looking["added"] if looking and looking["state"] == "done" else 0}
         if not ids:

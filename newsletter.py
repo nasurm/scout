@@ -57,8 +57,8 @@ PENDING_DAYS = 7         # an address that never confirmed is forgotten after a 
 # briefing carries when someone picks no interests, and nudge the order when they did (a vibecoder and a developer who
 # both follow AI and developer tools still get differently ordered picks). The onboarding reads the same tables.
 PERSONA_TOPICS = {
-    "vibecoder": ("ai", "auto", "web", "devtools", "creative", "productivity"),   # builds with AI tools, ships fast
-    "developer": ("devtools", "ai", "ops", "web", "data", "security"),          # cares about the stack and the setup
+    "vibecoder": ("ai", "skills", "auto", "web", "devtools", "creative", "productivity"),   # builds with AI tools, ships fast
+    "developer": ("devtools", "ai", "skills", "ops", "web", "data", "security"),          # cares about the stack and the setup
     "founder": ("biz", "auto", "ai", "productivity", "data", "security"),        # what moves the business
     "explorer": ("learn", "ai", "creative", "productivity", "language"),        # sees what's new, learns as they go
 }

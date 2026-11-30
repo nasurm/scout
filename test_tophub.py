@@ -509,5 +509,27 @@ assert len(asked) == 6
 stub({"search_by_date": TimeoutError("down"), "lobste.rs": 503})
 errs = []
 assert tophub.discover(errs) == 0 and len(errs) == 2  # both sources down: nothing added, the cycle goes on
+# a link or "owner/repo" names one project
+assert tophub.named_in("https://github.com/ibadwi/SEO-GEO-AEO-MASTER-SPEC-SKILL") == ("gh:ibadwi/SEO-GEO-AEO-MASTER-SPEC-SKILL", "gh", "ibadwi/SEO-GEO-AEO-MASTER-SPEC-SKILL")
+assert tophub.named_in("github.com/a/b/tree/main/x")[2] == "a/b"
+assert tophub.named_in("https://huggingface.co/datasets/org/set")[:2] == ("hfd:org/set", "dataset")
+assert tophub.named_in("meta-llama/Llama-3") == ("gh:meta-llama/Llama-3", "gh", "meta-llama/Llama-3")
+assert tophub.named_in("vector database") is None and tophub.named_in("https://github.com/topics/x") is None
+# Claude skills get their own topic
+assert tophub.is_skill("x/pdf-tools", "A Claude skill for PDFs", "") and tophub.is_skill("x/y", "", "agent-skills mcp")
+assert not tophub.is_skill("x/skillful", "A skills matrix for HR", "hr")
+assert tophub.guess_topic(["claude-skills"], "anything") == "skills" and "skills" in tophub.TOPIC
+# the very repo a link names comes in even with no description and few stars
+stub({"repos/show/SEO-SKILL": gh_api("SEO-SKILL", desc=None, stars=3), "SKILL.md": 404})
+_readme, tophub.gh_readme = tophub.gh_readme, lambda full: "Install it in Claude Code"
+assert tophub.lookup_named("gh", "show/SEO-SKILL", tophub.iso(tophub.now())) == 1
+g = tophub.db().execute("SELECT topic, priority FROM items WHERE id='gh:show/SEO-SKILL'").fetchone()
+assert tuple(g) == ("skills", 1), tuple(g)
+assert tophub.feed({"q": "https://github.com/show/SEO-SKILL"})["items"][0]["name"] == "show/SEO-SKILL"
+tophub.gh_readme = _readme
+# plain words with a slash stay a word search, and the map's small counts never look further
+calls.clear()
+stub({})
+assert tophub.feed({"q": "ci/cd", "per": "1"})["items"] == [] and not calls
 tophub.fetch = _real_fetch
 print("ok")
