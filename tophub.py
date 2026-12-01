@@ -2349,6 +2349,7 @@ def check_skills(limit=60):
             c["skill_ok2"], c["skill_ok2_at"] = found, now().strftime("%Y-%m-%d")
             db().execute("UPDATE items SET card=? WHERE id=?", (json.dumps(c, ensure_ascii=False), r["id"]))
             db().commit()
+        skills_changed()
         done += 1
     return done
 
@@ -2390,7 +2391,25 @@ def skill_rating(o):
     return round(min(10.0, 5.5 + 2 * care + 1.5 * pop + 0.5 * mom + 0.5 * ease), 1), why, {"care": round(care, 2), "stars": stars, "week": week}
 
 
+_SKILLS_CACHE = {"at": 0.0, "data": None}  # the Top 10, kept for a few minutes: many visits, one database pass
+
+
 def top_skills(n=10):
+    """The Top 10 as /skills and the homepage tour show it, from memory when it was built in the last 5 minutes (new
+    examples or skill checks clear it at once)."""
+    if n == 10 and _SKILLS_CACHE["data"] is not None and time.time() - _SKILLS_CACHE["at"] < 300:
+        return _SKILLS_CACHE["data"]
+    out = build_top_skills(n)
+    if n == 10:
+        _SKILLS_CACHE.update(at=time.time(), data=out)
+    return out
+
+
+def skills_changed():
+    _SKILLS_CACHE["data"] = None
+
+
+def build_top_skills(n=10):
     """The best Claude skills that are worth it, in two lists (everyday work, and building software), ranked by the
     rating out of 10. "Awesome" lists are links, not a skill to add, so they are left out."""
     rows = db().execute("""SELECT * FROM items WHERE topic='skills' AND verdict='worth' AND worded_at IS NOT NULL
@@ -2492,6 +2511,7 @@ def skill_demos(ep, calls=SKILL_DEMO_CALLS_PER_HOUR):
                 db().execute("UPDATE items SET card=? WHERE id=?", (json.dumps(c, ensure_ascii=False), i))
                 done += 1
             db().commit()
+        skills_changed()
         time.sleep(4)
     return done
 
@@ -2546,9 +2566,17 @@ a { color: inherit; } button { font: inherit; color: inherit; cursor: pointer; }
 .top { display: flex; align-items: center; gap: 6px; }
 .logo { flex: 1; display: flex; text-decoration: none; }
 .logo img { display: block; height: 26px; width: auto; } .logo .wm-light, :root[data-theme="light"] .logo .wm-dark { display: none; } :root[data-theme="light"] .logo .wm-light { display: block; }
-.ibtn { width: 34px; height: 34px; flex: none; display: inline-grid; place-items: center; border: 0; border-radius: 10px; background: transparent; color: var(--muted); text-decoration: none; font-weight: 700; }
-.ibtn:hover { background: var(--soft); color: var(--ink); } .ibtn svg { width: 17px; height: 17px; }
-#theme .i-sun, :root[data-theme="light"] #theme .i-moon { display: none; } :root[data-theme="light"] #theme .i-sun { display: inline-grid; }
+.ibtn { width: 34px; height: 34px; flex: none; display: inline-grid; place-items: center; border: 0; border-radius: 10px; background: transparent; color: var(--muted); text-decoration: none; font-weight: 700; line-height: 1; }
+.ibtn:hover { background: var(--soft); color: var(--ink); } .ibtn svg { width: 17px; height: 17px; display: block; }
+.ibtn > span { display: grid; place-items: center; }
+/* the header's three buttons as one toolbar: equal size, one icon size and stroke, the letter centred by eye */
+.tools { display: inline-flex; align-items: center; gap: 2px; padding: 3px; border-radius: 13px; background: var(--surface); border: 1px solid var(--line); }
+.tools .ibtn { width: 32px; height: 32px; border-radius: 10px; }
+.tools .ibtn svg { width: 16px; height: 16px; }
+.tools .sep { width: 1px; height: 18px; background: var(--line); margin: 0 2px; }
+#lang { font: 500 15px/1 "IBM Plex Sans Arabic", var(--font); padding-bottom: 3px; }
+:root[lang="ar"] #lang { font: 700 11.5px/1 "Manrope", var(--font); letter-spacing: .04em; padding-bottom: 0; }
+#theme .i-sun, :root[data-theme="light"] #theme .i-moon { display: none; } :root[data-theme="light"] #theme .i-sun { display: grid; }
 /* the title, as the main page's hero */
 .hero h1 { margin: 0; font-size: 30px; line-height: 1.12; font-weight: 800; letter-spacing: -.035em; }
 .hero h1 span + span { color: var(--accent); }
@@ -2645,9 +2673,11 @@ a { color: inherit; } button { font: inherit; color: inherit; cursor: pointer; }
 <div class="pg">
   <header class="top">
     <a class="logo" href="/" aria-label="Nextfit"><img class="wm-dark" src="/brand/logo-dark.png" alt="Nextfit"><img class="wm-light" src="/brand/logo-light.png" alt=""></a>
-    <button class="ibtn" id="share" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v13"/><path d="m16 6-4-4-4 4"/><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/></svg></button>
-    <button class="ibtn" id="theme" type="button"><span class="i-moon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg></span><span class="i-sun"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg></span></button>
-    <button class="ibtn" id="lang" type="button">ع</button>
+    <div class="tools">
+      <button class="ibtn" id="share" type="button" aria-label="Share"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v13"/><path d="m16 6-4-4-4 4"/><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/></svg></button>
+      <span class="sep" aria-hidden="true"></span><button class="ibtn" id="theme" type="button" aria-label="Light or dark"><span class="i-moon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg></span><span class="i-sun"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg></span></button>
+      <button class="ibtn" id="lang" type="button" aria-label="العربية / English">ع</button>
+    </div>
   </header>
   <section class="hero"><h1><span data-t="h1a">Top 10 skills</span> <span data-t="h1b">for Claude</span></h1><p data-t="sub" data-html></p></section>
   <div class="seg" role="group"><button type="button" data-l="work" aria-pressed="true" data-t="work">For everyday work</button><button type="button" data-l="build" aria-pressed="false" data-t="build">For building software</button></div>

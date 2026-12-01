@@ -658,4 +658,9 @@ finally:
 got = next(x for v in tophub.top_skills().values() for x in v if x["id"] == "gh:demo/humanizer")
 assert got["demo"]["ask"].startswith("Make this email sound like me") and got["pov"]["id"] == "writing" and got["slash"] == "/humanizer"
 assert got["demo"]["ask_ar"].startswith("خلّ") and got["what_ar"].startswith("تعيد")
+# the Top 10 is built once and served from memory until something about the skills changes
+first = tophub.top_skills()
+assert tophub.top_skills() is first
+tophub.skills_changed()
+assert tophub.top_skills() is not first
 print("ok")
