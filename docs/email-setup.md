@@ -1,5 +1,9 @@
 # Briefings out of spam: Resend + DNS
 
+> **Moved (Dec 2026):** briefings now send from `briefing@nextfit.dev`, with its DNS in Cloudflare. See
+> [cloudflare-nextfit-dev.md](cloudflare-nextfit-dev.md#4-email). The steps below are how the first domain,
+> `nextfit.nassirmajed.sa` (DNS in Vercel), was set up; it stays verified in Resend as a fallback.
+
 Today briefings and sign-in codes go out through a personal Gmail account (the deploy log says
 "Briefings email through Gmail"), and `nassirmajed.sa` has no SPF, DKIM or DMARC records. Mail providers
 treat that as a likely spammer. These steps send from Nextfit's own address, proven by DNS.

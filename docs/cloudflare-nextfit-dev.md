@@ -42,12 +42,17 @@ With DNS only they do nothing, so there is nothing to change now. If you later w
 `.dev` is on the HSTS preload list, so browsers only ever open it over HTTPS; the certificate must be in place before you
 share the link.
 
-## 4. Email (optional, later)
+## 4. Email
 
-Briefings still send from the address in the `EMAIL_FROM` secret (`briefing@nextfit.nassirmajed.sa`, verified in
-Resend). That keeps working. To send from `@nextfit.dev` instead:
+Briefings send from `Nextfit <briefing@nextfit.dev>` (the GitHub secret `EMAIL_FROM`) through Resend, where
+`nextfit.dev` is a domain of its own (Tokyo region, like the old one). Its records in Cloudflare, all **DNS only**:
 
-1. Resend → Domains → Add domain → `nextfit.dev`.
-2. Add the records Resend shows in Cloudflare DNS, all **DNS only**: the `resend._domainkey` TXT (DKIM), the `send` MX
-   and the `send` TXT (SPF). Add a DMARC TXT on `_dmarc` with `v=DMARC1; p=none; rua=mailto:<your address>`.
-3. Once Resend says *Verified*, change the GitHub secret `EMAIL_FROM` to `Nextfit <briefing@nextfit.dev>` and redeploy.
+| Type | Name | Content | What for |
+|---|---|---|---|
+| TXT | `resend._domainkey` | `p=MIGfMA0…QIDAQAB` (the DKIM key Resend shows) | DKIM |
+| CNAME | `send` | `send.forge.rmta.net` | SPF / sending |
+| CNAME | `rsend` | `rsend-apne1.forge.rmta.net` | return path |
+| TXT | `_dmarc` | `v=DMARC1; p=none;` | DMARC (tighten to `p=quarantine` after a few clean weeks) |
+
+Resend's receiving MX (`@` → `receive-apne1.forge.rmta.net`) is left out: nothing reads mail sent to @nextfit.dev.
+`nextfit.nassirmajed.sa` stays verified in Resend, so it can go back to `EMAIL_FROM` at any time.
