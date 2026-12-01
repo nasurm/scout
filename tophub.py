@@ -2387,8 +2387,8 @@ def skill_demos(ep, calls=SKILL_DEMO_CALLS_PER_HOUR):
         return 0
     done = 0
     for _ in range(calls):
-        top = top_skills(40)
-        want = [x["id"] for x in top["work"] + top["build"] if not x["demo"] or not (x["demo"].get("ask_ar") or x["demo"].get("ar_tried"))]  # none yet, or no Arabic yet
+        top, today = top_skills(40), now().strftime("%Y-%m-%d")
+        want = [x["id"] for x in top["work"] + top["build"] if not x["demo"] or not (x["demo"].get("ask_ar") or x["demo"].get("ar_tried") == today)]  # none yet, or no Arabic yet
         want = list(dict.fromkeys(want))[:SKILL_DEMOS_PER_CALL]
         if not want:
             break
@@ -2421,7 +2421,7 @@ def skill_demos(ep, calls=SKILL_DEMO_CALLS_PER_HOUR):
                 elif not (c.get("demo") or {}).get("ask"):
                     c["demo"] = {"none": True}  # asked once; the page says so rather than asking again every hour
                 else:
-                    c["demo"]["ar_tried"] = True  # English kept; the Arabic is not asked for again
+                    c["demo"]["ar_tried"] = now().strftime("%Y-%m-%d")  # English kept; the Arabic is asked for again tomorrow
                 db().execute("UPDATE items SET card=? WHERE id=?", (json.dumps(c, ensure_ascii=False), i))
                 done += 1
             db().commit()
@@ -2545,6 +2545,7 @@ a { color: inherit; } button { font: inherit; color: inherit; cursor: pointer; }
 .chat { flex: 1; min-height: 120px; overflow: auto; display: flex; flex-direction: column; gap: 8px; }
 .msg { max-width: 88%; padding: 8px 12px; border-radius: 14px; font-size: 13.5px; line-height: 1.5; white-space: pre-wrap; animation: pop .35s cubic-bezier(.2,.9,.3,1.2) both; text-align: start; unicode-bidi: plaintext; }
 @keyframes pop { from { opacity: 0; transform: translateY(6px) scale(.97); } }
+.msg .cmd { font: 600 13px var(--mono); unicode-bidi: isolate; background: rgb(255 255 255 / .18); border-radius: 6px; padding: 0 5px; }
 .msg.me { align-self: flex-end; background: var(--accent); color: var(--on-accent); border-end-end-radius: 4px; }
 .msg.ai { align-self: flex-start; background: var(--soft); color: var(--ink); border-end-start-radius: 4px; }
 .msg.ai.plain { color: var(--muted); background: transparent; border: 1px dashed var(--line2); }
@@ -2613,7 +2614,7 @@ a { color: inherit; } button { font: inherit; color: inherit; cursor: pointer; }
     ar: { h1a: "أفضل 10 مهارات", h1b: "تضيفها إلى Claude", sub: "Claude ممتاز. <b>ومع المهارات الصحيحة يصير أفضل بمراحل.</b><br>اضغط على أي مهارة، انسخها وحطها في Claude.",
       work: "للشغل اليومي", build: "لبناء البرمجيات", foot: "يقيّمها Nextfit من GitHub، وتتحدث كل ساعة", home: "كل Nextfit",
       copy: "انسخها إلى Claude", copied: "تم النسخ", pasted: "تم النسخ. الصقه في Claude.", more: "المراجعة الكاملة", without: "Claude بدون المهارة",
-      you: "أنت", claude: "Claude", plus: "Claude + ", note: "مثال كتبه ذكاء Nextfit الاصطناعي من ملف README للمهارة.", soon: "مثال هذه المهارة قيد الكتابة. ارجع خلال ساعة.",
+      you: "أنت", claude: "Claude", plus: "Claude + ", note: "مثال كتبه ذكاء Nextfit الاصطناعي من ملف README للمهارة.", soon: "المثال بالعربي لهذه المهارة قيد الكتابة. ارجع خلال ساعة.",
       how: "كيف نقيّم", howtext: "كل المهارات هنا مقيّمة بأنها تستحق. يبدأ التقييم من 6، ثم: حتى +2 حسب الاعتناء بها (إصدارات، إصلاحات، ردود)، و+1 حسب عدد مستخدميها، و+0.5 إذا كانت تنمو هذا الأسبوع، و+0.5 إذا كانت سهلة الإضافة.",
       kept: "مُعتنى بها", used: "★ {n}", rising: "+{n} هذا الأسبوع", easy: "سهلة الإضافة", empty: "لا شيء هنا بعد.", saved: "تم حفظ الصورة",
       ask: "أضف هذه المهارة إلى Claude ثم أرني كيف أستخدمها: ", img1: "أفضل 10 مهارات", img2: "تضيفها إلى Claude", imgsub: "Claude ممتاز. ومع المهارات الصحيحة يصير أفضل بمراحل.", imgfoot: "أعطِ Claude الرابط وهو يضيف المهارة" }
@@ -2649,10 +2650,11 @@ a { color: inherit; } button { font: inherit; color: inherit; cursor: pointer; }
   function play(x) {
     stop();
     var box = $("s-demo");
-    if (!x.demo || x.demo.none) { box.innerHTML = '<p class="soon">' + esc(t("soon")) + "</p>"; return; }
+    if (!x.demo || x.demo.none || (root.lang === "ar" && !x.demo.ask_ar)) { box.innerHTML = '<p class="soon">' + esc(t("soon")) + "</p>"; return; }
     box.innerHTML = '<div class="chat" id="chat"></div><small class="note">' + esc(t("note")) + "</small>";
     var chat = $("chat"), d = x.demo;
-    var me = document.createElement("div"); me.className = "msg me"; me.textContent = L10(d, "ask"); chat.appendChild(me);
+    var me = document.createElement("div"); me.className = "msg me";
+    me.innerHTML = '<span class="cmd" dir="ltr">' + esc(x.slash) + "</span> " + esc(L10(d, "ask")); chat.appendChild(me);
     // Claude's answer without the skill, then with it, one under the other
     function say(cls, who, full, then) {
       var ai = document.createElement("div"); ai.className = "msg ai " + cls;
