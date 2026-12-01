@@ -614,7 +614,37 @@ with tophub.lock:
     tophub.db().execute("""INSERT OR REPLACE INTO items(id, name, url, topic, verdict, worded_at, card, score, stars, uses, source, sort, kind, licence_kind)
         VALUES ('gh:demo/humanizer', 'demo/humanizer', 'https://github.com/demo/humanizer', 'skills', 'worth', '2026-12-01',
         '{"what": "Rewrites AI text so it reads like a person wrote it.", "who": "Writers"}', 99, 5000, 'content', 'github', 'repo', 'proven', 'open')""")
+    tophub.db().execute("""INSERT OR REPLACE INTO items(id, name, url, topic, verdict, worded_at, card, score, stars, uses, source, sort, kind, licence_kind)
+        VALUES ('gh:demo/resume-app', 'demo/resume-app', 'https://github.com/demo/resume-app', 'skills', 'worth', '2026-12-01',
+        '{"what": "A resume builder website."}', 98, 5000, 'content', 'github', 'repo', 'proven', 'open')""")
     tophub.db().commit()
+# only real skills make the list: a SKILL.md somewhere in the repo
+_has = tophub.has_skill_md
+tophub.has_skill_md = lambda full: full == "demo/humanizer"
+try:
+    assert tophub.check_skills() >= 2
+finally:
+    tophub.has_skill_md = _has
+ids = {x["id"] for v in tophub.top_skills().values() for x in v}
+assert "gh:demo/humanizer" in ids and "gh:demo/resume-app" not in ids
+assert tophub.check_skills() == 0  # checked once, not again for a month
+# a SKILL.md for the app's own developers (.agents/, .claude/) does not make an app a skill; skills/<name>/SKILL.md does
+_fetch, _gj = tophub.fetch, tophub.get_json
+def _no_root(*a, **k): raise OSError("no root SKILL.md")
+tophub.fetch = _no_root
+try:
+    tophub.get_json = lambda *a, **k: {"tree": [{"path": ".agents/skills/release/SKILL.md"}, {"path": "src/app.ts"}]}
+    assert tophub.has_skill_md("demo/app") is False
+    tophub.get_json = lambda *a, **k: {"tree": [{"path": "resources/code-cli-skills/code-mate/SKILL.md"}, {"path": "examples/demo/skills/x/SKILL.md"}, {"path": "cognee/skill.md"}]}
+    assert tophub.has_skill_md("demo/app2") is False
+    tophub.get_json = lambda *a, **k: {"tree": [{"path": "skills/last30days/SKILL.md"}]}
+    assert tophub.has_skill_md("demo/skill") is True
+    tophub.get_json = lambda *a, **k: {"tree": [{"path": "plugins/writer/skills/humanize/SKILL.md"}]}
+    assert tophub.has_skill_md("demo/plugin") is True
+finally:
+    tophub.fetch, tophub.get_json = _fetch, _gj
+# Arabic next to English words gets a space, so lines wrap cleanly
+assert tophub.ar_space("وGPT صدّرهاPDF") == "و GPT صدّرها PDF"
 _ask, _readme = tophub.ask, tophub.gh_readme
 tophub.gh_readme = lambda full: "Removes the tells of AI writing."
 tophub.ask = lambda ep, prompt, effort=None: json.dumps({"items": [{"id": "gh:demo/humanizer", "pov": "writing", "ask": "Make this email sound like me",

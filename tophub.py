@@ -1452,7 +1452,7 @@ def cycle():
     except Exception as e:
         errors.append(f"uses: {e}")
     try:
-        skill_demos(llm_endpoint())  # the examples /skills plays for the highest-rated Claude skills
+        skill_upkeep()  # /skills: which are real skills, and the examples it plays for the best of them
     except Exception as e:
         errors.append(f"skill examples: {e}")
     purge_adult()  # a review can reveal what a description hid
@@ -2301,6 +2301,63 @@ def slash_name(full):
     return "/" + (owner.lower() if n in ("", "skills", "skill", "claude") else n)
 
 
+def has_skill_md(full):
+    """Whether a GitHub repo is a Claude skill people can add: a SKILL.md (the file that makes a folder a skill) at its
+    root or in one of its own folders, like skills/<name>/SKILL.md. Apps keep skills for their own developers in hidden
+    folders (.agents/, .claude/) or deep in their code; those do not count, so a resume site or a chat app is left out."""
+    try:
+        fetch(raw_gh(full, "SKILL.md"), timeout=8)
+        return True
+    except Exception:
+        pass
+    try:
+        tree = get_json(f"https://api.github.com/repos/{full}/git/trees/HEAD?recursive=1", gh_headers(), timeout=20)
+    except urllib.error.HTTPError as e:
+        if e.code in (404, 409, 451):  # gone, empty or blocked: not a skill anyone can add
+            return False
+        raise
+    return any(SKILL_PATH.fullmatch(t.get("path") or "") and (t.get("path") or "").split("/")[0].lower() not in NOT_SKILL_DIRS
+               for t in tree.get("tree") or [] if isinstance(t, dict))
+
+
+# Where a skill repo keeps its skills: skills/<name>/SKILL.md, <name>/SKILL.md, or a plugin's plugins/<p>/skills/<name>/.
+# A SKILL.md deep inside an app's own code (resources/..., examples/..., hidden .agents/) is the app's, not one to add.
+SKILL_PATH = re.compile(r"(?:skills/[^/.][^/]*|[^/.][^/]*|plugins/[^/.][^/]*/skills/[^/.][^/]*)/SKILL\.md")
+NOT_SKILL_DIRS = {"examples", "example", "tests", "test", "docs", "doc", "resources", "src", "fixtures", "node_modules", "vendor", "packages"}
+
+
+def check_skills(limit=60):
+    """Looks for a SKILL.md in the best-rated Claude skills not yet checked (or checked over a month ago), so /skills
+    lists only skills people can really add to Claude."""
+    rows = db().execute("""SELECT id, name, card FROM items WHERE topic='skills' AND verdict='worth' AND worded_at IS NOT NULL
+                           AND id LIKE 'gh:%' ORDER BY score DESC LIMIT 300""").fetchall()
+    month, done = (now() - timedelta(days=30)).strftime("%Y-%m-%d"), 0
+    for r in rows:
+        c = json.loads(r["card"] or "{}")
+        if "skill_ok2" in c and (c.get("skill_ok2_at") or "") >= month:
+            continue
+        if done >= limit:
+            break
+        try:
+            found = has_skill_md(r["name"])
+        except Exception as e:
+            print(f"tophub: SKILL.md check skipped {r['name']} ({type(e).__name__})", flush=True)
+            continue
+        with lock:
+            c = json.loads(db().execute("SELECT card FROM items WHERE id=?", (r["id"],)).fetchone()["card"] or "{}")
+            c["skill_ok2"], c["skill_ok2_at"] = found, now().strftime("%Y-%m-%d")
+            db().execute("UPDATE items SET card=? WHERE id=?", (json.dumps(c, ensure_ascii=False), r["id"]))
+            db().commit()
+        done += 1
+    return done
+
+
+def skill_upkeep():
+    """What /skills needs each hour: which entries are real skills, then the examples for the best of them."""
+    check_skills()
+    skill_demos(llm_endpoint())
+
+
 def skill_pov(name, card):
     """Which part of life or work a skill is for (Jobs & careers for a resume builder): the model's pick, else its words."""
     if card.get("pov") in SKILL_POV_ID:
@@ -2339,8 +2396,8 @@ def top_skills(n=10):
     cand = []
     for r in rows:
         c = json.loads(r["card"] or "{}")
-        if not c.get("what") or re.match(r"awesome", r["name"].partition("/")[2], re.I):
-            continue
+        if not c.get("what") or c.get("skill_ok2") is not True or re.match(r"awesome", r["name"].partition("/")[2], re.I):
+            continue  # only real skills (a SKILL.md), and no "awesome" link lists
         try:
             o = out_item(r)
         except Exception as e:  # one odd row never takes the page down
@@ -2363,7 +2420,8 @@ person what changes when Claude has the skill: one realistic request they would 
 WITHOUT the skill, and the answer WITH the skill. Base the "with" answer only on what the README says the skill does;
 never invent features. Plain words, no hype, no emoji. Keep it short enough to read in 15 seconds.
 Write every field in English, and again in Arabic in the "_ar" fields: simple modern Arabic a Gulf reader finds natural,
-not a word-for-word translation. Keep names, commands and file types (Claude, PDF, /humanizer) in English.
+not a word-for-word translation. Keep names, commands and file types (Claude, PDF, /humanizer) in English, with a space
+between them and any Arabic word or letter ("و GPT", never "وGPT").
 
 Return only JSON: {{"items": [{{
   "id": "<id as given>",
@@ -2378,6 +2436,13 @@ Return only JSON: {{"items": [{{
 Skills:
 {rows}"""
 SKILL_DEMOS_PER_CALL, SKILL_DEMO_CALLS_PER_HOUR = 8, 2
+
+
+def ar_space(text):
+    """A space wherever Arabic touches an English word, number or command ("وGPT" -> "و GPT"): joined, they break
+    apart badly when a line wraps."""
+    text = re.sub(r"([\u0600-\u06FF])(?=[A-Za-z0-9/])", r"\1 ", text or "")
+    return re.sub(r"([A-Za-z0-9])(?=[\u0600-\u06FF])", r"\1 ", text)
 
 
 def skill_demos(ep, calls=SKILL_DEMO_CALLS_PER_HOUR):
@@ -2412,10 +2477,10 @@ def skill_demos(ep, calls=SKILL_DEMO_CALLS_PER_HOUR):
                 c = json.loads(r["card"] or "{}")
                 if g and g.get("ask") and g.get("with"):
                     c["demo"] = {"ask": cap(clean(g.get("ask"), 140)), "without": cap(clean(g.get("without"), 220)),
-                                 "with": cap(clean(g.get("with"), 420)), "ask_ar": clean(g.get("ask_ar"), 160),
-                                 "without_ar": clean(g.get("without_ar"), 260), "with_ar": clean(g.get("with_ar"), 480)}
+                                 "with": cap(clean(g.get("with"), 420)), "ask_ar": ar_space(clean(g.get("ask_ar"), 160)),
+                                 "without_ar": ar_space(clean(g.get("without_ar"), 260)), "with_ar": ar_space(clean(g.get("with_ar"), 480))}
                     if g.get("what_ar"):
-                        c["what_ar"] = clean(g.get("what_ar"), 180)
+                        c["what_ar"] = ar_space(clean(g.get("what_ar"), 180))
                     if g.get("pov") in SKILL_POV_ID:
                         c["pov"] = g["pov"]
                 elif not (c.get("demo") or {}).get("ask"):
@@ -2520,17 +2585,17 @@ a { color: inherit; } button { font: inherit; color: inherit; cursor: pointer; }
 /* a skill opened: the row grows into a card (clip-path from the row's box), then its example plays */
 .scrim { position: fixed; inset: 0; background: rgb(5 8 12 / .55); backdrop-filter: blur(3px); opacity: 0; pointer-events: none; transition: opacity .3s; z-index: 8; }
 .scrim.on { opacity: 1; pointer-events: auto; }
-.sheet { position: fixed; z-index: 9; inset: 10px 10px 10px; margin: auto; max-width: 600px; max-height: 760px; display: none; flex-direction: column; gap: 12px; padding: 18px 16px 14px; border-radius: 20px; background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow); overflow: hidden; }
+.sheet { position: fixed; z-index: 9; inset: 0; margin: auto; width: calc(100% - 20px); max-width: 600px; height: fit-content; max-height: calc(100dvh - 20px); display: none; flex-direction: column; gap: 12px; padding: 18px 16px 14px; border-radius: 20px; background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow); overflow: hidden; }
 .sheet.on { display: flex; }
 .sheet > * { opacity: 0; }
 .sheet.in > * { animation: rise .4s cubic-bezier(.2,.8,.2,1) both; }
 .sheet.in > *:nth-child(2) { animation-delay: .04s; } .sheet.in > *:nth-child(3) { animation-delay: .08s; } .sheet.in > *:nth-child(4) { animation-delay: .12s; }
 .sheet.in > *:nth-child(5) { animation-delay: .16s; } .sheet.in > *:nth-child(6) { animation-delay: .2s; } .sheet.in > *:nth-child(7) { animation-delay: .24s; }
-.ph { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding-inline-end: 34px; }
+.ph { display: grid; grid-template-columns: 52px minmax(0, max-content) auto; justify-content: start; gap: 14px; align-items: center; padding-inline-end: 34px; }
 .ph .av { width: 52px; height: 52px; border-radius: 14px; border: 1px solid var(--line); }
 .ph h2 { margin: 0; font: 500 19px var(--mono); direction: ltr; unicode-bidi: isolate; text-align: start; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ph .full { color: var(--muted); font-size: 12px; direction: ltr; text-align: start; unicode-bidi: plaintext; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.big { display: grid; justify-items: center; line-height: 1; }
+.big { display: grid; justify-items: center; line-height: 1; padding-inline-start: 14px; border-inline-start: 1px solid var(--line); }
 .big b { font-size: 30px; font-weight: 800; letter-spacing: -.04em; color: var(--worth); font-variant-numeric: tabular-nums; }
 .big small { font-size: 11px; color: var(--muted); font-weight: 600; margin-top: 4px; }
 .x { position: absolute; top: 12px; inset-inline-end: 12px; }
@@ -2541,13 +2606,13 @@ a { color: inherit; } button { font: inherit; color: inherit; cursor: pointer; }
 .chip.how { border-style: dashed; background: transparent; color: var(--muted); cursor: pointer; }
 .howtext { margin: -4px 0 0; font-size: 12px; color: var(--muted); display: none; } .howtext.on { display: block; }
 .what { margin: 0; color: var(--ink2); font-size: 14px; text-align: start; unicode-bidi: plaintext; }
-.demo { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; border: 1px solid var(--line); border-radius: 14px; padding: 10px; background: var(--app); }
-.chat { flex: 1; min-height: 120px; overflow: auto; display: flex; flex-direction: column; gap: 8px; }
+.demo { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 8px; border: 1px solid var(--line); border-radius: 14px; padding: 10px; background: var(--app); }
+.chat { min-height: 0; max-height: 320px; overflow: auto; display: flex; flex-direction: column; gap: 8px; direction: ltr; } /* you on the right, Claude on the left, in both languages */
 .msg { max-width: 88%; padding: 8px 12px; border-radius: 14px; font-size: 13.5px; line-height: 1.5; white-space: pre-wrap; animation: pop .35s cubic-bezier(.2,.9,.3,1.2) both; text-align: start; unicode-bidi: plaintext; }
 @keyframes pop { from { opacity: 0; transform: translateY(6px) scale(.97); } }
 .msg .cmd { font: 600 13px var(--mono); unicode-bidi: isolate; background: rgb(255 255 255 / .18); border-radius: 6px; padding: 0 5px; }
-.msg.me { align-self: flex-end; background: var(--accent); color: var(--on-accent); border-end-end-radius: 4px; }
-.msg.ai { align-self: flex-start; background: var(--soft); color: var(--ink); border-end-start-radius: 4px; }
+.msg.me { align-self: flex-end; background: var(--accent); color: var(--on-accent); border-bottom-right-radius: 4px; }
+.msg.ai { align-self: flex-start; background: var(--soft); color: var(--ink); border-bottom-left-radius: 4px; }
 .msg.ai.plain { color: var(--muted); background: transparent; border: 1px dashed var(--line2); }
 .msg.ai.skill { box-shadow: inset 0 0 0 1px rgb(193 95 60 / .45); }
 .msg .who { display: block; font-size: 11px; font-weight: 700; color: var(--muted); margin-bottom: 2px; unicode-bidi: isolate; }
@@ -2571,7 +2636,7 @@ a { color: inherit; } button { font: inherit; color: inherit; cursor: pointer; }
   .hero h1 { font-size: 24px; } .hero p { font-size: 13px; }
   :root[lang="ar"] .hero h1 { font-size: 21px; }
   .row { padding: 6px 6px; gap: 10px; grid-template-columns: 16px 32px minmax(0, 1fr) 58px; } .av { width: 32px; height: 32px; border-radius: 10px; }
-  .sheet { inset: auto 0 0 0; max-height: 92dvh; border-radius: 20px 20px 0 0; padding-bottom: calc(14px + env(safe-area-inset-bottom)); }
+  .sheet { inset: auto 0 0 0; width: 100%; max-height: 92dvh; border-radius: 20px 20px 0 0; padding-bottom: calc(14px + env(safe-area-inset-bottom)); }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 </style></head><body>
@@ -2653,11 +2718,11 @@ a { color: inherit; } button { font: inherit; color: inherit; cursor: pointer; }
     if (!x.demo || x.demo.none || (root.lang === "ar" && !x.demo.ask_ar)) { box.innerHTML = '<p class="soon">' + esc(t("soon")) + "</p>"; return; }
     box.innerHTML = '<div class="chat" id="chat"></div><small class="note">' + esc(t("note")) + "</small>";
     var chat = $("chat"), d = x.demo;
-    var me = document.createElement("div"); me.className = "msg me";
+    var me = document.createElement("div"); me.className = "msg me"; me.dir = root.dir;
     me.innerHTML = '<span class="cmd" dir="ltr">' + esc(x.slash) + "</span> " + esc(L10(d, "ask")); chat.appendChild(me);
     // Claude's answer without the skill, then with it, one under the other
     function say(cls, who, full, then) {
-      var ai = document.createElement("div"); ai.className = "msg ai " + cls;
+      var ai = document.createElement("div"); ai.className = "msg ai " + cls; ai.dir = root.dir;
       ai.innerHTML = '<span class="who">' + esc(who) + '</span><span class="txt"><span class="dots"><i></i><i></i><i></i></span></span>';
       chat.appendChild(ai); chat.scrollTop = chat.scrollHeight;
       var txt = ai.querySelector(".txt"), n = 0, step = Math.max(1, Math.round(full.length / 60));
@@ -2972,6 +3037,7 @@ if __name__ == "__main__":
     setup()
     if sys.argv[1:] == ["serve"]:
         threading.Thread(target=run_forever, daemon=True, name="work").start()
+        threading.Thread(target=skill_upkeep, daemon=True, name="skills").start()  # /skills is filled right after a deploy
         ThreadingHTTPServer(("0.0.0.0", int(os.environ.get("PORT", "8080"))), Handler).serve_forever()
     elif sys.argv[1:] == ["first-briefing"]:  # the admins' own first briefing, now (the ops workflow runs this)
         print(json.dumps(newsletter().first_briefing(), indent=1))
