@@ -272,6 +272,21 @@ svg { flex: none; }
 .cat summary svg { width: 18px; height: 18px; color: var(--muted); }
 .cat summary em { font-style: normal; font-size: 12px; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
 .cat summary .chev { width: 16px; height: 16px; transition: transform .2s; }
+/* The Top 9 skills for Claude (/skills): a badge on the Claude skills row and a card inside that topic */
+.t9 { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px 2px 6px; border-radius: 999px; border: 1px solid rgb(193 95 60 / .45); background: rgb(193 95 60 / .12); color: #E08A68; font-size: 11px; font-weight: 700; text-decoration: none; white-space: nowrap; vertical-align: middle; }
+:root[data-theme="light"] .t9 { color: #A9502F; }
+.t9:hover { border-color: #C15F3C; }
+.t9 svg { width: 12px; height: 12px; color: #C15F3C; }
+.t9row { margin: 1px 0 4px; margin-inline-start: 30px; justify-self: start; font-size: 11.5px; }
+.cat summary .t9 { margin-inline-start: 8px; }
+.cat summary .t9 svg, .t9row svg { width: 12px; height: 12px; color: #C15F3C; transform: none; }
+.t9card { display: flex; align-items: center; gap: 12px; margin: 0 0 10px; padding: 10px 12px; border-radius: 12px; border: 1px solid rgb(193 95 60 / .4); background: linear-gradient(150deg, rgb(193 95 60 / .14), transparent 80%); text-decoration: none; color: var(--ink2); font-size: 13px; line-height: 1.4; }
+.t9card:hover { border-color: #C15F3C; }
+.t9card > svg { flex: none; width: 22px; height: 22px; color: #C15F3C; }
+.t9card b { color: var(--ink); }
+.t9card em { flex: none; margin-inline-start: auto; font-style: normal; font-weight: 700; color: #E08A68; white-space: nowrap; }
+:root[data-theme="light"] .t9card em { color: #A9502F; }
+:root[dir="rtl"] .t9card em i { display: inline-block; transform: scaleX(-1); }
 .cat[open] summary .chev { transform: rotate(180deg); }
 .cat[open] summary { border-bottom: 1px solid var(--line); }
 .cat[open] summary svg:first-child { color: var(--accent-hi); }
@@ -725,7 +740,7 @@ addEventListener("DOMContentLoaded", function () {
       v_worth: "Worth it", v_maybe: "Maybe", v_not: "Not worth it",
       c_high: "High confidence", c_medium: "Medium confidence", c_low: "Low confidence", how_sure: "confidence",
       quick: "Quick card, review coming", clear: "Clear the search",
-      foot: "That's everything here.", how: "How Nextfit judges", rss: "RSS: every new review (not your briefing)", rss_short: "RSS of all reviews", open_data: "Open data", privacy: "Privacy",
+      foot: "That's everything here.", how: "How Nextfit judges", rss: "RSS: every new review (not your briefing)", rss_short: "RSS of all reviews", open_data: "Open data", privacy: "Privacy", t9: "Top 9", t9_card: "<b>Use Claude a lot?</b> The 9 best skills in plain words, one tap to copy into Claude.", t9_go: "See the Top 9",
       looking: "Looking…", looking_far: "Nothing here yet. Looking on GitHub and Hugging Face…", none_found: "Nothing found, here or on GitHub and Hugging Face. Try other words.",
       none_match: "Nothing matches. Try another filter.", offline: "Couldn't reach Nextfit just now. Try again in a minute.", more: "Loading more…",
       back: "Back", results_for: "Results for “{q}”", fit_q: "Does it fit?", best_for: "Best for", setup: "Setup", licence: "Licence",
@@ -772,7 +787,7 @@ addEventListener("DOMContentLoaded", function () {
       v_worth: "يستحق", v_maybe: "ربما", v_not: "لا يستحق",
       c_high: "ثقة عالية", c_medium: "ثقة متوسطة", c_low: "ثقة منخفضة", how_sure: "الثقة",
       quick: "بطاقة سريعة، المراجعة قادمة", clear: "امسح البحث",
-      foot: "هذا كل شيء هنا.", how: "كيف يحكم Nextfit", rss: "RSS: كل المراجعات الجديدة (غير نشرتك)", rss_short: "RSS لكل المراجعات", open_data: "بيانات مفتوحة", privacy: "الخصوصية",
+      foot: "هذا كل شيء هنا.", how: "كيف يحكم Nextfit", rss: "RSS: كل المراجعات الجديدة (غير نشرتك)", rss_short: "RSS لكل المراجعات", open_data: "بيانات مفتوحة", privacy: "الخصوصية", t9: "أفضل 9", t9_card: "<b>تستخدم Claude كثيرًا؟</b> أفضل 9 مهارات بكلام بسيط، وانسخها إلى Claude بضغطة.", t9_go: "شوف أفضل 9",
       looking: "جارٍ البحث…", looking_far: "لا شيء هنا بعد. نبحث في GitHub وHugging Face…", none_found: "لم نجد شيئًا هنا ولا في GitHub وHugging Face. جرّب كلمات أخرى.",
       none_match: "لا نتائج. جرّب فلترًا آخر.", offline: "تعذّر الوصول إلى Nextfit الآن. حاول بعد دقيقة.", more: "جارٍ تحميل المزيد…",
       back: "رجوع", results_for: "نتائج «{q}»", fit_q: "هل يناسبك؟", best_for: "الأنسب لـ", setup: "الإعداد", licence: "الرخصة",
@@ -934,7 +949,8 @@ addEventListener("DOMContentLoaded", function () {
   function nav() {
     if (!ov) return;
     var hot = {}; (ov.featured || []).forEach(function (f) { hot[f.topic] = 1; });  // topics with a project rising this week
-    var item = function (x) { return '<button type="button" class="topic" data-t="' + esc(x.id) + '" aria-current="' + (state.topic === x.id) + '" title="' + esc(x.name) + '">' + ic(x.id) + "<span>" + esc(x.name) + "</span>" + (hot[x.id] ? '<i class="rdot" title="' + esc(t("rising_here")) + '"></i>' : "") + '<em class="cnt">' + k(x.n) + "</em></button>"; };
+    var item = function (x) { return x.id === "skills" ? item0(x) + '<a class="t9 t9row" href="/skills">' + SPARK + esc(t("t9_go")) + "</a>" : item0(x); };
+    var item0 = function (x) { return '<button type="button" class="topic" data-t="' + esc(x.id) + '" aria-current="' + (state.topic === x.id) + '" title="' + esc(x.name) + '">' + ic(x.id) + "<span>" + esc(x.name) + "</span>" + (hot[x.id] ? '<i class="rdot" title="' + esc(t("rising_here")) + '"></i>' : "") + '<em class="cnt">' + k(x.n) + "</em></button>"; };
     var html = item({ id: "all", name: t("everything"), n: ov.total });
     GROUPS.forEach(function (g) {
       var ts = ov.topics.filter(function (x) { return x.lane === g[0]; });
@@ -1002,6 +1018,10 @@ addEventListener("DOMContentLoaded", function () {
       '</b><small class="en" lang="en" dir="auto">' + esc(c.what) + "</small></span>" + vtop(c) +
       '<span class="num"><b>' + starsOf(c) + "</b><small>" + sub + "</small></span></button>";
   }
+  // The Top 9 skills for Claude (/skills), for people who use Claude a lot rather than build with it
+  var SPARK = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2c.5 4.6 2.9 7.5 10 10-7.1 2.5-9.5 5.4-10 10-.5-4.6-2.9-7.5-10-10 7.1-2.5 9.5-5.4 10-10Z" /></svg>';
+  function t9badge() { return '<a class="t9" href="/skills" title="' + esc(t("t9_go")) + '">' + SPARK + esc(t("t9")) + "</a>"; }
+  function t9card() { return '<a class="t9card" href="/skills">' + SPARK + "<span>" + t("t9_card") + '</span><em>' + esc(t("t9_go")) + ' <i>→</i></em></a>'; }
   function foot() { return '<p class="foot">' + t("foot") + ' <a href="#" data-how>' + t("how") + '</a> · <a href="feed.xml">' + t("rss_short") + '</a> · <a href="api/feed">' + t("open_data") + '</a> · <a href="/privacy">' + t("privacy") + "</a></p>"; }
   function focusMode() {
     // anything narrowing the list (a search, a topic, a filter) gives the results the room
@@ -1026,7 +1046,7 @@ addEventListener("DOMContentLoaded", function () {
     $("list").innerHTML = GROUPS.map(function (g) {
       var ts = ov.topics.filter(function (x) { return x.lane === g[0] && x.count > 0; });
       return ts.length ? '<p class="grp cat-grp">' + t(g[1]) + "</p>" + ts.map(function (x) {
-        return '<details class="cat" data-cat="' + esc(x.id) + '"><summary>' + ic(x.id) + "<span>" + esc(tname(x)) + "</span><em>" + k(x.count) + "</em>" + CHEV + '</summary><div class="cat-body"></div></details>';
+        return '<details class="cat" data-cat="' + esc(x.id) + '"><summary>' + ic(x.id) + "<span>" + esc(tname(x)) + (x.id === "skills" ? t9badge() : "") + "</span><em>" + k(x.count) + "</em>" + CHEV + '</summary><div class="cat-body"></div></details>';
       }).join("") : "";
     }).join("") + foot();
     $("list").querySelectorAll("details.cat").forEach(function (d) {
@@ -1038,7 +1058,7 @@ addEventListener("DOMContentLoaded", function () {
         body.innerHTML = '<p class="empty" style="padding:14px 0">' + t("more") + "</p>";
         fetch("api/feed?topic=" + encodeURIComponent(id) + "&per=10&sort=rated", { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : Promise.reject(); }).then(function (x) {
           remember(x.items);
-          body.innerHTML = x.items.map(row).join("") + (x.total > x.items.length ? '<button type="button" class="cat-all" data-all="' + esc(id) + '">' + esc(t("see_all", { n: k(x.total), t: tname(tp) })) + " →</button>" : "");
+          body.innerHTML = (id === "skills" ? t9card() : "") + x.items.map(row).join("") + (x.total > x.items.length ? '<button type="button" class="cat-all" data-all="' + esc(id) + '">' + esc(t("see_all", { n: k(x.total), t: tname(tp) })) + " →</button>" : "");
         }).catch(function () { delete d.dataset.loaded; body.innerHTML = '<p class="empty">' + t("offline") + "</p>"; });
       });
     });
@@ -1055,7 +1075,7 @@ addEventListener("DOMContentLoaded", function () {
     $("l-count").innerHTML = (ov ? (state.q ? t("found", { n: k(total) }) : t("of", { n: k(total), t: k(ov.total) })) + esc(lbl) : "") +
       (state.q ? ' <button type="button" class="qchip" id="qclear" title="' + esc(t("clear")) + '">“' + esc(state.q) + '” ' + ic("x") + "</button>" : "");
     var more = rows.length < total;
-    $("list").innerHTML = (rows.length ? rows.map(row).join("") + (more ? '<p class="empty" id="more">' + t("more") + "</p>" : foot())
+    $("list").innerHTML = (state.topic === "skills" && !state.q ? t9card() : "") + (rows.length ? rows.map(row).join("") + (more ? '<p class="empty" id="more">' + t("more") + "</p>" : foot())
         : '<p class="empty">' + (busy ? t("looking") : looking ? t("looking_far") : state.q ? t("none_found") : t("none_match")) + "</p>");
   }
   function query(p) {
