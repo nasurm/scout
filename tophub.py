@@ -3011,6 +3011,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(200, sitemap(), "application/xml; charset=utf-8", "public, max-age=3600")
             if path == "/feed.xml":
                 return self.send(200, rss(), "application/rss+xml; charset=utf-8", "public, max-age=1800")
+            if path == "/api/skills":  # the Top 10 skills for Claude as data (the homepage tour plays one of their examples)
+                return self.send(200, top_skills(), "application/json; charset=utf-8", "public, max-age=900")
             if path in ("/skills", "/skills/"):
                 return self.send(200, skills_page(), "text/html; charset=utf-8", "public, max-age=900")
             if path == "/ads.txt":

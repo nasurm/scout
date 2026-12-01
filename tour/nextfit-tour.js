@@ -18,7 +18,8 @@
       s3t: "Or just say what you need", s3: "Tap one and watch:", chips: ["a free CRM", "password manager", "website analytics"],
       s4t: "Every tool gets a verdict", s4: "A plain-English review and one of three answers: Worth it, Maybe or Not worth it. Tap it to see why.", s4b: "Open it for me",
       s5t: "The full review", s5: "What it does, who it is for, what it takes to run, and the reason behind the verdict. No README needed.",
-      s6t: "That's Nextfit.", s6: "Want the best new tools that fit you, in one short email a week?", s6b: "Set up my briefing", s6c: "Maybe later",
+      s7t: "Use Claude a lot?", s7: "The 10 best skills to give Claude, rated out of 10, each shown at work. Copy one and drop it into Claude.", s7b: "Open the Top 10", s7n: "Claude + ",
+      s6t: "That's Nextfit.", s6: "Want the best new tools that fit you, in one short email a week?", s6b: "Let's set up your briefing", s6c: "Maybe later",
       next: "Next", step: "{n} of {t}"
     },
     ar: {
@@ -28,7 +29,8 @@
       s3t: "أو قل وش تحتاج", s3: "اضغط واحد وشوف:", chips: ["a free CRM", "password manager", "website analytics"],
       s4t: "كل أداة لها حكم", s4: "مراجعة بكلام بسيط وواحد من ثلاثة أحكام: تستحق، ربما، أو لا تستحق. اضغطها وشوف ليش.", s4b: "افتحها لي",
       s5t: "المراجعة الكاملة", s5: "وش تسوي، لمين، وش تحتاج عشان تشتغل، وسبب الحكم. بدون ما تقرأ README.",
-      s6t: "هذا هو Nextfit.", s6: "تبي أفضل الأدوات الجديدة اللي تناسبك، في إيميل قصير كل أسبوع؟", s6b: "جهّز نشرتي", s6c: "بعدين",
+      s7t: "تستخدم Claude كثير؟", s7: "أفضل 10 مهارات تضيفها إلى Claude، مقيّمة من 10، وكل وحدة تشوفها وهي تشتغل. انسخ وحدة وحطها في Claude.", s7b: "افتح أفضل 10", s7n: "Claude + ",
+      s6t: "هذا هو Nextfit.", s6: "تبي أفضل الأدوات الجديدة اللي تناسبك، في إيميل قصير كل أسبوع؟", s6b: "نجهز نشرتك سوا؟", s6c: "بعدين",
       next: "التالي", step: "{n} من {t}"
     }
   };
@@ -64,6 +66,9 @@
     ":root[dir=rtl] .nt-btn .nt-arr{transform:scaleX(-1)}",
     ".nt-wait{display:inline-flex;align-items:center;gap:8px;margin-top:12px;font-size:12.5px;color:var(--muted,#8C96A8)}.nt-wait i{width:8px;height:8px;border-radius:50%;background:#3FCF8E;animation:nt-ping2 1.4s ease-out infinite}",
     "@keyframes nt-ping2{0%{box-shadow:0 0 0 0 rgb(63 207 142/.6)}100%{box-shadow:0 0 0 10px rgb(63 207 142/0)}}",
+    ".nt-demo{margin-top:10px;display:flex;flex-direction:column;gap:6px;direction:ltr}.nt-demo .m{max-width:92%;padding:7px 10px;border-radius:12px;font-size:12.5px;line-height:1.45;text-align:start;unicode-bidi:plaintext;animation:nt-rise .35s cubic-bezier(.2,.9,.3,1.2) both}",
+    ".nt-demo .me{align-self:flex-end;background:var(--accent,#4F8CFF);color:#fff;border-bottom-right-radius:4px}.nt-demo .ai{align-self:flex-start;background:var(--soft,#1A212E);color:var(--ink,#F5F7FA);border-bottom-left-radius:4px;box-shadow:inset 0 0 0 1px rgb(193 95 60/.45)}",
+    ".nt-demo .cmd{font:600 12px var(--mono,monospace);background:rgb(255 255 255/.2);border-radius:5px;padding:0 4px;unicode-bidi:isolate}.nt-demo .who{display:block;font-size:10.5px;font-weight:700;color:#E08A68;margin-bottom:1px;unicode-bidi:isolate}",
     ".nt-spark{position:fixed;z-index:63;width:8px;height:8px;border-radius:2px;pointer-events:none}",
     "@media (max-width:600px){.nt-card{left:12px!important;right:12px!important;width:auto;top:auto!important;bottom:calc(12px + env(safe-area-inset-bottom))}}",
     "@media (prefers-reduced-motion:reduce){.nt-pill,.nt-pill::before,.nt-orb,.nt-spot,.nt-spot::after,.nt-card,.nt-body>*{animation:none!important;transition:none!important}}"
@@ -110,6 +115,8 @@
       act: function () { var r = document.querySelector("#list .row"); if (r) r.click(); },
       wait: function () { return document.body.classList.contains("viewing") && !!$(".p-top"); } });
     s.push({ target: function () { return $(".p-top"); }, title: "s5t", text: "s5", btn: "next" });
+    s.push({ target: function () { return visible($(".t9row")) ? $(".t9row") : visible($(".cat summary .t9")) ? $(".cat summary .t9") : null; }, soft: true,
+      title: "s7t", text: "s7", skills: true });
     s.push({ title: "s6t", text: "s6", cta: true });
     return s;
   }
@@ -137,12 +144,13 @@
     clearInterval(poll); clearInterval(typing);
     clearTimeout(slow);
     var s = steps[i];
-    if (s.target && !s.target()) { if (i + 1 < steps.length) return go(i + 1); return end("done"); }
+    if (s.target && !s.soft && !s.target()) { if (i + 1 < steps.length) return go(i + 1); return end("done"); }
     at = i; target = s.target ? s.target() : null;
     var n = steps.length;
     var h = '<div class="nt-top"><span class="nt-bar"><i style="width:' + Math.round((i + 1) / n * 100) + '%"></i></span><span class="nt-n">' + esc(t("step").replace("{n}", i + 1).replace("{t}", n)) + '</span><button type="button" class="nt-close" aria-label="' + esc(t("close")) + '">' + ICON.x + "</button></div>";
     h += '<div class="nt-body"><h3>' + esc(t(s.title)) + "</h3><p>" + esc(t(s.text)) + "</p>";
     if (s.chips) h += '<div class="nt-chips">' + t("chips").map(function (c) { return '<button type="button" data-q="' + esc(c) + '">' + esc(c) + "</button>"; }).join("") + "</div>";
+    if (s.skills) h += '<div class="nt-demo" id="nt-demo"></div><div class="nt-acts"><a class="nt-btn p" href="skills">' + esc(t("s7b")) + ICON.arr + '</a><button type="button" class="nt-btn g" data-next>' + esc(t("next")) + "</button></div>";
     if (s.cta) h += '<div class="nt-acts"><a class="nt-btn p" href="account?from=tour">' + esc(t("s6b")) + ICON.arr + '</a><button type="button" class="nt-btn g" data-end>' + esc(t("s6c")) + "</button></div>";
     else if (s.btn) h += '<div class="nt-acts"><button type="button" class="nt-btn p" data-next>' + esc(t(s.btn)) + ICON.arr + "</button></div>";
     if (s.wait && !s.chips) h += '<div class="nt-wait"><i></i>' + esc(root.lang === "ar" ? "بانتظارك…" : "Your turn…") + "</div>";
@@ -151,7 +159,7 @@
     card.querySelector(".nt-close").onclick = function () { end("dismissed"); };
     var nx = card.querySelector("[data-next]"); if (nx) nx.onclick = function () { if (s.act) s.act(); else next(); };
     var en = card.querySelector("[data-end]"); if (en) en.onclick = function () { end("done"); };
-    var ca = card.querySelector(".nt-btn.p[href]"); if (ca) ca.addEventListener("click", function () { remember("done"); });
+    card.querySelectorAll(".nt-btn.p[href]").forEach(function (ca) { ca.addEventListener("click", function () { remember("done"); }); });
     card.querySelectorAll("[data-q]").forEach(function (b) { b.onclick = function () { typeIn(b.dataset.q); }; });
     if (target) { target.scrollIntoView({ block: "center", behavior: reduce ? "auto" : "smooth" }); setTimeout(place, reduce ? 0 : 380); }
     layout();
@@ -163,7 +171,30 @@
         card.querySelector(".nt-body").appendChild(b); b.querySelector("button").onclick = next;
       }, s.chips ? 7000 : 6000);
     }
+    if (s.skills) skillDemo();
     if (s.cta) burst();
+  }
+
+  // the Top 10's best skill with an example in this language, played in the card: the request, then Claude's answer
+  var skillsData = null;
+  function skillDemo() {
+    var box = $("#nt-demo"); if (!box) return;
+    var show = function (d) {
+      var ar = root.lang === "ar", list = (d.work || []).concat(d.build || []);
+      var x = list.filter(function (s) { return s.demo && s.demo.ask && s.demo.with && (!ar || s.demo.ask_ar); })[0];
+      if (!x || !$("#nt-demo")) return;
+      var ask = ar ? x.demo.ask_ar : x.demo.ask, ans = (ar ? x.demo.with_ar : x.demo.with) || "";
+      if (ans.length > 170) ans = ans.slice(0, ans.lastIndexOf(" ", 168)) + "…";
+      box.innerHTML = '<div class="m me" dir="' + root.dir + '"><span class="cmd" dir="ltr">' + esc(x.slash) + "</span> " + esc(ask) + "</div>";
+      setTimeout(function () {
+        if (!$("#nt-demo")) return;
+        var ai = el("div", "m ai"); ai.dir = root.dir; ai.innerHTML = '<span class="who">' + esc(t("s7n") + x.slash) + '</span><span class="txt"></span>'; box.appendChild(ai);
+        var txt = ai.querySelector(".txt"), n = 0, step = Math.max(1, Math.round(ans.length / 50));
+        var tick = setInterval(function () { n = Math.min(ans.length, n + step); txt.textContent = ans.slice(0, n); layout(); if (n >= ans.length) clearInterval(tick); }, reduce ? 0 : 22);
+      }, reduce ? 0 : 500);
+    };
+    if (skillsData) return show(skillsData);
+    fetch("api/skills").then(function (r) { return r.ok ? r.json() : null; }).then(function (d) { if (d) { skillsData = d; show(d); } }).catch(function () {});
   }
   function next() { if (at + 1 < steps.length) go(at + 1); else end("done"); }
 
