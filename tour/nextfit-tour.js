@@ -48,6 +48,7 @@
     ".nt-pill.in{animation:nt-in .6s cubic-bezier(.2,1.4,.4,1) both,nt-bob 4s ease-in-out .6s infinite}",
     "@keyframes nt-in{from{opacity:0;transform:translateY(24px) scale(.6)}}@keyframes nt-bob{50%{transform:translateY(-4px)}}",
     "@keyframes nt-ping{70%{box-shadow:0 0 0 12px rgb(79 140 255/0)}100%{box-shadow:0 0 0 0 rgb(79 140 255/0)}}",
+    "body.nt-on .hero3d-wrap,body.nt-on .hero3d-wrap *{pointer-events:none!important}",
     ".nt-spot{position:fixed;z-index:61;pointer-events:none;border-radius:14px;box-shadow:0 0 0 200vmax rgb(5 8 12/.62);transition:top .5s cubic-bezier(.2,.85,.25,1),left .5s cubic-bezier(.2,.85,.25,1),width .5s cubic-bezier(.2,.85,.25,1),height .5s cubic-bezier(.2,.85,.25,1),opacity .35s}",
     ".nt-spot::after{content:'';position:absolute;inset:-3px;border-radius:inherit;border:2px solid #4F8CFF;box-shadow:0 0 24px rgb(79 140 255/.55);animation:nt-glow 1.8s ease-in-out infinite}",
     "@keyframes nt-glow{50%{opacity:.45}}",
@@ -130,6 +131,7 @@
 
   function start() {
     steps = build();
+    document.body.classList.add("nt-on");  // while the tour runs, the 3D map ignores the mouse: no hover effects under the pointer
     spot = el("div", "nt-spot"); spot.style.opacity = "0"; document.body.appendChild(spot);
     card = el("div", "nt-card"); card.setAttribute("role", "dialog"); card.setAttribute("aria-live", "polite");
     document.body.appendChild(card);
@@ -258,6 +260,7 @@
 
   function onKey(e) { if (e.key === "Escape") end("dismissed"); }
   function end(how) {
+    document.body.classList.remove("nt-on");
     remember(how); clearInterval(poll); clearInterval(typing); clearInterval(follow); clearTimeout(slow);
     removeEventListener("resize", place); removeEventListener("scroll", place, true); document.removeEventListener("keydown", onKey);
     if (spot) { spot.style.opacity = "0"; setTimeout(function () { if (spot) spot.remove(); spot = null; }, 400); }

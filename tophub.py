@@ -2574,9 +2574,10 @@ a { color: inherit; } button { font: inherit; color: inherit; cursor: pointer; }
 .tools .ibtn { width: 32px; height: 32px; border-radius: 10px; }
 .tools .ibtn svg { width: 16px; height: 16px; }
 .tools .sep { width: 1px; height: 18px; background: var(--line); margin: 0 2px; }
-#lang { font: 500 15px/1 "IBM Plex Sans Arabic", var(--font); padding-bottom: 3px; }
-:root[lang="ar"] #lang { font: 700 11.5px/1 "Manrope", var(--font); letter-spacing: .04em; padding-bottom: 0; }
-#theme .i-sun, :root[data-theme="light"] #theme .i-moon { display: none; } :root[data-theme="light"] #theme .i-sun { display: grid; }
+#lang { font: 500 15px/1 "IBM Plex Sans Arabic", var(--font); padding: 0 0 3px; }
+:root[lang="ar"] #lang { font: 700 11.5px/1 "Manrope", var(--font); letter-spacing: .04em; padding: 0; }
+@media (max-width: 520px) { .tools .ibtn { width: 36px; height: 36px; } }
+#theme .i-moon, :root[data-theme="light"] #theme .i-sun { display: none; } :root[data-theme="light"] #theme .i-moon { display: grid; }
 /* the title, as the main page's hero */
 .hero h1 { margin: 0; font-size: 30px; line-height: 1.12; font-weight: 800; letter-spacing: -.035em; }
 .hero h1 span + span { color: var(--accent); }
@@ -2674,9 +2675,10 @@ a { color: inherit; } button { font: inherit; color: inherit; cursor: pointer; }
   <header class="top">
     <a class="logo" href="/" aria-label="Nextfit"><img class="wm-dark" src="/brand/logo-dark.png" alt="Nextfit"><img class="wm-light" src="/brand/logo-light.png" alt=""></a>
     <div class="tools">
-      <button class="ibtn" id="share" type="button" aria-label="Share"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v13"/><path d="m16 6-4-4-4 4"/><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/></svg></button>
-      <span class="sep" aria-hidden="true"></span><button class="ibtn" id="theme" type="button" aria-label="Light or dark"><span class="i-moon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg></span><span class="i-sun"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg></span></button>
       <button class="ibtn" id="lang" type="button" aria-label="العربية / English">ع</button>
+      <button class="ibtn" id="theme" type="button" aria-label="Light or dark"><span class="i-moon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg></span><span class="i-sun"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg></span></button>
+      <span class="sep" aria-hidden="true"></span>
+      <button class="ibtn" id="share" type="button" aria-label="Share"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v13"/><path d="m16 6-4-4-4 4"/><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/></svg></button>
     </div>
   </header>
   <section class="hero"><h1><span data-t="h1a">Top 10 skills</span> <span data-t="h1b">for Claude</span></h1><p data-t="sub" data-html></p></section>
