@@ -93,6 +93,13 @@
     pill.type = "button";
     document.body.appendChild(pill);
     requestAnimationFrame(function () { pill.classList.add("in"); });
+    // never beside the site's own briefing invite: the pill steps aside while it is up, and comes back once it is answered
+    var inv = document.getElementById("invite");
+    if (inv) {
+      var sync = function () { if (!pill) return mo.disconnect(); pill.style.display = inv.hidden ? "" : "none"; if (inv.hidden) { pill.classList.remove("in"); void pill.offsetWidth; pill.classList.add("in"); } };
+      var mo = new MutationObserver(sync); mo.observe(inv, { attributes: true, attributeFilter: ["hidden"] });
+      if (!inv.hidden) pill.style.display = "none";
+    }
     pill.addEventListener("click", function (e) {
       if (e.target.closest(".nt-x")) { remember("dismissed"); vanish(pill); return; }
       start();
@@ -226,9 +233,11 @@
       }
       if (innerWidth <= 600) return;  // the stylesheet floats it at the bottom
       var cw = card.offsetWidth, ch = card.offsetHeight, top, left;
-      if (r && r.width) {
-        top = r.bottom + 16 + ch < innerHeight ? r.bottom + 16 : Math.max(12, r.top - 16 - ch);
+      if (r && r.width && (r.bottom + 16 + ch < innerHeight || r.top - 16 - ch > 12)) {
+        top = r.bottom + 16 + ch < innerHeight ? r.bottom + 16 : r.top - 16 - ch;
         left = Math.min(innerWidth - cw - 12, Math.max(12, (root.dir === "rtl" ? r.right - cw : r.left)));
+      } else if (r && r.width) {
+        top = innerHeight - ch - 24; left = root.dir === "rtl" ? 24 : innerWidth - cw - 24;
       } else { top = (innerHeight - ch) / 2; left = (innerWidth - cw) / 2; }
       card.style.top = top + "px"; card.style.left = left + "px";
     })();
