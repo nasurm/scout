@@ -144,7 +144,7 @@ def setup():
             if "briefing_id" not in {r["name"] for r in hub.db().execute(f"PRAGMA table_info({table})")}:
                 hub.db().execute(f"ALTER TABLE {table} ADD COLUMN briefing_id INTEGER")
         have = {r["name"] for r in hub.db().execute("PRAGMA table_info(subscribers)")}
-        for col in FIT_PREFS:  # what fits their work (added later): sources, setup, licence
+        for col in (*FIT_PREFS, "uses"):  # what fits their work (added later): sources, setup, licence, use cases
             if col not in have:
                 hub.db().execute(f"ALTER TABLE subscribers ADD COLUMN {col} TEXT")
         hub.db().execute("CREATE INDEX IF NOT EXISTS events_kind_sub ON events(subscriber_id, kind, at)")
@@ -330,6 +330,8 @@ def clean_prefs(p):
         out["interests"] = [t for t in dict.fromkeys(p["interests"]) if t in hub.TOPIC][:12]
     if p.get("level") in LEVELS:
         out["level"] = p["level"]
+    if isinstance(p.get("uses"), list):
+        out["uses"] = [u for u in dict.fromkeys(p["uses"]) if u in hub.USE][:8]
     if "newsletter" in p:
         out["newsletter"] = bool(p["newsletter"])
     if p.get("frequency") in FREQ_DAYS:
@@ -383,6 +385,8 @@ def apply_prefs(sid, prefs, actor_event=True):
         sets.append("interests=?"); args.append(json.dumps(prefs["interests"]))
     if "level" in prefs:
         sets.append("level=?"); args.append(prefs["level"])
+    if "uses" in prefs:
+        sets.append("uses=?"); args.append(json.dumps(prefs["uses"]))
     for k in FIT_PREFS:
         if k in prefs:
             sets.append(f"{k}=?"); args.append(prefs[k])
@@ -402,8 +406,8 @@ def apply_prefs(sid, prefs, actor_event=True):
             event("unsubscribe", sid)
     db().execute(f"UPDATE subscribers SET {', '.join(sets)} WHERE id=?", args + [sid])
     if actor_event:
-        before = {"persona": s["persona"], "interests": json.loads(s["interests"] or "[]"), "level": s["level"], **{k: pref(s, k) for k in FIT_PREFS}}
-        changed = {k: {"from": before[k], "to": prefs[k]} for k in ("persona", "interests", "level", *FIT_PREFS) if k in prefs and prefs[k] != before[k]}
+        before = {"persona": s["persona"], "interests": json.loads(s["interests"] or "[]"), "level": s["level"], "uses": uses_of(s), **{k: pref(s, k) for k in FIT_PREFS}}
+        changed = {k: {"from": before[k], "to": prefs[k]} for k in ("persona", "interests", "level", "uses", *FIT_PREFS) if k in prefs and prefs[k] != before[k]}
         if changed:
             event("prefs", sid, detail=changed)
 
@@ -489,9 +493,17 @@ def verify_code(email, code):
     return s["id"], new
 
 
+def uses_of(s):
+    """The use cases a subscriber said their team wants AI for ([] when never asked)."""
+    try:
+        return [u for u in json.loads(s["uses"] or "[]") if u in hub.USE]
+    except (IndexError, KeyError, ValueError, TypeError):
+        return []
+
+
 def public_sub(s):
     """The subscriber's own view of their account."""
-    return {"email": s["email"], "persona": s["persona"], "interests": json.loads(s["interests"] or "[]"), "level": s["level"],
+    return {"email": s["email"], "persona": s["persona"], "interests": json.loads(s["interests"] or "[]"), "level": s["level"], "uses": uses_of(s),
             "sources": pref(s, "sources"), "setup": pref(s, "setup"), "licence": pref(s, "licence"),
             "newsletter": bool(s["newsletter"]), "frequency": s["frequency"], "since": (s["confirmed_at"] or "")[:10],
             "subscribed_at": s["subscribed_at"], "unsubscribed_at": s["unsubscribed_at"]}
@@ -636,9 +648,14 @@ def relevance(s, r, it, tastes):
     if not interests and lean and tp not in lean and tp not in growing:
         return None
     score = (r["score"] or 0) + leaning(s["persona"], tp)
+    if set(uses_of(s)) & set(it.get("uses") or []):
+        score += USE_BONUS
     score += PERSONA_EFFORT.get(s["persona"] or "", {}).get(it["effort"], 0)
     score += by_topic.get(tp, 0) + by_effort.get(it["effort"], 0)
     return round(score, 3)
+
+
+USE_BONUS = 1000  # what their team wants AI for outranks everything else that fits them
 
 
 def pick_for(s, pool=None, at=None):
@@ -669,6 +686,7 @@ def pick_for(s, pool=None, at=None):
         fam = family(it)
         it["_variants"] = [v["name"] for v in variants[fam] if v["id"] != it["id"]]
         it["_why"] = "growing" if it["topic"] in tastes[3] else "declared" if it["topic"] in interests else "persona"
+        it["_use"] = next((u for u in it.get("uses") or [] if u in uses_of(s)), None)
     return picks
 
 
@@ -756,7 +774,7 @@ SETUP_CHIP = {"easy": "Quick setup", "medium": "Some setup", "hard": "Serious se
 SETUP_WHY = {"easy": "sets up in minutes", "medium": "needs only some setup"}
 TUNE_SETUP = {"any": "Any setup", "some": "Easy or moderate setups", "quick": "Quick setups only"}
 TUNE_SOURCES = {"both": "GitHub + Hugging Face", "github": "Open-source projects (GitHub)", "huggingface": "AI models & datasets (Hugging Face)"}
-TUNE_LICENCE = {"any": "Any licence", "commercial": "Free for commercial use"}
+TUNE_LICENCE = {"any": "Any use", "commercial": "Allowed at work"}
 
 
 def topic_names(ids, n=2):
@@ -775,6 +793,8 @@ def why_line(s, it):
         fit.append(f"follows your recent interest in {hub.TOPIC[it['topic']][2]}")
     elif s["persona"] in PERSONA_ONE and s["persona"][:6] not in who.lower():  # not when "built for" already says it
         fit.append(f"suits {PERSONA_ONE[s['persona']]}")
+    if it.get("_use") in hub.USE:
+        fit.insert(0, f"fits your team's {hub.USE[it['_use']][1].lower()} work".replace("software development work", "software work"))
     if pref(s, "setup") != "any" and it.get("effort") in SETUP_WHY:
         fit.append(SETUP_WHY[it["effort"]])
     out = f"Built for {who[0].lower() + who[1:]}." if who else ""
@@ -824,15 +844,15 @@ def render(s, picks, bid, sample=False):
         return it["name"].split("/", 1)[-1]
 
     def chips_of(it):
-        out = []
+        out = [hub.USE[u][1] for u in (it.get("uses") or [])[:1] if u in hub.USE]  # what a team would use it for
         if show_setup and it.get("effort") in SETUP_CHIP:
             out.append(SETUP_CHIP[it["effort"]])
         if commercial and it.get("licence_kind") == "open":
-            out.append("Free for commercial use")
+            out.append("Allowed at work")
         return out
 
     def chip(txt):
-        free = txt.startswith("Free")
+        free = txt == "Allowed at work"
         return (f'<span style="display:inline-block;font-size:11.5px;font-weight:700;color:{green if free else ink2};background:{greenbg if free else bg};'
                 f'border-radius:999px;padding:3px 9px;margin:0 6px 0 0;white-space:nowrap">{e(txt)}</span>')
 
@@ -1274,6 +1294,26 @@ def admin_change(admin, sid, action, value=None):
     return True
 
 
+def ai_view():
+    """The AI settings for the admin page: never the key, only whether one is saved and its last four characters."""
+    st, day = hub.ai_settings(), hub.now().strftime("%Y-%m-%d")
+    calls = {}
+    for r in hub.db().execute("SELECT k, v FROM meta WHERE k LIKE ?", (f"ai_calls:{day}:%",)):
+        _, _, side, kind, ok = r["k"].split(":")  # ai_calls:<day>:<admin|server>:<provider>:<ok|fail>
+        calls.setdefault(f"{side}:{kind}", {"ok": 0, "fail": 0})[ok] = int(r["v"] or 0)
+    srv = hub.server_endpoint()
+    try:
+        last = json.loads(hub.meta("ai_last_error") or "null")
+    except Exception:
+        last = None
+    return {"provider": st.get("provider") or "", "model": st.get("model") or "", "per_day": st.get("per_day"),
+            "key_set": bool(st.get("key")), "key_ok": bool(st.get("key")) and hub.unseal(st.get("key")) is not None, "hint": st.get("hint") or "",
+            "providers": {k: {"label": v["label"], "models": [{"id": m, "label": lab} for m, lab in v["models"]]} for k, v in hub.PROVIDERS.items()},
+            "server": {"kind": srv[0], "model": srv[3]} if srv else None, "server_per_day": hub.WORDS_PER_DAY,
+            "per_day_now": hub.words_per_day(), "reviews_today": hub.words_today(), "calls_today": calls, "last_error": last,
+            "day_max": hub.AI_DAY_MAX}
+
+
 def admin_emails():
     return {e.strip().lower() for e in os.environ.get("NEXTFIT_ADMIN_EMAILS", "").split(",") if e.strip()}
 
@@ -1482,7 +1522,7 @@ def get(h, path, params):
     s = session(h)
     if path == "/api/me":
         out = {"signed_in": bool(s), "sign_in": sign_in_open(), "dev": DEV and not mail_via(), "topics": topics_out(),
-               "personas": PERSONAS, "persona_topics": PERSONA_TOPICS, "persona_defaults": PERSONA_DEFAULTS, "levels": LEVELS, "sources": SOURCES, "setups": SETUPS, "licences": LICENCES, "frequencies": list(FREQ_DAYS), "reasons": REASONS, "unsub_reasons": UNSUB_REASONS,
+               "personas": PERSONAS, "persona_topics": PERSONA_TOPICS, "persona_defaults": PERSONA_DEFAULTS, "levels": LEVELS, "sources": SOURCES, "setups": SETUPS, "licences": LICENCES, "uses": [{"id": u[0], "label": u[1], "ar": u[2], "blurb": u[3]} for u in hub.USES], "frequencies": list(FREQ_DAYS), "reasons": REASONS, "unsub_reasons": UNSUB_REASONS,
                "track": bool(s) or bool(arrival(h))}
         if s:
             out["me"] = public_sub(s)
@@ -1516,6 +1556,8 @@ def get(h, path, params):
         if path == "/api/admin/log":
             rows = db().execute("SELECT * FROM admin_log ORDER BY id DESC LIMIT 200").fetchall()
             return rep.send(200, {"items": [dict(r) for r in rows]})
+        if path == "/api/admin/ai":
+            return rep.send(200, ai_view())
     return rep.send(404, {"error": "not found"})
 
 
@@ -1614,6 +1656,35 @@ def post(h, path, params, addr):
             return admit("sign_in") if ok else rep.send(400, {"error": "code"})
         if st != "ok":
             return rep.send(403, {"error": "forbidden"})
+        if path == "/api/admin/ai":  # the AI provider, its key (sealed, never sent back) and the daily review limit
+            key = str(data.get("key") or "").strip()
+            if key and (len(key) < 20 or len(key) > 300 or not re.fullmatch(r"[!-~]+", key)):
+                return rep.send(400, {"error": "key"})
+            try:
+                per_day = int(data["per_day"]) if data.get("per_day") not in (None, "") else None
+            except (TypeError, ValueError):
+                return rep.send(400, {"error": "per_day"})
+            with hub.lock:
+                hub.set_ai_settings(provider=data.get("provider"), model=data.get("model"), per_day=per_day,
+                                    key=key or None, clear_key=bool(data.get("clear_key")))
+                what = ["provider", "model", "per_day"] + (["new key"] if key else []) + (["key removed"] if data.get("clear_key") else [])
+                db().execute("INSERT INTO admin_log(at, admin, action, detail) VALUES(?,?,?,?)", (now_iso(), s["email"], "ai_settings", ", ".join(what)))
+                db().commit()
+            return rep.send(200, {"ok": True, **ai_view()})
+        if path == "/api/admin/ai/test":  # one tiny call with the admin's own key, no fallback, so a bad key shows
+            if limited("aitest:" + s["email"], 10, 600):
+                return rep.send(429, {"error": "slow_down"})
+            ep = hub.admin_endpoint()
+            if not ep:
+                return rep.send(400, {"ok": False, "error": "No provider or key saved yet."})
+            try:
+                text = hub.ask(ep, 'Reply with only this JSON: {"ok": true}', effort="low")
+                return rep.send(200, {"ok": '"ok"' in text, "model": ep[3]})
+            except urllib.error.HTTPError as e:
+                return rep.send(200, {"ok": False, "error": f"The provider answered {e.code}" + (": check the key" if e.code in (401, 403) else
+                                      ": out of credit or rate-limited" if e.code in (402, 429) else "")})
+            except Exception as e:
+                return rep.send(200, {"ok": False, "error": type(e).__name__})
         if path == "/api/admin/subscriber":
             ok = admin_change(s["email"], int(data.get("id") or 0), data.get("action"), data.get("value"))
             return rep.send(200 if ok else 400, {"ok": ok})

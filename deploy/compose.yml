@@ -31,6 +31,7 @@ services:
       RESEND_API_KEY: "${RESEND_API_KEY:-}"
       EMAIL_FROM: "${EMAIL_FROM:-}"
       EMAIL_REPLY_TO: "${EMAIL_REPLY_TO:-}"  # optional: where a reply to a briefing goes
+      NEXTFIT_KEY_SECRET: "${NEXTFIT_KEY_SECRET:-}"  # optional: seals the admin's AI key (else a random one in /data/ai-key.secret)
       GMAIL_USER: "${GMAIL_USER:-}"
       GMAIL_APP_PASSWORD: "${GMAIL_APP_PASSWORD:-}"
       NEXTFIT_ADMIN_EMAILS: "${NEXTFIT_ADMIN_EMAILS:-}"

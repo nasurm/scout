@@ -284,7 +284,7 @@ assert pe["setup"] == {"from": "quick", "to": "some"} and pe["sources"] == {"fro
 fpicks = nl.pick_for(nl.subscriber(fid))[:3]
 subj, body, text, hdrs = nl.render(nl.subscriber(fid), fpicks, 5)
 assert "Your 3 picks this week" in body and "In this issue" in body and "Tuned to you" in body and "/account" in body
-assert "Why this one:" in body and "Suits a developer" in body and "Free for commercial use" in body and "Quick setup" in body
+assert "Why this one:" in body and "Suits a developer" in body and "Allowed at work" in body and "Quick setup" in body
 assert "Easy or moderate setups" in body and "Why it may matter" not in body
 assert "In this issue:" in text and "Why this one:" in text and "Tuned to you:" in text and "Unsubscribe:" in text
 assert "List-Unsubscribe" in hdrs and "this week" in subj and len(subj) < 70, subj
@@ -531,5 +531,60 @@ tophub.gh_readme = _readme
 calls.clear()
 stub({})
 assert tophub.feed({"q": "ci/cd", "per": "1"})["items"] == [] and not calls
+# ---------- the admin's AI provider: the key sealed, the server's setup as the fallback ----------
+tok = tophub.seal("sk-ant-test-1234567890abcd")
+assert tok.startswith("v1.") and "1234567890" not in tok and tophub.unseal(tok) == "sk-ant-test-1234567890abcd"
+assert tophub.unseal(tok[:-4] + "AAAA") is None and tophub.unseal("junk") is None  # altered or not ours: nothing
+os.environ.pop("GEMINI_API_KEY", None); os.environ.pop("TOPHUB_LLM_KEY", None)
+os.environ["OLLAMA_URL"] = "http://127.0.0.1:9"  # no local model either
+assert tophub.llm_endpoint() is None
+tophub.set_ai_settings(provider="claude", model="claude-haiku-5-5", per_day=200, key="sk-ant-test-1234567890abcd")
+st = tophub.ai_settings()
+assert st["hint"] == "abcd" and "sk-ant" not in json.dumps(st) and tophub.words_per_day() == 200 and tophub.words_per_hour() == 10
+os.environ["GEMINI_API_KEY"] = "g-key"
+eps = tophub.llm_endpoint()
+assert [e[0] for e in eps] == ["claude", "gemini"] and eps[0][3] == "claude-haiku-5-5"
+sent = []
+def _claude_ok(url, headers=None, data=None, timeout=20, method=None):
+    sent.append((url, headers, json.loads(data) if data else None))
+    if "anthropic" in url:
+        return json.dumps({"content": [{"type": "text", "text": '{"ok": true}'}], "stop_reason": "end_turn"}).encode()
+    raise AssertionError(url)
+tophub.fetch = _claude_ok
+assert tophub.ask(eps, "hi") == '{"ok": true}' and len(sent) == 1
+u, h, body = sent[0]
+assert u == "https://api.anthropic.com/v1/messages" and h["x-api-key"].startswith("sk-ant") and h["anthropic-version"] == "2023-06-01"
+assert body["model"] == "claude-haiku-5-5" and "fallbacks" not in body and "temperature" not in body
+def _claude_down(url, headers=None, data=None, timeout=20, method=None):
+    if "anthropic" in url:
+        raise http_error(url, 401)
+    return json.dumps({"candidates": [{"content": {"parts": [{"text": '{"from": "gemini"}'}]}}]}).encode()
+tophub.fetch = _claude_down
+assert tophub.ask(eps, "hi") == '{"from": "gemini"}'  # a bad key: the server's setup answers instead
+assert json.loads(tophub.meta("ai_last_error"))["who"] == "admin:claude"
+tophub.set_ai_settings(model="claude-opus-5-5")
+tophub.fetch = _claude_ok; sent.clear()
+tophub.ask(tophub.llm_endpoint(), "hi")
+assert sent[0][2]["fallbacks"] == "default" and sent[0][1]["anthropic-beta"] == "server-side-fallback-2026-07-01"
+tophub.set_ai_settings(provider="", clear_key=True, per_day=1000)
+assert tophub.admin_endpoint() is None and "key" not in tophub.ai_settings()
+os.environ.pop("GEMINI_API_KEY", None)
 tophub.fetch = _real_fetch
+
+# ---------- use cases: tagged from words, filtered, and their own pages ----------
+r = {"name": "acme/helpdesk", "about": "Open-source help desk with live chat and support tickets", "tags": "helpdesk", "task": None, "topic": "biz"}
+assert tophub.uses_of(r)[0] == "support"
+assert tophub.uses_of(r, {"uses": ["data", "bogus"]}) == ["data"]  # the model's pick wins; unknown ids are dropped
+assert tophub.uses_of({"name": "x/y", "about": "", "tags": "", "task": None, "topic": "security"}) == ["security"]
+with tophub.lock:
+    tophub.upsert({**tophub.gh_row(repo("helpdesk", owner="acme", desc="Open-source help desk with live chat and support tickets", stargazers_count=500), "biz", "proven")}, tophub.iso(tophub.now()))
+    tophub.db().commit()
+assert "support" in tophub.db().execute("SELECT uses FROM items WHERE id='gh:acme/helpdesk'").fetchone()["uses"]
+assert any(i["name"] == "acme/helpdesk" for i in tophub.feed({"use": "support"})["items"])
+assert not any(i["name"] == "acme/helpdesk" for i in tophub.feed({"use": "security"})["items"])
+assert "Customer service" in tophub.topic_page(None, "support") and "/u/support" in tophub.sitemap()
+assert any(u["id"] == "support" and u["count"] >= 1 for u in tophub.overview()["uses"])
+
+# a subscriber's use cases: kept, shown, and matching projects first
+assert nl.clean_prefs({"uses": ["support", "nope", "support"]}) == {"uses": ["support"]}
 print("ok")

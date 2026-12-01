@@ -238,16 +238,17 @@ addEventListener("DOMContentLoaded", function () {
       rec: "Recommended", rec_for: "Recommended for you", more_topics: "More topics", rec_is: "Recommended for you: {v}",
       p_fit_vibecoder: "We suggest quick setups, so things just work. Change anything.",
       p_fit_developer: "No filters suggested: you can handle any setup. Narrow it if you like.",
-      p_fit_founder: "We suggest licences you can use commercially, and nothing heavy to install. Change anything.",
+      p_fit_founder: "We suggest tools you may use at work, and nothing heavy to install. Change anything.",
       p_fit_explorer: "We suggest quick setups, so you can try things right away. Change anything.",
       q_level: "How should we explain things?", p_level: "The review and verdict stay the same; only the detail changes.",
       simple: "Simple", simple_d: "What it is, who it's for and the verdict. No jargon.",
       practical: "Practical", practical_d: "Plus the setup effort, what it changes and a command to try.",
       technical: "Technical", technical_d: "Plus the technical fit, licence, confidence and full commands.",
-      q_fit: "What fits your work?", p_fit: "Three quick choices to filter what we send you.",
+      q_fit: "What fits your work?", p_fit: "A few quick choices to shape what we send you.",
+      f_uses: "What does your team want AI for?", h_uses: "Pick any. Matching projects come first in your briefing.",
       f_sources: "Sources", src_both: "Both", src_github: "Open source", src_huggingface: "AI models", h_sources: "Open source: GitHub projects. AI models: Hugging Face models and datasets.",
       f_setup: "Setup", set_any: "Any", set_some: "Moderate", set_quick: "Quick only", h_setup: "Quick only: running in minutes. Moderate: nothing heavy to install.",
-      f_licence: "Licence", lic_any: "Any", lic_commercial: "Commercial use OK", h_licence: "Only licences that let you use it in a paid product.",
+      f_licence: "Is it for work?", lic_any: "No, just trying", lic_commercial: "Yes, for work", lic_work: "For work", h_licence: "For work, we skip projects you aren't allowed to use in a business.",
       fit_row: "Fits your work", fit_default: "No filters",
       q_email: "Your briefing", p_email: "A short email with the few new projects worth trying. We do the reading.",
       perk1: "Only new projects a full review rated Worth it. No ads.", perk2: "Your topics, at your level. Mark one “Not relevant” and you get fewer like it.",
@@ -296,16 +297,17 @@ addEventListener("DOMContentLoaded", function () {
       rec: "مقترح", rec_for: "مقترح لك", more_topics: "مواضيع أخرى", rec_is: "المقترح لك: {v}",
       p_fit_vibecoder: "نقترح الإعداد السريع ليعمل كل شيء مباشرة. غيّر ما شئت.",
       p_fit_developer: "لا نقترح تصفية: تستطيع التعامل مع أي إعداد. ضيّقها إن شئت.",
-      p_fit_founder: "نقترح رخصًا تسمح بالاستخدام التجاري، ودون تثبيت ثقيل. غيّر ما شئت.",
+      p_fit_founder: "نقترح أدوات يُسمح باستخدامها في العمل، ودون تثبيت ثقيل. غيّر ما شئت.",
       p_fit_explorer: "نقترح الإعداد السريع لتجرّب الأشياء فورًا. غيّر ما شئت.",
       q_level: "كيف نشرح لك؟", p_level: "المراجعة والحكم لا يتغيران؛ يتغير مقدار التفاصيل فقط.",
       simple: "مبسّط", simple_d: "ما هو، ولمن، والحكم. دون مصطلحات.",
       practical: "عملي", practical_d: "ومعه جهد الإعداد، وما يغيّره، وأمر لتجربته.",
       technical: "تقني", technical_d: "ومعه الملاءمة التقنية والرخصة والثقة والأوامر كاملة.",
-      q_fit: "ما الذي يناسب عملك؟", p_fit: "ثلاثة خيارات سريعة لتصفية ما نرسله لك.",
+      q_fit: "ما الذي يناسب عملك؟", p_fit: "خيارات سريعة تحدد ما نرسله لك.",
+      f_uses: "لماذا يريد فريقك الذكاء الاصطناعي؟", h_uses: "اختر ما شئت. المشاريع المطابقة تأتي أولًا في نشرتك.",
       f_sources: "المصادر", src_both: "الاثنان", src_github: "مفتوحة المصدر", src_huggingface: "نماذج ذكاء", h_sources: "مفتوحة المصدر: مشاريع GitHub. نماذج ذكاء: نماذج وبيانات Hugging Face.",
       f_setup: "الإعداد", set_any: "أي إعداد", set_some: "متوسط", set_quick: "سريع فقط", h_setup: "سريع فقط: يعمل خلال دقائق. متوسط: دون تثبيت ثقيل.",
-      f_licence: "الرخصة", lic_any: "أي رخصة", lic_commercial: "تسمح بالاستخدام التجاري", h_licence: "فقط الرخص التي تسمح باستخدامه في منتج مدفوع.",
+      f_licence: "هل هو للعمل؟", lic_any: "لا، للتجربة", lic_commercial: "نعم، للعمل", lic_work: "للعمل", h_licence: "للعمل، نستبعد المشاريع التي لا يُسمح باستخدامها في الأعمال.",
       fit_row: "ما يناسب عملك", fit_default: "دون تصفية",
       q_email: "نشرتك", p_email: "رسالة قصيرة بالقليل من المشاريع الجديدة التي تستحق التجربة. القراءة علينا.",
       perk1: "فقط المشاريع الجديدة التي حكمت مراجعة كاملة بأنها تستحق. دون إعلانات.", perk2: "مواضيعك، بمستوى شرحك. اختر «لا يهمني» لمشروع فيصلك أقل مما يشبهه.",
@@ -437,8 +439,12 @@ addEventListener("DOMContentLoaded", function () {
     var out = [];
     if (p.sources && p.sources !== "both") out.push(t("src_" + p.sources));
     if (p.setup && p.setup !== "any") out.push(t("set_" + p.setup));
-    if (p.licence === "commercial") out.push(t("lic_commercial"));
+    if (p.licence === "commercial") out.push(t("lic_work"));
+    (p.uses || []).slice(0, 2).forEach(function (u) { out.unshift(uname(u)); });
+    if ((p.uses || []).length > 2) out.splice(2, 0, "+" + (p.uses.length - 2));
     return out.length ? out.join(" · ") : t("fit_default");
+  }
+  function uname(id) { var x = (info.uses || []).filter(function (q) { return q.id === id; })[0]; return x ? (lang === "ar" ? x.ar : x.label) : id;
   }
   var flow = { step: "persona", edit: false, mode: "join", email: "" };  // mode: join | signin
   // answers filled in from the persona's recommendation and never touched: they follow a change of persona; anything the
@@ -451,7 +457,7 @@ addEventListener("DOMContentLoaded", function () {
     if (prefs.persona) out.push(["persona", t(prefs.persona)]);
     if (prefs.interests) out.push(["interests", prefs.interests.length && prefs.interests.length < TOPICS.length ? prefs.interests.slice(0, 3).map(tname).join(", ") + (prefs.interests.length > 3 ? " +" + (prefs.interests.length - 3) : "") : prefs.interests.length ? t("all_topics") : t("everything")]);
     if (prefs.level) out.push(["level", t(prefs.level)]);
-    if (prefs.sources || prefs.setup || prefs.licence) out.push(["fit", fitText(prefs)]);
+    if (prefs.sources || prefs.setup || prefs.licence || (prefs.uses || []).length) out.push(["fit", fitText(prefs)]);
     var idx = STEPS.indexOf(flow.step);
     out = out.filter(function (o) { return STEPS.indexOf(o[0]) < idx; });
     return out.length ? '<div class="chosen">' + out.map(function (o) { return '<button type="button" data-goto="' + o[0] + '">' + esc(o[1]) + "</button>"; }).join("") + "</div>" : "";
@@ -542,12 +548,19 @@ addEventListener("DOMContentLoaded", function () {
           FIT[k].map(function (o) { return '<button type="button" data-k="' + k + '" data-v="' + o + '" aria-pressed="' + (fit[k] === o) + '"' + (df[k] === o ? ' class="is-rec" title="' + esc(t("rec")) + '"' : "") + ">" + esc(t(FIT_PFX[k] + o)) + "</button>"; }).join("") +
           '</div><small class="fine">' + (df[k] ? '<span class="rec-line">' + esc(t("rec_is", { v: t(FIT_PFX[k] + df[k]) })) + "</span> " : "") + '<span class="hint">' + esc(t("h_" + k)) + "</span></small></div>";
       };
-      draw(head(t("q_fit"), t(flow.edit ? "p_fit" : tkey("p_fit"))) + '<div class="choices">' + group("sources") + group("setup") + group("licence") + '</div><div class="foot"><button type="button" class="pill" id="f-next">' + esc(t(flow.edit ? "save" : "next")) + "</button>" +
+      var useSel = (prefs.uses || []).slice();
+      var uses = '<div class="field"><span id="g-uses">' + esc(t("f_uses")) + '</span><div class="chips" role="group" aria-labelledby="g-uses">' + (info.uses || []).map(function (u) {
+        return '<button type="button" class="chip" data-use="' + esc(u.id) + '" aria-pressed="' + (useSel.indexOf(u.id) >= 0) + '" title="' + esc(u.blurb) + '"><span>' + esc(lang === "ar" ? u.ar : u.label) + "</span></button>";
+      }).join("") + '</div><small class="fine"><span class="hint">' + esc(t("h_uses")) + "</span></small></div>";
+      draw(head(t("q_fit"), t(flow.edit ? "p_fit" : tkey("p_fit"))) + '<div class="choices">' + uses + group("sources") + group("setup") + group("licence") + '</div><div class="foot"><button type="button" class="pill" id="f-next">' + esc(t(flow.edit ? "save" : "next")) + "</button>" +
         (flow.edit ? "" : '<button type="button" class="ghost" id="f-skip">' + esc(t("skip")) + "</button>") + backBtn() + "</div>");
       V.querySelectorAll("[data-k]").forEach(function (b) {
         b.onclick = function () { fitAuto[b.dataset.k] = false; fit[b.dataset.k] = b.dataset.v; V.querySelectorAll('[data-k="' + b.dataset.k + '"]').forEach(function (x) { x.setAttribute("aria-pressed", String(x === b)); }); };
       });
-      $("f-next").onclick = function () { for (var k in fit) auto[k] = !!fitAuto[k]; choseAll(fit, "email"); };
+      V.querySelectorAll("[data-use]").forEach(function (b) {
+        b.onclick = function () { var i = useSel.indexOf(b.dataset.use); if (i >= 0) useSel.splice(i, 1); else useSel.push(b.dataset.use); b.setAttribute("aria-pressed", String(i < 0)); };
+      });
+      $("f-next").onclick = function () { for (var k in fit) auto[k] = !!fitAuto[k]; var all = { uses: useSel }; for (var f in fit) all[f] = fit[f]; choseAll(all, "email"); };
       if ($("f-skip")) $("f-skip").onclick = function () { go("email"); };
     } else if (step === "email") {
       var signin = flow.mode === "signin", joined = flow.mode === "joined";
@@ -579,7 +592,7 @@ addEventListener("DOMContentLoaded", function () {
         if (!signin) { if (prefs.newsletter) prefs.frequency = freq; else delete prefs.frequency; keepLocal(); }
         if (joined) {  // signed in already: save the answers and open the account
           $("f-send").disabled = true;
-          return api("api/me/prefs", { onboarding: true, persona: prefs.persona, interests: prefs.interests || [], level: prefs.level, sources: prefs.sources, setup: prefs.setup, licence: prefs.licence, newsletter: !!prefs.newsletter, frequency: prefs.frequency })
+          return api("api/me/prefs", { onboarding: true, persona: prefs.persona, interests: prefs.interests || [], level: prefs.level, uses: prefs.uses || [], sources: prefs.sources, setup: prefs.setup, licence: prefs.licence, newsletter: !!prefs.newsletter, frequency: prefs.frequency })
             .then(function (d) { if (!d.me) throw 0; load("profile"); }, function () { $("f-send").disabled = false; err.textContent = t("offline"); err.hidden = false; });
         }
         var em = $("email").value.trim();
@@ -642,7 +655,7 @@ addEventListener("DOMContentLoaded", function () {
       (me.newsletter ? '<div class="field"><span>' + esc(t("freq")) + '</span><div class="seg" role="group">' + info.frequencies.map(function (f) { return '<button type="button" data-f="' + f + '" aria-pressed="' + (f === me.frequency) + '">' + esc(t(f)) + "</button>"; }).join("") + "</div></div>" : "") +
       '<button type="button" class="ghost' + (me.newsletter ? " danger" : "") + '" id="p-sub">' + esc(t(me.newsletter ? "unsubscribe" : "subscribe")) + '</button><p class="fine" id="p-msg" role="status"></p></div></div>' +
       '<button type="button" class="linkbtn" id="p-out">' + esc(t("sign_out")) + "</button>";
-    P.querySelectorAll("[data-edit]").forEach(function (b) { b.onclick = function () { prefs = { persona: me.persona, interests: me.interests, level: me.level, sources: me.sources, setup: me.setup, licence: me.licence }; flow.edit = true; flow.mode = "join"; go(b.dataset.edit); }; });
+    P.querySelectorAll("[data-edit]").forEach(function (b) { b.onclick = function () { prefs = { persona: me.persona, interests: me.interests, level: me.level, uses: me.uses || [], sources: me.sources, setup: me.setup, licence: me.licence }; flow.edit = true; flow.mode = "join"; go(b.dataset.edit); }; });
     P.querySelectorAll("[data-f]").forEach(function (b) { b.onclick = function () { save({ frequency: b.dataset.f }, t("saved")); }; });
     $("p-sub").onclick = function () { save(me.newsletter ? { newsletter: false } : { newsletter: true, frequency: me.frequency || "weekly" }, t(me.newsletter ? "unsub_done" : "sub_done")); };
     $("p-out").onclick = function () { api("api/auth/logout", {}).then(function () { location.href = "./"; }); };

@@ -106,6 +106,18 @@ button { cursor: pointer; }
   .bars div { grid-template-columns: 90px minmax(0, 1fr) 28px; }
 }
 
+/* AI reviews: which model writes the reviews, its key and the daily limit */
+.aiw { flex: 1; min-height: 0; overflow-y: auto; display: grid; gap: 12px; align-content: start; max-width: 760px; width: 100%; }
+.aiw form { display: grid; gap: 12px; }
+.fld { display: grid; gap: 5px; }
+.fld > span { font-weight: 700; font-size: 12.5px; }
+.fld small { color: var(--muted); font-size: 11.5px; }
+.fld input, .fld select { height: 38px; border-radius: 10px; border: 1px solid var(--line2); background: var(--surface); padding: 0 12px; font-size: 13px; width: 100%; }
+.row2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.keyrow { display: flex; gap: 8px; } .keyrow input { flex: 1; min-width: 0; }
+.ok { color: var(--worth); font-weight: 700; } .bad { color: var(--not); font-weight: 700; }
+@media (max-width: 820px) { .row2 { grid-template-columns: minmax(0, 1fr); } }
+
 /* subscribers: the list and one person's detail side by side; on a phone, one then the other */
 .split { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(280px, 380px) minmax(0, 1fr); gap: 12px; }
 .pane { min-height: 0; overflow-y: auto; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); scrollbar-width: thin; }
@@ -160,6 +172,7 @@ th { color: var(--muted); font-weight: 700; position: sticky; top: 0; background
       <button type="button" role="tab" data-tab="overview" aria-selected="true">Overview</button>
       <button type="button" role="tab" data-tab="insights" aria-selected="false">Insights</button>
       <button type="button" role="tab" data-tab="subs" aria-selected="false">Subscribers</button>
+      <button type="button" role="tab" data-tab="ai" aria-selected="false">AI reviews</button>
       <button type="button" role="tab" data-tab="log" aria-selected="false">Log</button>
     </div>
     <span class="sp"></span>
@@ -248,7 +261,58 @@ addEventListener("DOMContentLoaded", function () {
     tab = which;
     $("tabs").querySelectorAll("[data-tab]").forEach(function (b) { b.setAttribute("aria-selected", String(b.dataset.tab === which)); });
     $("range").style.visibility = which === "overview" || which === "insights" ? "visible" : "hidden";
-    if (which === "overview") overview(); else if (which === "insights") insights(); else if (which === "subs") subscribers(); else log();
+    if (which === "overview") overview(); else if (which === "insights") insights(); else if (which === "subs") subscribers(); else if (which === "ai") aiTab(); else log();
+  }
+
+
+  // ---------- AI reviews: the admin's provider first, the server's own setup as the fallback ----------
+  function aiTab() {
+    loading();
+    api("api/admin/ai").then(function (a) {
+      if (a._status !== 200) throw 0;
+      var P = a.providers, srv = a.server ? (a.server.kind === "openai" ? "model gateway" : a.server.kind) + " · " + a.server.model : "none";
+      var opt = function (v, label, sel) { return '<option value="' + esc(v) + '"' + (sel ? " selected" : "") + ">" + esc(label) + "</option>"; };
+      var models = function (prov, cur) { return (P[prov] ? P[prov].models : []).map(function (m) { return opt(m.id, m.label, m.id === cur); }).join(""); };
+      var calls = Object.keys(a.calls_today).map(function (k) { var c = a.calls_today[k]; return "<tr><td>" + esc(k.replace(":", " · ")) + '</td><td class="num">' + c.ok + '</td><td class="num">' + c.fail + "</td></tr>"; }).join("");
+      draw('<div class="aiw"><section class="group"><h2>Now</h2>' +
+        '<div class="tiles">' +
+        '<div class="tile"><b>' + a.reviews_today + " / " + a.per_day_now + "</b><span>Reviews today</span><small>Written by the model today, out of the daily limit.</small></div>" +
+        '<div class="tile"><b style="font-size:15px">' + esc(a.provider ? P[a.provider].label : "Server setup") + "</b><span>Tried first</span><small>" + esc(a.provider ? (a.model || "") : srv) + "</small></div>" +
+        '<div class="tile"><b style="font-size:15px">' + esc(srv) + "</b><span>Fallback</span><small>The server&#39;s own setup, used when yours fails.</small></div></div>" +
+        (calls ? '<table><thead><tr><th>Calls today</th><th class="num">Worked</th><th class="num">Failed</th></tr></thead><tbody>' + calls + "</tbody></table>" : '<p class="note">No model calls yet today.</p>') +
+        (a.last_error ? '<p class="note">Last failure: ' + esc(when(a.last_error.at)) + " · " + esc(a.last_error.who) + " · " + esc(a.last_error.error) + "</p>" : "") + "</section>" +
+        '<section class="group"><h2>Your provider</h2><form id="aif">' +
+        '<div class="row2"><label class="fld"><span>Provider</span><select id="ai-p">' + opt("", "Server setup (as today)", !a.provider) +
+          Object.keys(P).map(function (k) { return opt(k, P[k].label, k === a.provider); }).join("") + "</select></label>" +
+        '<label class="fld" id="ai-mw"' + (a.provider ? "" : " hidden") + '><span>Model</span><select id="ai-m">' + models(a.provider, a.model) + "</select><small>Prices per million tokens, input / output.</small></label></div>" +
+        '<div class="fld" id="ai-kw"' + (a.provider ? "" : " hidden") + '><span>API key</span><div class="keyrow"><input id="ai-k" type="password" autocomplete="off" spellcheck="false" placeholder="' +
+          esc(a.key_set ? "Saved: ••••" + a.hint + " (type a new one to replace it)" : "Paste your API key") + '">' +
+          (a.key_set ? '<button type="button" class="ghost danger" id="ai-x">Remove</button>' : "") + "</div>" +
+          "<small>Encrypted on the server and never shown again; only its last four characters stay visible." + (a.key_set && !a.key_ok ? ' <span class="bad">The saved key can&#39;t be opened any more: paste it again.</span>' : "") + "</small></div>" +
+        '<label class="fld"><span>Reviews per day</span><input id="ai-d" type="number" min="0" max="' + a.day_max + '" step="50" value="' + (a.per_day == null ? "" : a.per_day) + '" placeholder="' + a.server_per_day + ' (the server default)">' +
+          "<small>Full reviews the model writes a day, spread over the hours. Leave empty for the server default; 0 pauses them. Sorting reviews into use cases adds a few small calls an hour.</small></label>" +
+        '<div class="adm"><button class="btn">Save</button><button type="button" class="ghost" id="ai-t"' + (a.key_set ? "" : " hidden") + '>Test the key</button><span id="ai-msg" class="note"></span></div>' +
+        "<p class=\"note\">When your provider fails (a wrong key, no credit, an outage), Nextfit uses the server&#39;s own setup for that batch, so reviews never stop.</p>" +
+        "</form></section></div>");
+      $("ai-p").onchange = function () { var p = $("ai-p").value; $("ai-m").innerHTML = models(p, ""); $("ai-mw").hidden = $("ai-kw").hidden = !p; };
+      var msg = function (t, cls) { $("ai-msg").className = "note " + (cls || ""); $("ai-msg").textContent = t; };
+      var save = function (extra) {
+        var body = { provider: $("ai-p").value, model: $("ai-m").value, per_day: $("ai-d").value };
+        if ($("ai-k").value.trim()) body.key = $("ai-k").value.trim();
+        for (var k in extra) body[k] = extra[k];
+        msg("Saving…");
+        return api("api/admin/ai", body).then(function (r) {
+          if (r.ok) { $("ai-k").value = ""; aiTab(); }
+          else msg(r.error === "key" ? "That doesn't look like an API key." : r.error === "per_day" ? "Reviews per day must be a number." : "Couldn't save.", "bad");
+        });
+      };
+      $("aif").onsubmit = function (e) { e.preventDefault(); save({}); };
+      if ($("ai-x")) $("ai-x").onclick = function () { if (confirm("Remove the saved key? Reviews go back to the server setup.")) save({ clear_key: true }); };
+      if ($("ai-t")) $("ai-t").onclick = function () {
+        msg("Testing…");
+        api("api/admin/ai/test", {}).then(function (r) { if (r.ok) msg("The key works (" + r.model + ").", "ok"); else msg(r.error || "It didn't work.", "bad"); });
+      };
+    }).catch(function () { failed(V, aiTab); });
   }
 
   // ---------- overview: each number with what it counts ----------

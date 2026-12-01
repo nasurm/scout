@@ -21,7 +21,7 @@ Standard library only. `python3 tophub.py serve` runs it (page at /, data under 
 Settings: TOPHUB_GITHUB_TOKEN (GitHub search 30 a minute instead of 10), GEMINI_API_KEY / GEMINI_MODEL, or the shared
 gateway TOPHUB_LLM_KEY / TOPHUB_LLM_URL / TOPHUB_LLM_MODEL, OLLAMA_URL; STATE_DIRECTORY for the database.
 """
-import html, json, math, os, re, sqlite3, sys, threading, time, urllib.error, urllib.parse, urllib.request
+import base64, hashlib, hmac, html, json, math, os, re, secrets, sqlite3, sys, threading, time, urllib.error, urllib.parse, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -82,6 +82,60 @@ TOPICS = [
      "Curated lists, courses and guides to read before you build.", ["awesome-list", "tutorial", "roadmap", "interview", "course"]),
 ]
 TOPIC = {t[0]: t for t in TOPICS}
+
+# What a team wants it for, across topics: id, name, Arabic name, one line, and the words that give it away in a
+# project's description, tags or review. The AI review picks from these ids; the words tag what it has not reviewed.
+USES = [
+    ("automation", "Internal automation", "أتمتة داخلية", "Workflows, bots and agents that take repetitive work off a team.",
+     r"workflows?|automat\w*|\brpa\b|orchestrat\w*|\bn8n\b|zapier|scheduler|\bbots?\b|ai agents?|agentic|\betl\b|integrations?"),
+    ("data", "Data & reporting", "البيانات والتقارير", "Dashboards, reports, analytics and asking questions of your data.",
+     r"analytic\w*|dashboards?|\bbi\b|business intelligence|reporting|data analy\w*|text[- ]to[- ]sql|\bsql\b|data visuali[sz]\w*|charts?\b|spreadsheets?|pandas|forecast\w*|metrics"),
+    ("support", "Customer service", "خدمة العملاء", "Helpdesks, support chatbots, live chat and handling tickets.",
+     r"customer (service|support|success)|help ?desk|support tickets?|ticketing|live chat|chat ?widget|customer[- ]facing|omnichannel|contact cent\w*|call cent\w*|\bfaq\b|support (bot|agent|chatbot)s?|customer (chatbot|bot)s?"),
+    ("knowledge", "Knowledge search", "البحث في معرفة الشركة", "Ask questions over company documents: RAG, enterprise search and wikis.",
+     r"\brag\b|retrieval|knowledge (base|management|graph)s?|semantic search|enterprise search|vector (db|database|store|search)|embeddings?|chat with (your )?(docs|documents|pdfs?|data)|\bwiki\b"),
+    ("content", "Content & documents", "المحتوى والمستندات", "Writing, documents, PDFs, translation, images and video for a team.",
+     r"\bpdfs?\b|\bocr\b|document (processing|parsing|extraction)|writing|copywrit\w*|translat\w*|transcri\w*|summari[sz]\w*|presentations?|slides|image generation|video generation|text[- ]to[- ](speech|image|video)|\bcms\b"),
+    ("sales", "Sales & marketing", "المبيعات والتسويق", "CRM, SEO, campaigns, leads and social media.",
+     r"\bcrm\b|\bseo\b|marketing|\bsales\b|\bleads?\b|lead generation|campaigns?|newsletters?|social media|e-?commerce|outreach|advertis\w*"),
+    ("coding", "Software development", "تطوير البرمجيات", "Coding assistants, code review, testing and developer workflows.",
+     r"coding (agents?|assistants?)|code (review|generation|completion|assistant|editor)|\bide\b|copilot|claude code|developer tools?|\btesting\b|\bci/?cd\b|debugg\w*|refactor\w*|devtools?|\bsdk\b|\bcli\b"),
+    ("security", "Security & compliance", "الأمان والامتثال", "Protecting data and access, audits, privacy and compliance.",
+     r"security|privacy|complian\w*|\bgdpr\b|\bpdpl\b|audit\w*|vulnerab\w*|pentest\w*|authenticat\w*|\bsso\b|secrets?\b|encrypt\w*|guardrails?|\bpii\b|threats?"),
+]
+USE = {u[0]: u for u in USES}
+USE_RE = {u[0]: re.compile(u[4], re.I) for u in USES}
+# a topic that says on its own what a project is for, when its words do not
+TOPIC_USE = {"auto": "automation", "data": "data", "security": "security", "devtools": "coding", "skills": "automation"}
+
+
+def uses_of(row, card=None):
+    """Up to three use ids for a project: the AI review's own pick when it made one, else the words that give it away."""
+    card = card or {}
+    picked = [u for u in (card.get("uses") or []) if u in USE]
+    if picked:
+        return list(dict.fromkeys(picked))[:3]
+    g = lambda k: (row[k] if k in row.keys() else None) if hasattr(row, "keys") else row.get(k)
+    text = " ".join(str(x or "") for x in ((g("name") or "").replace("/", " ").replace("-", " "), g("about"),
+                                         (g("tags") or "").replace("-", " "), g("task"), card.get("what"), card.get("who"), card.get("business")))
+    hits = sorted(((sum(1 for _m in USE_RE[u].finditer(text)), -n, u) for n, u in enumerate(USE)), reverse=True)
+    out = [u for k, _n, u in hits if k][:3]
+    if not out and TOPIC_USE.get(g("topic")):
+        out = [TOPIC_USE[g("topic")]]
+    return out
+
+
+def retag_uses():
+    """Sets every project's uses from its review or its words (no model calls), so the use filter covers the catalog."""
+    n = 0
+    with lock:
+        for r in db().execute("SELECT id, name, about, tags, task, topic, card, uses FROM items").fetchall():
+            u = " ".join(uses_of(r, json.loads(r["card"]) if r["card"] else {}))
+            if u != (r["uses"] or ""):
+                db().execute("UPDATE items SET uses=? WHERE id=?", (u, r["id"]))
+                n += 1
+        db().commit()
+    return n
 
 # Hugging Face tasks, to the topic they belong in.
 HF_TOPIC = {
@@ -199,13 +253,14 @@ def setup():
     with lock:
         db().executescript(SCHEMA)
         have = {r["name"] for r in db().execute("PRAGMA table_info(items)")}
-        for col, kind in (("health", "TEXT"), ("readme_len", "INTEGER")):  # added after the catalog first shipped
+        for col, kind in (("health", "TEXT"), ("readme_len", "INTEGER"), ("uses", "TEXT")):  # added after the catalog first shipped
             if col not in have:
                 db().execute(f"ALTER TABLE items ADD COLUMN {col} {kind}")
         db().commit()
     migrate_old_shelf()
     purge_adult()
     retopic_skills()
+    retag_uses()
     reguard()
     newsletter().setup()
 
@@ -454,8 +509,8 @@ def upsert(row, seen_at):
         return False
     cols = ["id", "source", "sort", "name", "url", "topic", "kind", "stars", "downloads", "lang", "task", "params", "licence",
             "licence_kind", "created", "pushed", "homepage", "about", "tags", "trend", "score", "hist", "verdict"]
-    db().execute(f"INSERT INTO items({','.join(cols)}, first_seen, last_seen) VALUES({','.join(':' + c for c in cols)}, :seen, :seen)",
-                 {**{c: row.get(c) for c in cols}, "seen": seen_at})
+    db().execute(f"INSERT INTO items({','.join(cols)}, first_seen, last_seen, uses) VALUES({','.join(':' + c for c in cols)}, :seen, :seen, :uses)",
+                 {**{c: row.get(c) for c in cols}, "seen": seen_at, "uses": " ".join(uses_of(row))})
     index(row["id"])
     return True
 
@@ -481,12 +536,13 @@ def purge_adult():
 
 
 def index(item_id):
-    r = db().execute("SELECT id, name, about, tags, task, card, topic FROM items WHERE id=?", (item_id,)).fetchone()
+    r = db().execute("SELECT id, name, about, tags, task, card, topic, uses FROM items WHERE id=?", (item_id,)).fetchone()
     if not r:
         return
     card = json.loads(r["card"]) if r["card"] else {}
     body = " ".join([r["about"] or "", r["tags"] or "", r["task"] or "", TOPIC[r["topic"]][2] if r["topic"] in TOPIC else "",
-                     card.get("what", ""), card.get("who", ""), card.get("business", ""), card.get("technical", "")])
+                     card.get("what", ""), card.get("who", ""), card.get("business", ""), card.get("technical", ""),
+                     " ".join(USE[u][1] for u in (r["uses"] or "").split() if u in USE)])
     db().execute("DELETE FROM search WHERE id=?", (item_id,))
     db().execute("INSERT INTO search(id, name, body) VALUES(?,?,?)", (item_id, r["name"].replace("/", " ").replace("-", " ") + " " + r["name"], body))
 
@@ -945,7 +1001,122 @@ def read_item(it):
 
 # ---------- the model ----------
 
-def llm_endpoint():
+# ---------- the admin's own AI provider, its key sealed at rest ----------
+
+# What the admin can pick. Each model with its price per million tokens (input / output), so the choice is an informed one.
+PROVIDERS = {
+    "claude": {"label": "Claude (Anthropic)", "models": [
+        ("claude-opus-5-5", "Claude Opus 5.5 · $4 / $20"), ("claude-sonnet-5-5", "Claude Sonnet 5.5 · $2 / $10"),
+        ("claude-haiku-5-5", "Claude Haiku 5.5 · $0.10 / $0.50")]},
+    "gemini": {"label": "Gemini (Google)", "models": [
+        ("gemini-flash-lite-latest", "Gemini Flash Lite"), ("gemini-flash-latest", "Gemini Flash")]},
+    "openai": {"label": "OpenAI", "models": [("gpt-5-mini", "GPT-5 mini"), ("gpt-5", "GPT-5")]},
+}
+AI_DAY_MAX = 5000
+
+
+def _key_secret():
+    """The secret that seals the admin's API key: NEXTFIT_KEY_SECRET, or a random one kept in its own file beside the
+    database (never inside it), so a copy of the database alone does not reveal the key."""
+    env = os.environ.get("NEXTFIT_KEY_SECRET")
+    if env:
+        return hashlib.sha256(env.encode()).digest()
+    path = os.path.join(STATE, "ai-key.secret")
+    try:
+        with open(path, "rb") as f:
+            k = f.read()
+        if len(k) == 32:
+            return k
+    except FileNotFoundError:
+        pass
+    k = secrets.token_bytes(32)
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "wb") as f:
+        f.write(k)
+    return k
+
+
+def _stream(key, nonce, n):
+    out, i = b"", 0
+    while len(out) < n:
+        out += hmac.new(key, nonce + i.to_bytes(8, "big"), hashlib.sha256).digest()
+        i += 1
+    return out[:n]
+
+
+def seal(text):
+    """Encrypts text (an API key) for storage: an HMAC-SHA256 keystream, then an HMAC tag over nonce and ciphertext."""
+    root = _key_secret()
+    ke, km = hmac.new(root, b"enc", hashlib.sha256).digest(), hmac.new(root, b"mac", hashlib.sha256).digest()
+    nonce, raw = secrets.token_bytes(16), text.encode()
+    ct = bytes(a ^ b for a, b in zip(raw, _stream(ke, nonce, len(raw))))
+    tag = hmac.new(km, nonce + ct, hashlib.sha256).digest()
+    return "v1." + ".".join(base64.urlsafe_b64encode(x).decode() for x in (nonce, ct, tag))
+
+
+def unseal(token):
+    """The text seal() stored, or None when it is missing, altered or sealed with another secret."""
+    try:
+        v, n, c, t = (token or "").split(".")
+        nonce, ct, tag = (base64.urlsafe_b64decode(x) for x in (n, c, t))
+        root = _key_secret()
+        ke, km = hmac.new(root, b"enc", hashlib.sha256).digest(), hmac.new(root, b"mac", hashlib.sha256).digest()
+        if v != "v1" or not hmac.compare_digest(tag, hmac.new(km, nonce + ct, hashlib.sha256).digest()):
+            return None
+        return bytes(a ^ b for a, b in zip(ct, _stream(ke, nonce, len(ct)))).decode()
+    except Exception:
+        return None
+
+
+def ai_settings():
+    """The admin's choice: {"provider", "model", "per_day", "key" (sealed), "hint"}; empty means the server's own setup."""
+    try:
+        return json.loads(meta("ai_settings") or "{}")
+    except Exception:
+        return {}
+
+
+def set_ai_settings(provider=None, model=None, per_day=None, key=None, clear_key=False):
+    """Saves the admin's choice. A new key is sealed and only its last four characters are kept readable."""
+    cur = ai_settings()
+    if provider is not None:
+        cur["provider"] = provider if provider in PROVIDERS else ""
+    if model is not None:
+        models = [m for m, _ in PROVIDERS.get(cur.get("provider") or "", {}).get("models", [])]
+        cur["model"] = model if model in models else (models[0] if models else "")
+    if per_day is not None:
+        cur["per_day"] = max(0, min(AI_DAY_MAX, int(per_day)))
+    if clear_key:
+        cur.pop("key", None), cur.pop("hint", None)
+    if key:
+        cur["key"], cur["hint"] = seal(key.strip()), key.strip()[-4:]
+    meta("ai_settings", json.dumps(cur))
+    return cur
+
+
+def words_per_day():
+    """Reviews the model may write today: the admin's daily limit, else the server's (TOPHUB_WORDS_PER_DAY)."""
+    v = ai_settings().get("per_day")
+    return int(v) if isinstance(v, int) else WORDS_PER_DAY
+
+
+def words_per_hour():
+    return max(1, -(-words_per_day() // 22))  # spread over the day, a little ahead
+
+
+def admin_endpoint():
+    """The admin's provider as an endpoint, or None when none is chosen or its key cannot be opened."""
+    st = ai_settings()
+    kind, key = st.get("provider"), unseal(st.get("key")) if st.get("key") else None
+    if kind not in PROVIDERS or not key:
+        return None
+    model = st.get("model") or PROVIDERS[kind]["models"][0][0]
+    if kind == "openai":
+        return ("openai", "https://api.openai.com/v1", key, model, "admin")
+    return (kind, None, key, model, "admin")
+
+
+def server_endpoint():
     """("openai", url, key, model) | ("gemini", None, key, model) | ("ollama", url, None, model) | None."""
     key = os.environ.get("TOPHUB_LLM_KEY", "")
     if key:  # the gateway only counts with its key: without one it would just refuse
@@ -961,6 +1132,42 @@ def llm_endpoint():
     want = os.environ.get("OLLAMA_MODEL")
     model = want if want in models else next((m for m in models if "embed" not in m), None)
     return ("ollama", base, None, model) if model else None
+
+
+def llm_endpoint():
+    """The endpoints to try, in order: the admin's provider first, then the server's own (what ran before the admin
+    chose one), so a bad key, a spent balance or an outage never stops the reviews. None when neither exists."""
+    eps = [e for e in (admin_endpoint(), server_endpoint()) if e]
+    return eps or None
+
+
+def claude(key, model, prompt, effort=None):
+    """Anthropic's Messages API over plain HTTP (the container carries no packages). JSON comes back as text; a
+    refusal or an empty answer raises, so the next endpoint takes over."""
+    body = {"model": model, "max_tokens": 16000, "messages": [{"role": "user", "content": prompt}]}
+    h = {"Content-Type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01"}
+    if model in ("claude-opus-5-5", "claude-sonnet-5-5"):  # a declined request is re-run on another model, server side
+        body["fallbacks"] = "default"
+        h["anthropic-beta"] = "server-side-fallback-2026-07-01"
+    if effort:
+        body["output_config"] = {"effort": effort}
+    out = get_json("https://api.anthropic.com/v1/messages", h, json.dumps(body).encode(), 240)
+    if out.get("stop_reason") == "refusal":
+        raise ValueError("refused")
+    text = "".join(b.get("text", "") for b in out.get("content") or [] if b.get("type") == "text")
+    if not text:
+        raise ValueError(f"no text ({out.get('stop_reason')})")
+    return text
+
+
+def note_ai(ep, ok, err=None):
+    """Today's calls per provider, and the last error, for the admin page."""
+    day = now().strftime("%Y-%m-%d")
+    who = ("admin:" if len(ep) > 4 else "server:") + ep[0]
+    k = f"ai_calls:{day}:{who}:{'ok' if ok else 'fail'}"
+    meta(k, int(meta(k) or 0) + 1)
+    if not ok:
+        meta("ai_last_error", json.dumps({"at": iso(now()), "who": who, "error": str(err)[:200]}))
 
 
 def gemini(key, model, prompt):
@@ -983,9 +1190,23 @@ def gemini(key, model, prompt):
     raise last
 
 
-def ask(ep, prompt):
-    kind, url, key, model = ep
+def ask(ep, prompt, effort=None):
+    """One answer from the first endpoint that gives one (a list is tried in order)."""
+    if isinstance(ep, list):
+        last = None
+        for e in ep:
+            try:
+                text = ask(e, prompt, effort)
+                note_ai(e, True)
+                return text
+            except Exception as ex:
+                note_ai(e, False, f"{type(ex).__name__}: {getattr(ex, 'code', '') or ex}")
+                last = ex
+        raise last or ValueError("no endpoint")
+    kind, url, key, model = ep[:4]
     msgs = [{"role": "user", "content": prompt}]
+    if kind == "claude":
+        return claude(key, model, prompt, effort)
     if kind == "gemini":
         return gemini(key, model, prompt)
     if kind == "ollama":
@@ -1019,7 +1240,8 @@ Return only JSON: {{"items": [{{
   "verdict": "worth | maybe | not",
   "reason": "why that verdict, one line: e.g. a proven tool with a clear win, or onboarding headache for a small gain",
   "run": ["only commands copied exactly from the project's own commands list below, in order, to try it locally; [] if none fit"],
-  "ours": "which ONE of these projects it could help and how, in a few words, or empty: {projects}"
+  "ours": "which ONE of these projects it could help and how, in a few words, or empty: {projects}",
+  "uses": ["1 to 3 of these ids, what a team would use it for, most fitting first; [] if none fit: {uses}"]
 }}]}}
 
 Judge each by its own "judge_by" criteria, using its "health" signals: durability (releases, issues closed, how fast
@@ -1062,7 +1284,7 @@ def word(ep, batch):
             "health": health_for_model(it), "judge_by": JUDGE_BY[it["sort"]],
             "commands": cmds, "readme": clean(re.sub(r"<[^>]+>", " ", text), 2500)}, ensure_ascii=False))
     try:
-        text = ask(ep, PROMPT.format(projects=projects, repos="\n".join(parts)))
+        text = ask(ep, PROMPT.format(projects=projects, repos="\n".join(parts), uses=", ".join(f"{u[0]} ({u[1]})" for u in USES)))
         items = json.loads(text[text.find("{"):text.rfind("}") + 1]).get("items", [])
     except Exception as e:
         print(f"tophub: model skipped a batch ({type(e).__name__})", flush=True)
@@ -1081,8 +1303,55 @@ def word(ep, batch):
             **too_big(next((it for it, *_ in batch if it["id"] == i["id"]), None), i),
             "run": [c for c in (i.get("run") or []) if isinstance(c, str) and c.strip() in allowed][:5],  # only what the README has
             "ours": ours(i.get("ours")),
+            "uses": [u for u in (i.get("uses") or []) if isinstance(u, str) and u in USE][:3],
         }
     return out
+
+
+USES_PROMPT = """For each open-source project below, say what a team would use it for. Pick 1 to 3 of these ids, most
+fitting first, or [] when none fits: {uses}.
+
+Return only JSON: {{"items": [{{"id": "<project id as given>", "uses": ["<id>", ...]}}]}}
+
+Projects:
+{rows}"""
+USES_PER_CALL, USES_CALLS_PER_HOUR = 50, 3
+
+
+def classify_uses(ep, calls=USES_CALLS_PER_HOUR):
+    """Asks the model for the use cases of reviews that have none from it yet: 50 projects a call (a name and a line or
+    two each), a few calls an hour, so the whole catalog is covered in a day or two without touching the review budget."""
+    if not ep:
+        return 0
+    done = 0
+    for _ in range(calls):
+        rows = [r for r in db().execute("""SELECT id, name, about, topic, card, tags, task FROM items WHERE worded_at IS NOT NULL
+                   AND card NOT LIKE '%"uses_ai": true%' ORDER BY score DESC LIMIT ?""", (USES_PER_CALL,)).fetchall()]
+        if not rows:
+            break
+        lines = []
+        for r in rows:
+            c = json.loads(r["card"] or "{}")
+            lines.append(json.dumps({"id": r["id"], "name": r["name"], "what": c.get("what") or r["about"] or "", "who": c.get("who", ""),
+                                     "tags": (r["tags"] or "")[:120]}, ensure_ascii=False))
+        try:
+            text = ask(ep, USES_PROMPT.format(uses=", ".join(f"{u[0]} ({u[1]})" for u in USES), rows="\n".join(lines)), effort="low")
+            got = {i["id"]: i.get("uses") or [] for i in json.loads(text[text.find("{"):text.rfind("}") + 1]).get("items", [])
+                   if isinstance(i, dict) and i.get("id")}
+        except Exception as e:
+            print(f"tophub: use cases skipped a batch ({type(e).__name__})", flush=True)
+            break
+        with lock:
+            for r in rows:
+                c = json.loads(r["card"] or "{}")
+                picked = [u for u in got.get(r["id"], []) if isinstance(u, str) and u in USE][:3]
+                c["uses"], c["uses_ai"] = picked or c.get("uses") or [], True
+                db().execute("UPDATE items SET card=?, uses=? WHERE id=?", (json.dumps(c, ensure_ascii=False), " ".join(uses_of(r, c)), r["id"]))
+                index(r["id"])
+                done += 1
+            db().commit()
+        time.sleep(4)
+    return done
 
 
 def too_big(it, i):
@@ -1119,7 +1388,7 @@ def to_do(read_limit, words):
 def work(read_limit, word_limit):
     """Read up to read_limit projects and word up to word_limit of them (inside today's allowance)."""
     ep = llm_endpoint()
-    allowance = max(0, min(word_limit, WORDS_PER_DAY - words_today())) if ep else 0
+    allowance = max(0, min(word_limit, words_per_day() - words_today())) if ep else 0
     todo, n_words = to_do(read_limit, allowance)
     if not todo:
         return 0, 0
@@ -1154,12 +1423,15 @@ def work(read_limit, word_limit):
                 "run": lines if words.get(it["id"]) or not before.get("run") else before["run"],
                 "run_note": note if words.get(it["id"]) or not before.get("run") else before.get("run_note", ""),
                 "ours": w.get("ours") or "",
+                "uses": w.get("uses") or before.get("uses") or [],
+                "uses_ai": bool(words.get(it["id"])) or before.get("uses_ai", False),
             }
             card["verdict"], card["reason"] = guard({**it, "readme_len": len(text or "") or it.get("readme_len")}, card)
             db().execute("""UPDATE items SET card=?, files=?, read_at=?, params=COALESCE(?, params), priority=0, verdict=?,
                             health=?, readme_len=?, worded_at=CASE WHEN ? THEN ? ELSE worded_at END WHERE id=?""",
                          (json.dumps(card, ensure_ascii=False), json.dumps(sorted(files)), t, params, card["verdict"],
                           it["health"], len(text or ""), 1 if words.get(it["id"]) else 0, t, it["id"]))
+            db().execute("UPDATE items SET uses=? WHERE id=?", (" ".join(uses_of(it, card)), it["id"]))
             index(it["id"])
         db().commit()
     return len(todo), len(words)
@@ -1174,14 +1446,18 @@ def cycle():
         added += discover(errors)  # what people are showing on Hacker News and Lobsters
     except Exception as e:
         errors.append(f"discover: {e}")
-    read, worded = work(READS_PER_HOUR, WORDS_PER_HOUR)
+    read, worded = work(READS_PER_HOUR, words_per_hour())
+    try:
+        classify_uses(llm_endpoint())  # the reviews written before use cases existed get theirs from the model
+    except Exception as e:
+        errors.append(f"uses: {e}")
     purge_adult()  # a review can reveal what a description hid
     t = now()
     meta("at", iso(t))
     meta("next", iso(t + timedelta(seconds=EVERY)))
     meta("ok", "0" if errors and not added else "1")
     print(f"tophub: cycle {time.time() - t0:.0f}s, {added} new, {read} read, {worded} worded "
-          f"({words_today()}/{WORDS_PER_DAY} today), {len(errors)} errors", flush=True)
+          f"({words_today()}/{words_per_day()} today), {len(errors)} errors", flush=True)
     return {"added": added, "read": read, "worded": worded, "errors": errors[:5]}
 
 
@@ -1663,6 +1939,7 @@ def out_item(r, day=None):
         "effort": card.get("effort") or effort_rule(r, []), "verdict": card.get("verdict") or v, "reason": card.get("reason") or why,
         "run": run, "run_note": card.get("run_note") or ("Not read yet: a full card comes soon." if not r["read_at"] else ""),
         "piped": any(PIPED.search(ln) for ln in run), "ours": card.get("ours", ""),
+        "uses": (r["uses"] or "").split() if "uses" in r.keys() else [],
         "projects": projects_for(" ".join([r["name"], r["about"] or "", r["tags"] or ""])),
         "worded": bool(r["worded_at"]), "new": (r["first_seen"] or "") > (day or iso(now() - timedelta(days=1))),
         "review": "ai" if r["worded_at"] else "rules", "reviewed_at": (r["worded_at"] or r["read_at"] or "")[:10],
@@ -1692,6 +1969,10 @@ def feed(params, addr="?"):
         ids = [t[0] for t in TOPICS if t[4] in (lane, "both")]
         where.append(f"topic IN ({','.join('?' * len(ids))})")
         args += ids
+    use = params.get("use")
+    if use in USE:
+        where.append("(' ' || COALESCE(uses, '') || ' ') LIKE ?")
+        args.append(f"% {use} %")
     verdict = params.get("verdict")
     if verdict in ("worth", "maybe", "not"):
         where.append("verdict=?")
@@ -1768,8 +2049,10 @@ def overview():
     feat = [r for pair in zip(by_gh, by_hf) for r in pair][:12]
     feat += [r for r in rising if r not in feat][:12 - len(feat)]
     return {"at": meta("at"), "next": meta("next"), "ok": meta("ok") != "0", "total": total, "worded": worded, "worth": worth,
-            "new": fresh, "github": total - hf, "huggingface": hf, "words_today": words_today(), "words_per_day": WORDS_PER_DAY,
+            "new": fresh, "github": total - hf, "huggingface": hf, "words_today": words_today(), "words_per_day": words_per_day(),
             "topics": [{"id": t[0], "color": t[1], "label": t[2], "ar": t[3], "lane": t[4], "verb": t[5], "blurb": t[6], "count": counts.get(t[0], 0)} for t in TOPICS],
+            "uses": [{"id": u[0], "label": u[1], "ar": u[2], "blurb": u[3],
+                      "count": c.execute("SELECT COUNT(*) n FROM items WHERE (' ' || COALESCE(uses, '') || ' ') LIKE ?", (f"% {u[0]} %",)).fetchone()["n"]} for u in USES],
             "featured": [out_item(r, day) for r in feat]}
 
 
@@ -1811,7 +2094,9 @@ def project_page(it):
     run = "\n".join(it["run"])
     lic = {"open": "free to use and change", "copyleft": "share your changes if you ship it", "none": "no licence stated", "other": "check its terms"}.get(it["licence_kind"], "")
     fits = "".join(f"<div><dt>{a}</dt><dd>{b}</dd></div>" for a, b in (
-        ("Best for", e(it["who"])), ("Setup", e(str(it["effort"]).capitalize())), ("Licence", e(it["licence"]) + (f" · {lic}" if lic else ""))) if b)
+        ("Best for", e(it["who"])),
+        ("Good for", " · ".join(f'<a href="{SITE}/u/{u}">{e(USE[u][1])}</a>' for u in it.get("uses") or [] if u in USE)),
+        ("Setup", e(str(it["effort"]).capitalize())), ("Licence", e(it["licence"]) + (f" · {lic}" if lic else ""))) if b)
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{e(title)}</title><meta name="description" content="{e(desc[:300])}"><link rel="canonical" href="{SITE}/p/{e(it['id'])}">
 <meta property="og:title" content="{e(title)}"><meta property="og:description" content="{e(desc[:300])}">
@@ -1876,35 +2161,44 @@ def related_links(it):
     return f'<h2>More in {e(TOPIC[it["topic"]][2])}</h2><ul class="rel">{lis}</ul><p><a href="{SITE}/t/{e(it["topic"])}">All {e(TOPIC[it["topic"]][2])} projects, best rated first</a></p>'
 
 
-def topic_page(tid):
-    """A topic's own page: its best-rated and its rising projects, as plain HTML anyone can read without scripts."""
-    t = TOPIC[tid]
+def topic_page(tid, use=None):
+    """A topic's (or, with use, a use case's) own page: its best-rated and its rising projects, as plain HTML anyone can
+    read without scripts."""
+    if use:
+        u = USE[use]
+        t = (use, "", u[1], u[2], "", "", u[3])
+        cond, arg, path, open_q, kind = "(' ' || COALESCE(uses, '') || ' ') LIKE ?", f"% {use} %", f"u/{use}", f"use={use}", "for "
+    else:
+        t = TOPIC[tid]
+        cond, arg, path, open_q, kind = "topic=?", tid, f"t/{tid}", f"topic={tid}", ""
     e = html.escape
     day = iso(now() - timedelta(days=1))
-    best = [out_item(r, day) for r in db().execute("""SELECT * FROM items WHERE topic=? AND worded_at IS NOT NULL
-             ORDER BY CASE verdict WHEN 'worth' THEN 0 WHEN 'maybe' THEN 1 ELSE 2 END, score DESC LIMIT 40""", (tid,))]
-    rising = [out_item(r, day) for r in db().execute("""SELECT * FROM items WHERE topic=? AND kind='rising' AND worded_at IS NOT NULL
-               AND verdict!='not' ORDER BY score DESC LIMIT 8""", (tid,))]
+    best = [out_item(r, day) for r in db().execute(f"""SELECT * FROM items WHERE {cond} AND worded_at IS NOT NULL
+             ORDER BY CASE verdict WHEN 'worth' THEN 0 WHEN 'maybe' THEN 1 ELSE 2 END, score DESC LIMIT 40""", (arg,))]
+    rising = [out_item(r, day) for r in db().execute(f"""SELECT * FROM items WHERE {cond} AND kind='rising' AND worded_at IS NOT NULL
+               AND verdict!='not' ORDER BY score DESC LIMIT 8""", (arg,))]
     li = lambda c: (f'<li><a href="{SITE}/p/{e(urllib.parse.quote(c["id"], safe=":/"))}"><b>{e(c["name"])}</b></a> '
                     f'<span class="v {c["verdict"]}">{VERDICT_EN[c["verdict"]]}</span><br><small>{e(c["what"])}</small></li>')
-    title = f"Best open-source {t[2]} tools, reviewed · Nextfit"
-    desc = f"{t[6]} The best {t[2]} projects on GitHub and Hugging Face, each reviewed in plain English with a verdict: Worth it, Maybe or Not worth it. Updated every hour."
+    title = f"Best open-source tools {kind}{t[2]}, reviewed · Nextfit" if use else f"Best open-source {t[2]} tools, reviewed · Nextfit"
+    desc = f"{t[6]} The best {kind}{t[2]} projects on GitHub and Hugging Face, each reviewed in plain English with a verdict: Worth it, Maybe or Not worth it. Updated every hour."
     others = " · ".join(f'<a href="{SITE}/t/{x[0]}">{e(x[2])}</a>' for x in TOPICS if x[0] != tid)
+    others_u = " · ".join(f'<a href="{SITE}/u/{x[0]}">{e(x[1])}</a>' for x in USES if x[0] != use)
     items = [{"@type": "ListItem", "position": n + 1, "url": f"{SITE}/p/{c['id']}", "name": c["name"]} for n, c in enumerate(best[:20])]
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{e(title)}</title><meta name="description" content="{e(desc[:300])}"><link rel="canonical" href="{SITE}/t/{tid}">
-<meta property="og:title" content="{e(title)}"><meta property="og:description" content="{e(desc[:300])}">{brand_tags(f"{SITE}/t/{tid}")}
+<title>{e(title)}</title><meta name="description" content="{e(desc[:300])}"><link rel="canonical" href="{SITE}/{path}">
+<meta property="og:title" content="{e(title)}"><meta property="og:description" content="{e(desc[:300])}">{brand_tags(f"{SITE}/{path}")}
 <style>body{{font:15px/1.6 Manrope,system-ui,sans-serif;max-width:820px;margin:0 auto;padding:28px 18px 48px;color:#C3CAD6;background:#0F141D}}
 h1,h2,b{{color:#F5F7FA}}h1{{font-size:30px;line-height:1.15;letter-spacing:-.03em;margin:18px 0 8px}}h2{{font-size:17px;margin:28px 0 8px}}
 a{{color:#9DBEFF;text-decoration:none}}small{{color:#8C96A8}}ol,ul{{padding-left:20px}}li{{margin:0 0 10px}}.v{{font-size:12px;font-weight:700}}
 .worth{{color:#3FCF8E}}.maybe{{color:#F2B544}}.not{{color:#F26D6D}}.top{{display:flex;justify-content:space-between;align-items:center}}.top img{{height:24px}}
 .go{{display:inline-block;background:#4F8CFF;color:#fff;font-weight:700;padding:10px 16px;border-radius:10px}}</style></head><body>
-<p class="top"><a href="{SITE}/"><img src="/brand/logo-dark.png" alt="Nextfit"></a><a class="go" href="{SITE}/?topic={tid}">Open in Nextfit →</a></p>
-<h1>Best open-source {e(t[2])} tools, reviewed</h1><p>{e(t[6])} Every project is read and reviewed in plain English, then judged Worth it, Maybe or Not worth it for a small team. Updated every hour.</p>
+<p class="top"><a href="{SITE}/"><img src="/brand/logo-dark.png" alt="Nextfit"></a><a class="go" href="{SITE}/?{open_q}">Open in Nextfit →</a></p>
+<h1>{e(title.split(" · ")[0])}</h1><p>{e(t[6])} Every project is read and reviewed in plain English, then judged Worth it, Maybe or Not worth it for a small team. Updated every hour.</p>
 {"<h2>Rising this week</h2><ul>" + "".join(li(c) for c in rising) + "</ul>" if rising else ""}
 <h2>Top rated</h2><ol>{"".join(li(c) for c in best)}</ol>
-<h2>Other topics</h2><p>{others}</p>
-<script type="application/ld+json">{ld({"@context": "https://schema.org", "@type": "CollectionPage", "name": title, "description": desc, "url": f"{SITE}/t/{tid}",
+<h2>By use case</h2><p>{others_u}</p>
+<h2>{"Topics" if use else "Other topics"}</h2><p>{others}</p>
+<script type="application/ld+json">{ld({"@context": "https://schema.org", "@type": "CollectionPage", "name": title, "description": desc, "url": f"{SITE}/{path}",
     "mainEntity": {"@type": "ItemList", "itemListElement": items}})}</script></body></html>"""
 
 
@@ -1924,7 +2218,8 @@ def landing_seo(page):
         {"@type": "ItemList", "name": "Top rated on Nextfit", "itemListElement": [
             {"@type": "ListItem", "position": n + 1, "url": f"{SITE}/p/{r['id']}", "name": r["name"]} for n, r in enumerate(top[:20])]}]})
     page = page.replace('<nav class="nav" id="nav" aria-label="Topics"></nav>', f'<nav class="nav" id="nav" aria-label="Topics">{links}</nav>', 1)
-    page = page.replace("</body>", f'<noscript><h2>Top rated projects</h2><ul>{lis}</ul></noscript>\n<script type="application/ld+json">{graph}</script>\n</body>', 1)
+    uses = " · ".join(f'<a href="/u/{u[0]}">{e(u[1])}</a>' for u in USES)
+    page = page.replace("</body>", f'<noscript><h2>By use case</h2><p>{uses}</p><h2>Top rated projects</h2><ul>{lis}</ul></noscript>\n<script type="application/ld+json">{graph}</script>\n</body>', 1)
     return page
 
 
@@ -1969,8 +2264,9 @@ def llms_txt():
              "Worth it, Maybe or Not worth it. Reviews are written by an AI model and checked against facts by rules; no person reviews them.", "",
              "## Topics", ""]
     lines += [f"- [{t[2]}]({SITE}/t/{t[0]}): {t[6]}" for t in TOPICS]
+    lines += ["", "## By use case", ""] + [f"- [{u[1]}]({SITE}/u/{u[0]}): {u[3]}" for u in USES]
     lines += ["", "## Data", "",
-              f"- [Catalog API]({SITE}/api/feed): JSON, open (CORS *). Parameters: q, topic, source (github|huggingface), kind (rising|proven), verdict (worth|maybe|not), sort (rated|rising), page, per.",
+              f"- [Catalog API]({SITE}/api/feed): JSON, open (CORS *). Parameters: q, topic, source (github|huggingface), kind (rising|proven), use ({'|'.join(USE)}), verdict (worth|maybe|not), sort (rated|rising), page, per.",
               f"- [One project]({SITE}/api/item?id=gh:owner/repo): JSON for a single project.",
               f"- [Overview]({SITE}/api/overview): topic counts and the projects rising this week.",
               f"- [RSS]({SITE}/feed.xml): the newest reviews.", f"- [Sitemap]({SITE}/sitemap.xml): every reviewed project's page at /p/<id>.", "",
@@ -1988,6 +2284,7 @@ def sitemap():
     rows = db().execute("SELECT id, worded_at FROM items WHERE worded_at IS NOT NULL ORDER BY score DESC LIMIT 45000").fetchall()
     urls = "".join(f"<url><loc>{SITE}/p/{html.escape(urllib.parse.quote(r['id'], safe=':/'))}</loc><lastmod>{r['worded_at'][:10]}</lastmod></url>" for r in rows)
     topics = "".join(f"<url><loc>{SITE}/t/{t[0]}</loc><changefreq>hourly</changefreq></url>" for t in TOPICS)
+    topics += "".join(f"<url><loc>{SITE}/u/{u[0]}</loc><changefreq>hourly</changefreq></url>" for u in USES)
     return f'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>{SITE}/</loc><changefreq>hourly</changefreq></url>{topics}{urls}</urlset>'
 
 
@@ -2066,6 +2363,8 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send(200, landing_seo(f.read()).encode(), "text/html; charset=utf-8", "no-cache")
             if path.startswith("/t/") and path[3:] in TOPIC:
                 return self.send(200, topic_page(path[3:]), "text/html; charset=utf-8", "public, max-age=1800")
+            if path.startswith("/u/") and path[3:] in USE:
+                return self.send(200, topic_page(None, path[3:]), "text/html; charset=utf-8", "public, max-age=1800")
             if path == "/llms.txt":
                 return self.send(200, llms_txt(), "text/plain; charset=utf-8", "public, max-age=3600")
             if path == "/api/overview":
@@ -2100,7 +2399,7 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/health":
                 o = db().execute("SELECT COUNT(*) n, SUM(worded_at IS NOT NULL) w, SUM(source='huggingface') h FROM items").fetchone()
                 return self.send(200, {"ok": True, "v": 3, "at": meta("at"), "items": o["n"], "worded": o["w"] or 0, "huggingface": o["h"] or 0,
-                                       "words_today": words_today(), "words_per_day": WORDS_PER_DAY})
+                                       "words_today": words_today(), "words_per_day": words_per_day()})
         except Exception as e:
             print(f"tophub: {path} failed ({type(e).__name__}: {e})", flush=True)
             return self.send(500, {"error": "failed"})
