@@ -5,7 +5,7 @@
  * Every component of the software system (Frontend, API Gateway, Backend, Database, Cache, CI/CD, ...)
  * shows how many Nextfit repos sit there, and this week's rising repos pulse inside the component they belong to.
  *
- * Data (same origin on nextfit.nassirmajed.sa):
+ * Data (same origin on nextfit.dev):
  *   api/overview                 → topic counts + `featured` (the "Rising this week" list)
  *   api/feed?q=<term>&per=1      → `total` for keyword components (Storage, Cache, CI/CD, ...), loaded when idle and cached 1h
  *   api/feed?topic=…|q=…&per=3   → the "top repos here" list, loaded on first hover
@@ -13,7 +13,7 @@
  * Usage:
  *   import { mountHero3D } from './nextfit-hero3d.js';
  *   const hero = mountHero3D(document.getElementById('hero3d'));                 // on the site
- *   const hero = mountHero3D(el, { api: 'https://nextfit.nassirmajed.sa/api/' }); // elsewhere (CORS is open)
+ *   const hero = mountHero3D(el, { api: 'https://nextfit.dev/api/' }); // elsewhere (CORS is open)
  *   hero.destroy();
  */
 

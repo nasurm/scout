@@ -1,7 +1,7 @@
 name: Deploy
 
 # Pushes to main deploy Nextfit to the shared OCI server (p-proj-01): one container on 127.0.0.1:8091,
-# bound to localhost; nextfit.nassirmajed.sa reaches it through Caddy in oci-edge.
+# bound to localhost; nextfit.dev reaches it through Caddy in oci-edge.
 on:
   push:
     branches: [main]

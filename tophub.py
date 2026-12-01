@@ -43,7 +43,7 @@ if os.path.exists(os.path.join(STATE, "scout.db")) and not os.path.exists(DB):
 OLD_JSON = os.path.join(STATE, "scout.json")  # the shelf before the catalog: its cards are kept
 BRAND = os.path.join(os.path.dirname(os.path.abspath(__file__)), "brand")  # the logo, icons and link preview
 HERO3D = os.path.join(os.path.dirname(os.path.abspath(__file__)), "hero3d")  # the landing page's 3D map of where repos sit
-SITE = os.environ.get("TOPHUB_SITE", "https://nextfit.nassirmajed.sa")
+SITE = os.environ.get("TOPHUB_SITE", "https://nextfit.dev")
 EVERY = 3600
 WORDS_PER_DAY = int(os.environ.get("TOPHUB_WORDS_PER_DAY", "1000"))  # cards the model writes a day, at most
 WORDS_PER_HOUR = max(1, -(-WORDS_PER_DAY // 22))                    # spread over the day, a little ahead

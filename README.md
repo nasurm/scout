@@ -1,6 +1,6 @@
 # Nextfit · The next thing that fits
 
-[nextfit.nassirmajed.sa](https://nextfit.nassirmajed.sa): a catalog of open-source projects from GitHub and models,
+[nextfit.dev](https://nextfit.dev): a catalog of open-source projects from GitHub and models,
 datasets and Spaces from Hugging Face that grows every hour, each explained in plain English with a verdict, for
 anyone who wants to keep up without reading a hundred READMEs. It is also the shelf of books under Kalemat's card in the
 office at [nassirmajed.sa](https://nassirmajed.sa) (رف الاكتشافات).
@@ -100,7 +100,7 @@ and due briefings are written to `outbox/` in the data volume and recorded as *h
 |---|---|
 | Server | `/opt/apps/tophub/production`, one `python:3.13-alpine` container on `127.0.0.1:8091` (bound to localhost) |
 | Serves | `/` (the page), `/account`, `/admin` and their private `/api/me`, `/api/auth/*`, `/api/admin/*` (never cached, no CORS), `/api/overview`, `/api/feed` (paged, filtered, searched), `/api/item`, `/p/<id>`, `/sitemap.xml`, `/feed.xml`, `/tophub.json` (the office's shelf) and `/health`; JSON is open to any site |
-| Address | [nextfit.nassirmajed.sa](https://nextfit.nassirmajed.sa), through Caddy in oci-edge, which asks the showcase service first (`/api/pass?tool=scout`) |
+| Address | [nextfit.dev](https://nextfit.dev), through Caddy in oci-edge, which asks the showcase service first (`/api/pass?tool=scout`); nextfit.nassirmajed.sa, www.nextfit.dev, scout. and tophub. redirect there. DNS: [docs/cloudflare-nextfit-dev.md](docs/cloudflare-nextfit-dev.md) |
 | Read by | the office's showcase service (`oci-edge/ops/showcase.py`, `/server/api/scout`), which applies the shelf's public / private / hidden setting from the black box |
 | Data | the `tophub_data` volume: `tophub.db`, the catalog (SQLite with full-text search) and the subscriber tables; `outbox/` when no email sender is set |
 | Model | Gemini (`GEMINI_API_KEY`), or `http://llm-shared:3001/v1` on the `ai-shared` network once `LLM_GATEWAY_KEY` is set |
