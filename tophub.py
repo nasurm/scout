@@ -1451,6 +1451,10 @@ def cycle():
         classify_uses(llm_endpoint())  # the reviews written before use cases existed get theirs from the model
     except Exception as e:
         errors.append(f"uses: {e}")
+    try:
+        skill_demos(llm_endpoint())  # the examples /skills plays for the highest-rated Claude skills
+    except Exception as e:
+        errors.append(f"skill examples: {e}")
     purge_adult()  # a review can reveal what a description hid
     t = now()
     meta("at", iso(t))
@@ -2271,6 +2275,24 @@ projects, never anything about you.</p>
 </main></body></html>"""
 
 
+# ---------- the Top 10 skills for Claude (/skills): for people who use Claude a lot rather than build with it ----------
+
+SKILL_POV = [  # (id, English, Arabic, words that give it away); the model's own pick (card "pov") comes first
+    ("jobs", "Jobs & careers", "الوظائف", r"resume|\bcv\b|\bjobs?\b|career|interview|hiring|recruit"),
+    ("writing", "Writing", "الكتابة", r"writ\w*|humani[sz]\w*|copywrit\w*|essays?|blog|\btone\b|grammar|unslop|prose"),
+    ("research", "Research", "البحث", r"research|papers?\b|sources|citations?|academic|scholar|last30days"),
+    ("marketing", "Marketing", "التسويق", r"\bseo\b|marketing|social media|\bads\b|campaigns?|\bsales\b|brand|launch"),
+    ("design", "Design", "التصميم", r"design|\bui\b|\bux\b|diagrams?|icons?|slides?|\bppt\b|presentations?|figma|taste"),
+    ("video", "Video", "الفيديو", r"video|animation|ffmpeg|remotion|motion"),
+    ("data", "Data", "البيانات", r"\bdata\b|\bsql\b|spreadsheets?|excel|charts?|analytics|dashboards?"),
+    ("memory", "Memory & notes", "الذاكرة والملاحظات", r"memory|\bnotes?\b|obsidian|knowledge|\bwiki\b"),
+    ("security", "Security", "الأمان", r"security|attack|pentest\w*|vulnerab\w*"),
+    ("coding", "Coding", "البرمجة", r"\bcode\b|coding|developers?|engineer\w*|programm\w*|refactor\w*"),
+]
+SKILL_POV_ID = {p[0]: p for p in SKILL_POV}
+POV_EVERYDAY = ("everyday", "Everyday", "يومي")
+
+
 def slash_name(full):
     """A skill's short handle, like the /humanizer people type: the repo's name without the 'claude-' / '-skill' noise."""
     owner, _, repo = full.partition("/")
@@ -2279,181 +2301,458 @@ def slash_name(full):
     return "/" + (owner.lower() if n in ("", "skills", "skill", "claude") else n)
 
 
-def top_skills(n=9):
-    """The best-rated Claude skills that are worth it, in two lists: everyday work (writing, research, marketing, data...)
-    and building software. Ranked by Nextfit's score; the bar is each one's score next to the list's first."""
-    rows = db().execute("""SELECT id, name, url, card, score, stars, uses FROM items WHERE topic='skills' AND verdict='worth'
-                           AND worded_at IS NOT NULL ORDER BY score DESC LIMIT 300""").fetchall()
-    work, build = [], []
+def skill_pov(name, card):
+    """Which part of life or work a skill is for (Jobs & careers for a resume builder): the model's pick, else its words."""
+    if card.get("pov") in SKILL_POV_ID:
+        return SKILL_POV_ID[card["pov"]][:3]
+    text = f"{name.replace('/', ' ')} {card.get('what', '')} {card.get('who', '')}".lower()
+    return next((p[:3] for p in SKILL_POV if re.search(p[3], text)), POV_EVERYDAY)
+
+
+def skill_rating(o):
+    """Out of 10, from what Nextfit already measures, so the number can be explained: how well it is kept up (6 to 8),
+    how many people use it (up to +1), whether it is growing this week (up to +0.5) and how easy it is to add (up to
+    +0.5). Every skill here is already rated "worth it"; this says how strongly."""
+    tones = [h.get("tone") for h in o.get("health") or [] if isinstance(h, dict) and h.get("tone") in ("good", "warn")]
+    care = sum(t == "good" for t in tones) / len(tones) if tones else 0.5
+    stars, week = o.get("stars") or 0, o.get("week") or 0
+    pop = min(1.0, math.log10(1 + stars) / 5)
+    mom = 1.0 if week >= 500 else 0.5 if week >= 50 else 0.0
+    ease = {"easy": 1.0, "medium": 0.5}.get(o.get("effort"), 0.0)
+    why = []
+    if care >= 0.75:
+        why.append("kept")
+    if stars >= 1000:
+        why.append("used")
+    if mom:
+        why.append("rising")
+    if ease == 1.0:
+        why.append("easy")
+    return round(min(10.0, 6 + 2 * care + pop + 0.5 * mom + 0.5 * ease), 1), why, {"care": round(care, 2), "stars": stars, "week": week}
+
+
+def top_skills(n=10):
+    """The best Claude skills that are worth it, in two lists (everyday work, and building software), ranked by the
+    rating out of 10. "Awesome" lists are links, not a skill to add, so they are left out."""
+    rows = db().execute("""SELECT * FROM items WHERE topic='skills' AND verdict='worth' AND worded_at IS NOT NULL
+                           ORDER BY score DESC LIMIT 300""").fetchall()
+    cand = []
     for r in rows:
-        uses = set((r["uses"] or "").split())
         c = json.loads(r["card"] or "{}")
-        if not c.get("what") or re.match(r"awesome", r["name"].partition("/")[2], re.I):  # "awesome" lists are links, not a skill to add
+        if not c.get("what") or re.match(r"awesome", r["name"].partition("/")[2], re.I):
             continue
-        it = {"id": r["id"], "slash": slash_name(r["name"]), "name": r["name"], "url": r["url"], "what": c.get("what", ""),
-              "who": c.get("who", ""), "why": c.get("reason", ""), "stars": r["stars"] or 0, "score": r["score"] or 0}
-        if uses - {"coding"} and len(work) < n:
-            work.append(dict(it))
-        if "coding" in uses and len(build) < n:
-            build.append(dict(it))
-        if len(work) >= n and len(build) >= n:
-            break
-    for lst in (work, build):
-        top = max((x["score"] for x in lst), default=0) or 1
-        for x in lst:
-            x["bar"] = max(0.12, min(1.0, x["score"] / top))
-            del x["score"]
+        try:
+            o = out_item(r)
+        except Exception as e:  # one odd row never takes the page down
+            print(f"tophub: /skills skipped {r['id']} ({type(e).__name__})", flush=True)
+            continue
+        rating, why, parts = skill_rating(o)
+        pov = skill_pov(r["name"], c)
+        demo = c.get("demo") if isinstance(c.get("demo"), dict) and c["demo"].get("ask") and c["demo"].get("with") else None
+        cand.append(({**{k: o.get(k) for k in ("id", "name", "url", "avatar", "what", "who", "stars", "week", "effort")},
+                      "slash": slash_name(r["name"]), "rating": rating, "why": why, "parts": parts,
+                      "pov": {"id": pov[0], "en": pov[1], "ar": pov[2]}, "demo": demo}, set((r["uses"] or "").split()), r["score"] or 0))
+    cand.sort(key=lambda x: (-x[0]["rating"], -x[2]))
+    work = [dict(x[0]) for x in cand if x[1] - {"coding"} and x[0]["pov"]["id"] not in ("coding", "security")][:n]
+    build = [dict(x[0]) for x in cand if "coding" in x[1] or x[0]["pov"]["id"] in ("coding", "security")][:n]
     return {"work": work, "build": build}
 
 
+SKILL_DEMO_PROMPT = """Below are Claude skills (add-ons that teach Claude to do one job well). For each, show a non-technical
+person what changes when Claude has the skill: one realistic request they would type, a short typical answer from Claude
+WITHOUT the skill, and the answer WITH the skill. Base the "with" answer only on what the README says the skill does;
+never invent features. Plain English, no hype, no emoji. Keep it short enough to read in 15 seconds.
+
+Return only JSON: {{"items": [{{
+  "id": "<id as given>",
+  "pov": "one of: {povs}",
+  "ask": "the request, first person, at most 18 words",
+  "without": "what Claude usually gives without the skill, 1 to 2 short lines",
+  "with": "what Claude gives with the skill, 2 to 4 short lines, concrete, in the style the skill produces"
+}}]}}
+
+Skills:
+{rows}"""
+SKILL_DEMOS_PER_CALL, SKILL_DEMO_CALLS_PER_HOUR = 8, 2
+
+
+def skill_demos(ep, calls=SKILL_DEMO_CALLS_PER_HOUR):
+    """Writes the example that /skills plays when a skill is opened, for the highest-rated skills that have none yet:
+    a few calls an hour, so the Top 10 lists are covered within the hour and new arrivals soon after."""
+    if not ep:
+        return 0
+    done = 0
+    for _ in range(calls):
+        top = top_skills(40)
+        want = [x["id"] for x in top["work"] + top["build"] if not x["demo"]]
+        want = list(dict.fromkeys(want))[:SKILL_DEMOS_PER_CALL]
+        if not want:
+            break
+        lines = []
+        for i in want:
+            r = db().execute("SELECT id, name, about, card FROM items WHERE id=?", (i,)).fetchone()
+            c = json.loads(r["card"] or "{}")
+            readme = gh_readme(r["name"]) if r["id"].startswith("gh:") else ""
+            lines.append(json.dumps({"id": r["id"], "name": r["name"], "what": c.get("what", ""), "who": c.get("who", ""),
+                                     "about": r["about"] or "", "readme": clean(re.sub(r"<[^>]+>", " ", readme), 2500)}, ensure_ascii=False))
+        try:
+            text = ask(ep, SKILL_DEMO_PROMPT.format(povs=", ".join(p[0] for p in SKILL_POV) + ", everyday", rows="\n".join(lines)), effort="low")
+            got = {i["id"]: i for i in json.loads(text[text.find("{"):text.rfind("}") + 1]).get("items", []) if isinstance(i, dict) and i.get("id")}
+        except Exception as e:
+            print(f"tophub: skill examples skipped a batch ({type(e).__name__})", flush=True)
+            break
+        with lock:
+            for i in want:
+                g = got.get(i)
+                r = db().execute("SELECT card FROM items WHERE id=?", (i,)).fetchone()
+                c = json.loads(r["card"] or "{}")
+                if g and g.get("ask") and g.get("with"):
+                    c["demo"] = {"ask": cap(clean(g.get("ask"), 140)), "without": cap(clean(g.get("without"), 220)),
+                                 "with": cap(clean(g.get("with"), 420))}
+                    if g.get("pov") in SKILL_POV_ID:
+                        c["pov"] = g["pov"]
+                else:
+                    c["demo"] = {"none": True}  # asked once; the page says so rather than asking again every hour
+                db().execute("UPDATE items SET card=? WHERE id=?", (json.dumps(c, ensure_ascii=False), i))
+                done += 1
+            db().commit()
+        time.sleep(4)
+    return done
+
+
+def _site_tokens():
+    """Nextfit's own colours, fonts and dark / light values, read from the main page so /skills always matches it."""
+    try:
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "index.html"), encoding="utf-8") as f:
+            page = f.read()
+        m = re.search(r"(:root \{.*?\n\}\n:root\[data-theme=\"light\"\] \{.*?\n\}\n:root\[lang=\"ar\"\][^\n]*)", page, re.S)
+        return m.group(1) if m else ""
+    except OSError:
+        return ""
+
+
 def skills_page():
-    """/skills: Nextfit's idea in one screen for people who just 'let Claude do it': the 9 best skills to give Claude,
-    each in one plain line, a tap to copy what to paste into Claude, and a picture of the list to share."""
+    """/skills: the 10 best skills to give Claude, each with its point of view, a rating out of 10 and, when opened,
+    an example of it at work and one tap to copy what to paste into Claude. A picture of the list can be shared."""
     data = top_skills()
-    when = datetime.now(timezone.utc).strftime("%Y-%m-%d")
-    payload = json.dumps({**data, "date": when}, ensure_ascii=False).replace("</", "<\\/")
-    title = "Top 9 skills for Claude · Nextfit"
-    desc = ("Claude is good. With the right skills, it's great. The 9 best Claude skills right now, each in one plain line: "
-            "give Claude the link and it adds the skill.")
-    return f"""<!doctype html><html lang="en" dir="ltr" data-theme="dark"><head><meta charset="utf-8">
+    payload = json.dumps({**data, "date": now().strftime("%Y-%m-%d")}, ensure_ascii=False).replace("</", "<\\/")
+    desc = ("Claude is great. With the right skills it gets far better. The 10 best Claude skills right now, each rated out "
+            "of 10 with an example of it at work: copy one and drop it into Claude.")
+    return (SKILLS_HTML.replace("%%TOKENS%%", _site_tokens()).replace("%%SITE%%", SITE).replace("%%DESC%%", html.escape(desc))
+            .replace("%%ADSENSE%%", adsense_tag()).replace("%%DATA%%", payload))
+
+
+SKILLS_HTML = r"""<!doctype html><html lang="en" dir="ltr" data-theme="dark"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>{title}</title><meta name="description" content="{html.escape(desc)}"><link rel="canonical" href="{SITE}/skills">
-<meta property="og:site_name" content="Nextfit"><meta property="og:type" content="website"><meta property="og:url" content="{SITE}/skills">
-<meta property="og:title" content="Top 9 skills for Claude"><meta property="og:description" content="{html.escape(desc)}">
-<meta property="og:image" content="{SITE}/brand/og-skills.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<title>Top 10 skills for Claude · Nextfit</title><meta name="description" content="%%DESC%%"><link rel="canonical" href="%%SITE%%/skills">
+<meta property="og:site_name" content="Nextfit"><meta property="og:type" content="website"><meta property="og:url" content="%%SITE%%/skills">
+<meta property="og:title" content="Top 10 skills for Claude · Nextfit"><meta property="og:description" content="%%DESC%%">
+<meta property="og:image" content="%%SITE%%/brand/og-skills.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image"><meta name="theme-color" content="#0F141D">
 <link rel="icon" type="image/png" sizes="32x32" href="/brand/icon-32.png"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;700;800&family=IBM+Plex+Sans+Arabic:wght@500;700&family=Geist+Mono:wght@500&display=swap" rel="stylesheet">
-{adsense_tag()}
-<script>(function(){{var d=document.documentElement,g=function(k){{try{{return localStorage.getItem("nextfit-"+k)}}catch(e){{return null}}}};
-var q=/[?&]lang=(ar|en)\\b/.exec(location.search),l=q?q[1]:g("lang")||((navigator.language||"").slice(0,2)==="ar"?"ar":"en");
-d.lang=l;d.dir=l==="ar"?"rtl":"ltr";d.setAttribute("data-theme",g("mode")==="light"?"light":"dark")}})();</script>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+%%ADSENSE%%
+<script>(function(){var d=document.documentElement,g=function(k){try{return localStorage.getItem("nextfit-"+k)}catch(e){return null}};
+var q=/[?&]lang=(ar|en)\b/.exec(location.search),l=q?q[1]:g("lang")||((navigator.language||"").slice(0,2)==="ar"?"ar":"en");
+d.lang=l;d.dir=l==="ar"?"rtl":"ltr";d.setAttribute("data-theme",g("mode")==="light"?"light":"dark")})();</script>
 <style>
-:root{{--bg:#0F141D;--card:#141A25;--soft:#1A212E;--line:#232B3A;--ink:#F5F7FA;--ink2:#C3CAD6;--muted:#8C96A8;--accent:#4F8CFF;--accent-soft:rgb(79 140 255/.14);--bar:#4F8CFF;--bar-bg:#232B3A;
---font:"Manrope","IBM Plex Sans Arabic",system-ui,-apple-system,"Segoe UI",sans-serif;--mono:"Geist Mono",ui-monospace,Consolas,monospace}}
-:root[data-theme="light"]{{--bg:#FFFFFF;--card:#FFFFFF;--soft:#F1F4F9;--line:#E3E8F0;--ink:#111827;--ink2:#364152;--muted:#667085;--accent:#2563EB;--accent-soft:#EBF2FF;--bar:#2563EB;--bar-bg:#E3E8F0}}
-:root[lang="ar"]{{--font:"IBM Plex Sans Arabic","Manrope",system-ui,sans-serif}}
-*{{box-sizing:border-box}}html,body{{margin:0;height:100%}}
-body{{background:var(--bg);color:var(--ink);font:15px/1.45 var(--font);-webkit-font-smoothing:antialiased}}
-.wrap{{max-width:540px;margin:0 auto;min-height:100%;display:flex;flex-direction:column;padding:12px 16px calc(84px + env(safe-area-inset-bottom))}}
-.top{{display:flex;align-items:center;justify-content:space-between;height:36px}}
-.top img{{height:22px;display:block}}.top .lm{{display:none}}:root[data-theme="light"] .top .ld{{display:none}}:root[data-theme="light"] .top .lm{{display:block}}
-.ib{{border:1px solid var(--line);background:var(--card);color:var(--ink2);border-radius:10px;height:34px;min-width:34px;padding:0 10px;font:600 14px var(--font);cursor:pointer}}
-h1{{margin:10px 0 2px;font-size:24px;line-height:1.15;font-weight:800;letter-spacing:-.02em}}
-:root[lang="ar"] h1{{letter-spacing:0;line-height:1.35}}
-.sub{{margin:0;color:var(--ink2);font-size:13.5px}}.sub b{{color:var(--accent);font-weight:700}}
-.chips{{display:flex;gap:8px;margin:12px 0 8px}}
-.chip{{flex:1;border:1px solid var(--line);background:var(--card);color:var(--ink2);border-radius:999px;height:36px;font:700 13px var(--font);cursor:pointer}}
-.chip[aria-pressed="true"]{{background:var(--accent);border-color:var(--accent);color:#fff}}
-ol{{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}}
-li button{{all:unset;box-sizing:border-box;width:100%;display:grid;grid-template-columns:18px 1fr 64px;gap:2px 10px;align-items:center;padding:7px 2px;border-bottom:1px solid var(--line);cursor:pointer}}
-li button:hover,li button:focus-visible{{background:var(--soft)}}
-.n{{grid-row:1/3;color:var(--muted);font:500 12px var(--mono);text-align:center}}
-.s{{font:500 14.5px var(--mono);color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;direction:ltr;text-align:start}}
-:root[dir="rtl"] .s{{text-align:right}}
-.w{{grid-column:2/4;color:var(--muted);font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;direction:ltr;text-align:start}}
-:root[dir="rtl"] .w{{text-align:right}}
-.b{{height:6px;border-radius:3px;background:var(--bar-bg);overflow:hidden}}.b i{{display:block;height:100%;background:var(--bar);border-radius:3px}}
-.empty{{color:var(--muted);padding:24px 0;text-align:center}}
-.how{{margin:10px 0 0;color:var(--muted);font-size:12.5px;text-align:center}}
-.dock{{position:fixed;inset:auto 0 0 0;background:linear-gradient(transparent,var(--bg) 30%);padding:18px 16px calc(12px + env(safe-area-inset-bottom))}}
-.dock div{{max-width:540px;margin:0 auto;display:flex;gap:8px}}
-.btn{{flex:1;height:46px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:700 14.5px var(--font);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none}}
-.btn.p{{background:var(--accent);border-color:var(--accent);color:#fff}}
-.sheet{{position:fixed;inset:0;display:none;align-items:flex-end;justify-content:center;background:rgb(0 0 0/.5);z-index:9}}
-.sheet.on{{display:flex}}
-.card{{width:100%;max-width:540px;background:var(--card);border-radius:18px 18px 0 0;padding:18px 16px calc(16px + env(safe-area-inset-bottom));border-top:1px solid var(--line)}}
-.card h2{{margin:0;font:500 20px var(--mono);direction:ltr;text-align:start}}.card .full{{color:var(--muted);font-size:12.5px;margin:2px 0 10px;direction:ltr;text-align:start}}
-.card p{{margin:0 0 8px;color:var(--ink2);font-size:14.5px}}.card p span{{color:var(--muted)}}
-.card .row{{display:flex;gap:8px;margin-top:14px}}
-.copy{{margin:6px 0 0;background:var(--soft);border:1px dashed var(--line);border-radius:10px;padding:10px;font:500 12.5px var(--mono);color:var(--ink2);direction:ltr;text-align:left;word-break:break-all}}
-.toast{{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:999px;font-weight:700;font-size:13.5px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:10}}
-.toast.on{{opacity:1}}
+%%TOKENS%%
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; background: var(--app); }
+body { margin: 0; background: var(--glow), var(--app); color: var(--ink); font: 14px/1.55 var(--font); letter-spacing: -.005em; -webkit-font-smoothing: antialiased; min-height: 100dvh; }
+:root[lang="ar"] body { letter-spacing: 0; line-height: 1.7; }
+a { color: inherit; } button { font: inherit; color: inherit; cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 10px; }
+.en { direction: ltr; unicode-bidi: isolate; }
+.pg { max-width: 760px; margin: 0 auto; padding: 14px 16px 18px; display: flex; flex-direction: column; gap: 14px; min-height: 100dvh; }
+/* the header, as on the main page */
+.top { display: flex; align-items: center; gap: 6px; }
+.logo { flex: 1; display: flex; text-decoration: none; }
+.logo img { display: block; height: 26px; width: auto; } .logo .wm-light, :root[data-theme="light"] .logo .wm-dark { display: none; } :root[data-theme="light"] .logo .wm-light { display: block; }
+.ibtn { width: 34px; height: 34px; flex: none; display: inline-grid; place-items: center; border: 0; border-radius: 10px; background: transparent; color: var(--muted); text-decoration: none; font-weight: 700; }
+.ibtn:hover { background: var(--soft); color: var(--ink); } .ibtn svg { width: 17px; height: 17px; }
+#theme .i-sun, :root[data-theme="light"] #theme .i-moon { display: none; } :root[data-theme="light"] #theme .i-sun { display: inline-grid; }
+/* the title, as the main page's hero */
+.hero h1 { margin: 0; font-size: 30px; line-height: 1.12; font-weight: 800; letter-spacing: -.035em; }
+.hero h1 span + span { color: var(--accent); }
+:root[lang="ar"] .hero h1 { letter-spacing: 0; line-height: 1.35; }
+.hero p { margin: 6px 0 0; color: var(--ink2); font-size: 14px; max-width: 62ch; }
+.hero p b { color: var(--ink); font-weight: 700; }
+/* which list: the main page's segmented buttons */
+.seg { display: flex; gap: 4px; padding: 4px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); }
+.seg button { flex: 1; height: 34px; border: 0; border-radius: 9px; background: transparent; color: var(--ink2); font-weight: 650; font-size: 13px; }
+.seg button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-ink); box-shadow: inset 0 0 0 1px var(--accent-line); }
+/* the rows, as the main list's rows */
+.list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.row { display: grid; grid-template-columns: 18px 36px minmax(0, 1fr) 64px; gap: 12px; align-items: center; width: 100%; border: 0; background: transparent; text-align: start; padding: 8px 10px; border-radius: 12px; transition: background .15s, transform .15s; }
+.row:hover { background: var(--surface); } .row:active { transform: scale(.985); }
+.rk { color: var(--muted); font: 500 12px var(--mono); text-align: center; }
+.av { width: 36px; height: 36px; border-radius: 11px; object-fit: cover; background: var(--soft); }
+.av.letter { display: grid; place-items: center; font-weight: 800; font-size: 14px; color: var(--ink2); }
+.nm { min-width: 0; display: grid; gap: 1px; }
+.nm b { display: flex; align-items: center; gap: 6px; min-width: 0; font-weight: 700; font-size: 13.5px; }
+.sl { font: 500 14px var(--mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: ltr; unicode-bidi: isolate; }
+.pov { flex: none; font-size: 10.5px; font-weight: 700; color: var(--muted); border: 1px solid var(--line2); border-radius: 6px; padding: 0 6px; white-space: nowrap; }
+.nm small { font-size: 12.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: ltr; text-align: start; unicode-bidi: plaintext; }
+.rt { display: grid; justify-items: end; gap: 3px; }
+.rt b { font-size: 15px; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+.rt b small { font-size: 10.5px; font-weight: 600; color: var(--muted); margin-inline-start: 1px; }
+.meter { width: 56px; height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; }
+.meter i { display: block; height: 100%; border-radius: 2px; background: var(--worth); transform-origin: left; animation: grow .7s cubic-bezier(.2,.8,.2,1) both; }
+:root[dir="rtl"] .meter i { transform-origin: right; margin-inline-start: auto; }
+@keyframes grow { from { transform: scaleX(0); } }
+.list li { animation: rise .45s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.empty { color: var(--muted); padding: 24px 0; text-align: center; }
+.foot { margin: auto 0 0; color: var(--muted); font-size: 12px; text-align: center; }
+.foot a { color: var(--ink2); }
+/* a skill opened: the row grows into a card (clip-path from the row's box), then its example plays */
+.scrim { position: fixed; inset: 0; background: rgb(5 8 12 / .55); backdrop-filter: blur(3px); opacity: 0; pointer-events: none; transition: opacity .3s; z-index: 8; }
+.scrim.on { opacity: 1; pointer-events: auto; }
+.sheet { position: fixed; z-index: 9; inset: 10px 10px 10px; margin: auto; max-width: 600px; max-height: 760px; display: none; flex-direction: column; gap: 12px; padding: 18px 16px 14px; border-radius: 20px; background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow); overflow: hidden; }
+.sheet.on { display: flex; }
+.sheet > * { opacity: 0; }
+.sheet.in > * { animation: rise .4s cubic-bezier(.2,.8,.2,1) both; }
+.sheet.in > *:nth-child(2) { animation-delay: .04s; } .sheet.in > *:nth-child(3) { animation-delay: .08s; } .sheet.in > *:nth-child(4) { animation-delay: .12s; }
+.sheet.in > *:nth-child(5) { animation-delay: .16s; } .sheet.in > *:nth-child(6) { animation-delay: .2s; } .sheet.in > *:nth-child(7) { animation-delay: .24s; }
+.ph { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding-inline-end: 34px; }
+.ph .av { width: 52px; height: 52px; border-radius: 14px; border: 1px solid var(--line); }
+.ph h2 { margin: 0; font: 500 19px var(--mono); direction: ltr; unicode-bidi: isolate; text-align: start; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ph .full { color: var(--muted); font-size: 12px; direction: ltr; text-align: start; unicode-bidi: plaintext; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.big { display: grid; justify-items: center; line-height: 1; }
+.big b { font-size: 30px; font-weight: 800; letter-spacing: -.04em; color: var(--worth); font-variant-numeric: tabular-nums; }
+.big small { font-size: 11px; color: var(--muted); font-weight: 600; margin-top: 4px; }
+.x { position: absolute; top: 12px; inset-inline-end: 12px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 700; border-radius: 999px; padding: 3px 10px; border: 1px solid var(--line2); color: var(--ink2); white-space: nowrap; }
+.chip.pov { border-color: var(--accent-line); background: var(--accent-soft); color: var(--accent-ink); }
+.chip.good { border-color: var(--worth-line); background: var(--worth-bg); color: var(--worth); }
+.chip.how { border-style: dashed; background: transparent; color: var(--muted); cursor: pointer; }
+.howtext { margin: -4px 0 0; font-size: 12px; color: var(--muted); display: none; } .howtext.on { display: block; }
+.what { margin: 0; color: var(--ink2); font-size: 14px; direction: ltr; text-align: start; unicode-bidi: plaintext; }
+.demo { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; border: 1px solid var(--line); border-radius: 14px; padding: 10px; background: var(--app); }
+.dtabs { display: flex; gap: 4px; }
+.dtabs button { height: 28px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--muted); font-size: 12px; font-weight: 700; }
+.dtabs button[aria-pressed="true"] { color: var(--ink); background: var(--soft); border-color: var(--line2); }
+.dtabs button.w[aria-pressed="true"] { color: var(--worth); background: var(--worth-bg); border-color: var(--worth-line); }
+.chat { flex: 1; min-height: 120px; overflow: auto; display: flex; flex-direction: column; gap: 8px; direction: ltr; }
+.msg { max-width: 88%; padding: 8px 12px; border-radius: 14px; font-size: 13.5px; line-height: 1.5; white-space: pre-wrap; animation: pop .35s cubic-bezier(.2,.9,.3,1.2) both; text-align: left; }
+@keyframes pop { from { opacity: 0; transform: translateY(6px) scale(.97); } }
+.msg.me { align-self: flex-end; background: var(--accent); color: var(--on-accent); border-bottom-right-radius: 4px; }
+.msg.ai { align-self: flex-start; background: var(--soft); color: var(--ink); border-bottom-left-radius: 4px; }
+.msg.ai.plain { color: var(--ink2); }
+.msg .who { display: block; font-size: 11px; font-weight: 700; color: var(--muted); margin-bottom: 2px; }
+.msg.ai.skill .who { color: #E08A68; }
+.dots { display: inline-flex; gap: 4px; padding: 4px 0; } .dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); animation: blink 1s infinite; }
+.dots i:nth-child(2) { animation-delay: .15s; } .dots i:nth-child(3) { animation-delay: .3s; }
+@keyframes blink { 50% { opacity: .25; } }
+.note { font-size: 11px; color: var(--muted); }
+.soon { margin: auto; color: var(--muted); font-size: 13px; text-align: center; padding: 18px 8px; }
+.acts { display: flex; gap: 8px; }
+.pillbtn { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 46px; border: 0; border-radius: 12px; background: var(--accent); color: var(--on-accent); font-weight: 650; font-size: 14px; padding: 0 16px; text-decoration: none; white-space: nowrap; }
+.pillbtn:hover { background: var(--accent-hi); } .pillbtn svg { width: 16px; height: 16px; }
+.pillbtn.ghost { flex: none; background: var(--soft); color: var(--ink); box-shadow: inset 0 0 0 1px var(--line); }
+.pillbtn.done { background: var(--worth); }
+.pn { display: flex; align-items: center; justify-content: space-between; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+:root[dir="rtl"] .pn svg { transform: scaleX(-1); }
+.toast { position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 10px); background: var(--ink); color: var(--app); padding: 10px 16px; border-radius: 999px; font-weight: 700; font-size: 13px; opacity: 0; transition: .25s; pointer-events: none; z-index: 20; }
+.toast.on { opacity: 1; transform: translate(-50%, 0); }
+@media (max-width: 520px) {
+  .pg { gap: 10px; padding: 10px 12px 12px; }
+  .hero h1 { font-size: 24px; } .hero p { font-size: 13px; }
+  :root[lang="ar"] .hero h1 { font-size: 21px; }
+  .row { padding: 6px 6px; gap: 10px; grid-template-columns: 16px 32px minmax(0, 1fr) 58px; } .av { width: 32px; height: 32px; border-radius: 10px; }
+  .sheet { inset: auto 0 0 0; max-height: 92dvh; border-radius: 20px 20px 0 0; padding-bottom: calc(14px + env(safe-area-inset-bottom)); }
+}
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 </style></head><body>
-<div class="wrap">
-  <div class="top"><a href="/" aria-label="Nextfit"><img class="ld" src="/brand/logo-dark.png" alt="Nextfit"><img class="lm" src="/brand/logo-light.png" alt=""></a>
-    <button class="ib" id="lang" type="button">ع</button></div>
-  <h1 data-t="title">Top 9 skills for Claude</h1>
-  <p class="sub" data-t="sub" data-html>Claude is good. <b>With the right skills, it's great.</b> Tap one, copy, paste it into Claude.</p>
-  <div class="chips" role="group"><button class="chip" type="button" data-l="work" aria-pressed="true" data-t="work">For everyday work</button><button class="chip" type="button" data-l="build" aria-pressed="false" data-t="build">For building software</button></div>
-  <ol id="list"></ol>
-  <p class="how" data-t="how">Rated by Nextfit from GitHub, updated every hour.</p>
+<div class="pg">
+  <header class="top">
+    <a class="logo" href="/" aria-label="Nextfit"><img class="wm-dark" src="/brand/logo-dark.png" alt="Nextfit"><img class="wm-light" src="/brand/logo-light.png" alt=""></a>
+    <button class="ibtn" id="share" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v13"/><path d="m16 6-4-4-4 4"/><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/></svg></button>
+    <button class="ibtn" id="theme" type="button"><span class="i-moon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg></span><span class="i-sun"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg></span></button>
+    <button class="ibtn" id="lang" type="button">ع</button>
+  </header>
+  <section class="hero"><h1><span data-t="h1a">Top 10 skills</span> <span data-t="h1b">for Claude</span></h1><p data-t="sub" data-html></p></section>
+  <div class="seg" role="group"><button type="button" data-l="work" aria-pressed="true" data-t="work">For everyday work</button><button type="button" data-l="build" aria-pressed="false" data-t="build">For building software</button></div>
+  <ol class="list" id="list"></ol>
+  <p class="foot"><span data-t="foot"></span> · <a href="/" data-t="home">Nextfit</a></p>
 </div>
-<div class="dock"><div><button class="btn p" id="share" type="button"><span data-t="share">Share this list</span></button><a class="btn" href="/account" data-t="weekly">Weekly by email</a></div></div>
-<div class="sheet" id="sheet" role="dialog" aria-modal="true"><div class="card">
-  <h2 id="s-slash"></h2><div class="full" id="s-full"></div>
-  <p id="s-what"></p><p id="s-who"></p>
-  <div class="copy" id="s-copy"></div>
-  <div class="row"><button class="btn p" id="s-go" type="button" data-t="copy">Copy for Claude</button><a class="btn" id="s-more" href="#" data-t="more">Full review</a></div>
-  <div class="row"><button class="btn" id="s-close" type="button" data-t="close">Close</button></div>
-</div></div>
+<div class="scrim" id="scrim"></div>
+<article class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="s-slash">
+  <div class="ph"><span id="s-av"></span><div style="min-width:0"><h2 id="s-slash"></h2><div class="full" id="s-full"></div></div><div class="big"><b id="s-rate"></b><small>/ 10</small></div></div>
+  <div class="chips" id="s-chips"></div>
+  <p class="howtext" id="s-how"></p>
+  <p class="what" id="s-what"></p>
+  <section class="demo" id="s-demo"></section>
+  <div class="acts"><button class="pillbtn" id="s-copy" type="button"></button><a class="pillbtn ghost" id="s-more" href="#" data-t="more"></a></div>
+  <nav class="pn"><button class="ibtn" id="s-prev" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button><span id="s-pos"></span><button class="ibtn" id="s-next" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button></nav>
+  <button class="ibtn x" id="s-close" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+</article>
 <div class="toast" id="toast"></div>
-<script id="data" type="application/json">{payload}</script>
+<script id="data" type="application/json">%%DATA%%</script>
 <script>
-(function(){{
-var D=JSON.parse(document.getElementById("data").textContent),root=document.documentElement,cur="work",open=null;
-var T={{en:{{title:"Top 9 skills for Claude",sub:"Claude is good. <b>With the right skills, it's great.</b> Tap one, copy, paste it into Claude.",
-work:"For everyday work",build:"For building software",how:"Rated by Nextfit from GitHub, updated every hour.",share:"Share this list",weekly:"Weekly by email",
-copy:"Copy for Claude",more:"Full review",close:"Close",who:"For: ",copied:"Copied. Paste it into Claude.",saved:"Image saved",empty:"Nothing here yet.",
-ask:"Add this skill to Claude, then show me how to use it: ",img1:"Top 9 skills",img2:"for Claude",imgsub:"Claude is good. With the right skills, it's great.",
-imgfoot:"Give Claude the link and it adds the skill"}},
-ar:{{title:"أفضل 9 مهارات تضيفها إلى Claude",sub:"Claude جيد. <b>ومع المهارات الصحيحة، ممتاز.</b> اضغط على مهارة، انسخ، والصقها في Claude.",
-work:"للشغل اليومي",build:"لبناء البرمجيات",how:"يقيّمها Nextfit من GitHub، وتتحدث كل ساعة.",share:"شارك القائمة",weekly:"أسبوعيًا بالإيميل",
-copy:"انسخ لـ Claude",more:"المراجعة الكاملة",close:"إغلاق",who:"لمن: ",copied:"تم النسخ. الصقه في Claude.",saved:"تم حفظ الصورة",empty:"لا شيء هنا بعد.",
-ask:"أضف هذه المهارة إلى Claude ثم أرني كيف أستخدمها: ",img1:"أفضل 9 مهارات",img2:"تضيفها إلى Claude",imgsub:"Claude جيد. ومع المهارات الصحيحة، ممتاز.",
-imgfoot:"أعطِ Claude الرابط وهو يضيف المهارة"}}}};
-function t(k){{return (T[root.lang]||T.en)[k]}}
-function esc(s){{return String(s).replace(/[&<>"]/g,function(c){{return {{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}}[c]}})}}
-function paint(){{
-  document.querySelectorAll("[data-t]").forEach(function(el){{var v=t(el.getAttribute("data-t"));if(el.hasAttribute("data-html"))el.innerHTML=v;else el.textContent=v}});
-  document.getElementById("lang").textContent=root.lang==="ar"?"EN":"ع";document.title=t("title")+" · Nextfit";
-  var L=D[cur]||[],ol=document.getElementById("list");
-  ol.innerHTML=L.length?L.map(function(x,i){{return '<li><button type="button" data-i="'+i+'"><span class="n">'+(i+1)+'</span><span class="s">'+esc(x.slash)+'</span><span class="b"><i style="width:'+Math.round(x.bar*100)+'%"></i></span><span class="w">'+esc(x.what)+'</span></button></li>'}}).join(""):'<li class="empty">'+t("empty")+'</li>';
-  document.querySelectorAll(".chip").forEach(function(c){{c.setAttribute("aria-pressed",String(c.getAttribute("data-l")===cur))}});
-  if(open)fill(open);
-}}
-function ask(x){{return t("ask")+x.url}}
-function fill(x){{open=x;document.getElementById("s-slash").textContent=x.slash;document.getElementById("s-full").textContent=x.name;
-  document.getElementById("s-what").textContent=x.what;document.getElementById("s-who").innerHTML=x.who?"<span>"+esc(t("who"))+"</span>"+esc(x.who):"";
-  document.getElementById("s-copy").textContent=ask(x);document.getElementById("s-more").href="/p/"+encodeURIComponent(x.id).replace(/%3A/g,":").replace(/%2F/g,"/")}}
-function toast(m){{var e=document.getElementById("toast");e.textContent=m;e.classList.add("on");setTimeout(function(){{e.classList.remove("on")}},1800)}}
-function copy(s){{(navigator.clipboard?navigator.clipboard.writeText(s):Promise.reject()).then(function(){{toast(t("copied"))}},function(){{var a=document.createElement("textarea");a.value=s;document.body.appendChild(a);a.select();try{{document.execCommand("copy");toast(t("copied"))}}catch(e){{}}a.remove()}})}}
-document.getElementById("list").addEventListener("click",function(e){{var b=e.target.closest("button[data-i]");if(!b)return;fill(D[cur][+b.getAttribute("data-i")]);document.getElementById("sheet").classList.add("on")}});
-document.querySelectorAll(".chip").forEach(function(c){{c.onclick=function(){{cur=c.getAttribute("data-l");paint()}}}});
-document.getElementById("s-go").onclick=function(){{if(open)copy(ask(open))}};
-document.getElementById("s-close").onclick=function(){{document.getElementById("sheet").classList.remove("on");open=null}};
-document.getElementById("sheet").addEventListener("click",function(e){{if(e.target.id==="sheet"){{e.currentTarget.classList.remove("on");open=null}}}});
-document.getElementById("lang").onclick=function(){{var l=root.lang==="ar"?"en":"ar";root.lang=l;root.dir=l==="ar"?"rtl":"ltr";try{{localStorage.setItem("nextfit-lang",l)}}catch(e){{}}paint()}};
-// The picture to share (LinkedIn, WhatsApp, X): a newspaper-style card of the list, drawn here so it is always current.
-function draw(){{
-  var L=D[cur]||[],ar=root.lang==="ar",W=1080,H=1350,c=document.createElement("canvas");c.width=W;c.height=H;var x=c.getContext("2d");
-  var ink="#16130F",mut="#6B6258",paper="#F4EDE1",F=ar?'"IBM Plex Sans Arabic", "Manrope", sans-serif':'"Manrope", "IBM Plex Sans Arabic", sans-serif',M='"Geist Mono", Consolas, monospace';
-  x.fillStyle=paper;x.fillRect(0,0,W,H);x.fillStyle=ink;x.direction=ar?"rtl":"ltr";
-  var L0=72,R0=W-72,S=ar?R0:L0;function rule(y,thick){{x.fillRect(L0,y,R0-L0,thick?5:2)}}
-  rule(70,1);rule(84,0);
-  x.textAlign=ar?"right":"left";x.font="800 92px "+F;x.fillText(t("img1"),S,200);x.font="800 92px "+F;x.fillText(t("img2"),S,300);
-  x.fillStyle=mut;x.font="500 34px "+F;x.fillText(t("imgsub"),S,362);x.fillStyle=ink;rule(398,1);rule(412,0);
-  var y=470,rowH=86;
-  L.slice(0,9).forEach(function(it,i){{
-    var yy=y+i*rowH;if(i%2===0){{x.fillStyle="rgba(22,19,15,.045)";x.fillRect(L0,yy-50,R0-L0,rowH)}}x.fillStyle=ink;
-    x.direction="ltr";x.textAlign="left";x.font="500 40px "+M;
-    var num=String(i+1),bx=ar?L0+20:R0-300,bw=230;
-    if(ar){{x.textAlign="right";x.fillText(num,R0-10,yy);x.textAlign="left";x.fillText((it.slash.length>21?it.slash.slice(0,20)+"…":it.slash),bx+bw+30,yy)}}
-    else{{x.fillText(num,L0+10,yy);x.fillText((it.slash.length>21?it.slash.slice(0,20)+"…":it.slash),L0+70,yy)}}
-    x.fillStyle="rgba(22,19,15,.15)";x.fillRect(bx,yy-24,bw,20);x.fillStyle=ink;x.fillRect(bx,yy-24,Math.round(bw*it.bar),20);
-    x.fillStyle="rgba(22,19,15,.12)";x.fillRect(L0,yy+34,R0-L0,1);x.fillStyle=ink}});
-  x.direction=ar?"rtl":"ltr";rule(H-170,1);rule(H-156,0);x.textAlign=ar?"right":"left";x.font="600 34px "+F;x.fillStyle=mut;x.fillText(t("imgfoot"),S,H-100);
-  x.fillStyle=ink;x.font="800 40px "+F;x.textAlign=ar?"left":"right";x.direction="ltr";x.fillText("nextfit.dev/skills",ar?L0:R0,H-100);
-  return c}}
-document.getElementById("share").onclick=function(){{
-  (document.fonts&&document.fonts.ready||Promise.resolve()).then(function(){{
-    draw().toBlob(function(b){{
-      var f=new File([b],"nextfit-top9-claude-skills.png",{{type:"image/png"}}),txt=t("title")+" · "+location.origin+"/skills";
-      if(navigator.canShare&&navigator.canShare({{files:[f]}}))return navigator.share({{files:[f],title:t("title"),text:txt}}).catch(function(){{}});
-      var a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=f.name;document.body.appendChild(a);a.click();a.remove();toast(t("saved"))}},"image/png")}})}};
-paint();
-}})();
+(function () {
+  var D = JSON.parse(document.getElementById("data").textContent), root = document.documentElement, cur = "work", at = -1, fromRow = null, timers = [];
+  var T = {
+    en: { h1a: "Top 10 skills", h1b: "for Claude", sub: "Claude is great. <b>With the right skills it gets far better.</b><br>Tap any skill, copy it and drop it into Claude.",
+      work: "For everyday work", build: "For building software", foot: "Rated by Nextfit from GitHub, updated every hour", home: "All of Nextfit",
+      copy: "Copy for Claude", copied: "Copied", pasted: "Copied. Paste it into Claude.", more: "Full review", with: "With the skill", without: "Without",
+      you: "You", claude: "Claude", plus: "Claude + ", note: "An example written by Nextfit's AI from the skill's README.", soon: "The example for this skill is being written. Check back within the hour.",
+      how: "How it's rated", howtext: "Every skill here is rated worth it. The score starts at 6, then: up to +2 for how well it is kept up (releases, fixes, replies), +1 for how many people use it, +0.5 if it is growing this week and +0.5 if it is easy to add.",
+      kept: "Well kept", used: "★ {n}", rising: "+{n} this week", easy: "Easy to add", empty: "Nothing here yet.", saved: "Image saved",
+      ask: "Add this skill to Claude, then show me how to use it: ", img1: "Top 10 skills", img2: "for Claude", imgsub: "Claude is great. With the right skills it gets far better.", imgfoot: "Give Claude the link and it adds the skill" },
+    ar: { h1a: "أفضل 10 مهارات", h1b: "تضيفها إلى Claude", sub: "Claude ممتاز. <b>ومع المهارات الصحيحة يصير أفضل بمراحل.</b><br>اضغط على أي مهارة، انسخها وحطها في Claude.",
+      work: "للشغل اليومي", build: "لبناء البرمجيات", foot: "يقيّمها Nextfit من GitHub، وتتحدث كل ساعة", home: "كل Nextfit",
+      copy: "انسخ لـ Claude", copied: "تم النسخ", pasted: "تم النسخ. الصقه في Claude.", more: "المراجعة الكاملة", with: "مع المهارة", without: "بدونها",
+      you: "أنت", claude: "Claude", plus: "Claude + ", note: "مثال كتبه ذكاء Nextfit الاصطناعي من ملف README للمهارة.", soon: "مثال هذه المهارة قيد الكتابة. ارجع خلال ساعة.",
+      how: "كيف نقيّم", howtext: "كل المهارات هنا مقيّمة بأنها تستحق. يبدأ التقييم من 6، ثم: حتى +2 حسب الاعتناء بها (إصدارات، إصلاحات، ردود)، و+1 حسب عدد مستخدميها، و+0.5 إذا كانت تنمو هذا الأسبوع، و+0.5 إذا كانت سهلة الإضافة.",
+      kept: "مُعتنى بها", used: "★ {n}", rising: "+{n} هذا الأسبوع", easy: "سهلة الإضافة", empty: "لا شيء هنا بعد.", saved: "تم حفظ الصورة",
+      ask: "أضف هذه المهارة إلى Claude ثم أرني كيف أستخدمها: ", img1: "أفضل 10 مهارات", img2: "تضيفها إلى Claude", imgsub: "Claude ممتاز. ومع المهارات الصحيحة يصير أفضل بمراحل.", imgfoot: "أعطِ Claude الرابط وهو يضيف المهارة" }
+  };
+  function t(k, v) { var s = (T[root.lang] || T.en)[k] || T.en[k] || ""; return v ? s.replace("{n}", v.n) : s; }
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function k(n) { return n >= 1e6 ? (n / 1e6).toFixed(1).replace(/\.0$/, "") + "M" : n >= 1e3 ? (n / 1e3).toFixed(n >= 1e4 ? 0 : 1).replace(/\.0$/, "") + "k" : String(n || 0); }
+  function $(id) { return document.getElementById(id); }
+  function L() { return D[cur] || []; }
+  function av(x, big) {
+    var ch = esc(((x.name || "?").split("/")[0][0] || "?").toUpperCase());
+    return x.avatar ? '<img class="av" src="' + esc(x.avatar) + '" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.outerHTML=\'<span class=&quot;av letter&quot;>' + ch + '</span>\'">' : '<span class="av letter">' + ch + "</span>";
+  }
+  function pov(x) { return root.lang === "ar" ? x.pov.ar : x.pov.en; }
+  function paint() {
+    document.querySelectorAll("[data-t]").forEach(function (el) { var v = t(el.getAttribute("data-t")); if (el.hasAttribute("data-html")) el.innerHTML = v; else el.textContent = v; });
+    $("lang").textContent = root.lang === "ar" ? "EN" : "ع"; document.title = t("h1a") + " " + t("h1b") + " · Nextfit";
+    $("share").title = root.lang === "ar" ? "شارك القائمة كصورة" : "Share the list as a picture";
+    var list = L();
+    $("list").innerHTML = list.length ? list.map(function (x, i) {
+      return '<li style="animation-delay:' + (i * 30) + 'ms"><button type="button" class="row" data-i="' + i + '">' +
+        '<span class="rk">' + (i + 1) + "</span>" + av(x) +
+        '<span class="nm"><b><span class="sl">' + esc(x.slash) + '</span><span class="pov">' + esc(pov(x)) + "</span></b><small>" + esc(x.what) + "</small></span>" +
+        '<span class="rt"><b>' + x.rating.toFixed(1) + "<small>/10</small></b><span class=\"meter\"><i style=\"width:" + Math.round(x.rating * 10) + '%;animation-delay:' + (150 + i * 40) + 'ms"></i></span></span></button></li>';
+    }).join("") : '<li class="empty">' + esc(t("empty")) + "</li>";
+    document.querySelectorAll(".seg button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.l === cur)); });
+    if (at >= 0) fill(at, false);
+  }
+  // ---- a skill opened ----
+  function stop() { timers.forEach(clearTimeout); timers = []; }
+  function later(f, ms) { timers.push(setTimeout(f, ms)); }
+  function play(x, mode) {
+    stop();
+    var box = $("s-demo");
+    if (!x.demo || x.demo.none) { box.innerHTML = '<p class="soon">' + esc(t("soon")) + "</p>"; return; }
+    box.innerHTML = '<div class="dtabs"><button type="button" class="w" data-m="with" aria-pressed="' + (mode === "with") + '">' + esc(t("with")) + '</button><button type="button" data-m="without" aria-pressed="' + (mode !== "with") + '">' + esc(t("without")) + '</button></div><div class="chat" id="chat"></div><small class="note">' + esc(t("note")) + "</small>";
+    var chat = $("chat");
+    var me = document.createElement("div"); me.className = "msg me"; me.textContent = x.demo.ask; chat.appendChild(me);
+    later(function () {
+      var ai = document.createElement("div"); ai.className = "msg ai " + (mode === "with" ? "skill" : "plain");
+      ai.innerHTML = '<span class="who">' + esc(mode === "with" ? t("plus") + x.slash : t("claude")) + '</span><span class="txt"><span class="dots"><i></i><i></i><i></i></span></span>';
+      chat.appendChild(ai);
+      var full = (mode === "with" ? x.demo.with : x.demo.without) || "", txt = ai.querySelector(".txt"), n = 0, step = Math.max(1, Math.round(full.length / 70));
+      later(function tick() { n = Math.min(full.length, n + step); txt.textContent = full.slice(0, n); chat.scrollTop = chat.scrollHeight; if (n < full.length) later(tick, 18); }, 650);
+    }, 380);
+  }
+  function fill(i, animate) {
+    var x = L()[i]; if (!x) return; at = i;
+    $("s-av").innerHTML = av(x, true); $("s-slash").textContent = x.slash; $("s-full").textContent = x.name; $("s-rate").textContent = x.rating.toFixed(1);
+    var ch = ['<span class="chip pov">' + esc(pov(x)) + "</span>"];
+    if (x.why.indexOf("kept") >= 0) ch.push('<span class="chip good">' + esc(t("kept")) + "</span>");
+    if (x.why.indexOf("used") >= 0) ch.push('<span class="chip">' + esc(t("used", { n: k(x.stars) })) + "</span>");
+    if (x.why.indexOf("rising") >= 0) ch.push('<span class="chip good">' + esc(t("rising", { n: k(x.week) })) + "</span>");
+    if (x.why.indexOf("easy") >= 0) ch.push('<span class="chip">' + esc(t("easy")) + "</span>");
+    ch.push('<button type="button" class="chip how" id="s-howbtn">' + esc(t("how")) + "</button>");
+    $("s-chips").innerHTML = ch.join(""); $("s-how").textContent = t("howtext"); $("s-how").classList.remove("on");
+    $("s-what").textContent = x.what;
+    $("s-copy").innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>' + esc(t("copy"));
+    $("s-copy").classList.remove("done");
+    $("s-more").href = "/p/" + x.id.split("/").map(encodeURIComponent).join("/").replace(/%3A/g, ":");
+    $("s-pos").textContent = (i + 1) + " / " + L().length;
+    play(x, "with");
+    if (animate) { var s = $("sheet"); s.classList.remove("in"); void s.offsetWidth; s.classList.add("in"); }
+  }
+  function rect(el) { var r = el.getBoundingClientRect(); return { t: r.top, l: r.left, b: innerHeight - r.bottom, r: innerWidth - r.right }; }
+  function open(i, row) {
+    var s = $("sheet"); fromRow = row; s.classList.add("on"); $("scrim").classList.add("on"); fill(i, false);
+    var a = row ? rect(row) : null, b = rect(s);
+    s.classList.remove("in"); void s.offsetWidth; s.classList.add("in");
+    if (a && s.animate) {
+      var from = "inset(" + Math.max(0, a.t - b.t) + "px " + Math.max(0, a.r - b.r) + "px " + Math.max(0, a.b - b.b) + "px " + Math.max(0, a.l - b.l) + "px round 12px)";
+      s.animate([{ clipPath: from }, { clipPath: "inset(0px 0px 0px 0px round 20px)" }], { duration: 420, easing: "cubic-bezier(.2,.85,.25,1)" });
+    }
+    $("s-close").focus({ preventScroll: true });
+  }
+  function close() {
+    var s = $("sheet"); stop(); $("scrim").classList.remove("on");
+    var done = function () { s.classList.remove("on", "in"); at = -1; if (fromRow) fromRow.focus({ preventScroll: true }); };
+    if (fromRow && s.animate && fromRow.isConnected) {
+      var a = rect(fromRow), b = rect(s);
+      var to = "inset(" + Math.max(0, a.t - b.t) + "px " + Math.max(0, a.r - b.r) + "px " + Math.max(0, a.b - b.b) + "px " + Math.max(0, a.l - b.l) + "px round 12px)";
+      s.animate([{ clipPath: "inset(0px 0px 0px 0px round 20px)", opacity: 1 }, { clipPath: to, opacity: .4 }], { duration: 300, easing: "cubic-bezier(.4,0,.6,1)" }).onfinish = done;
+    } else done();
+  }
+  function go(d) { var n = at + d; if (n < 0 || n >= L().length) return; fromRow = document.querySelector('.row[data-i="' + n + '"]'); fill(n, true); }
+  // ---- copy, toast ----
+  function toast(m) { var e = $("toast"); e.textContent = m; e.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(function () { e.classList.remove("on"); }, 1900); }
+  function copy(s, ok) {
+    var fb = function () { var a = document.createElement("textarea"); a.value = s; document.body.appendChild(a); a.select(); try { document.execCommand("copy"); ok(); } catch (e) {} a.remove(); };
+    if (navigator.clipboard) navigator.clipboard.writeText(s).then(ok, fb); else fb();
+  }
+  $("list").addEventListener("click", function (e) { var b = e.target.closest(".row"); if (b) open(+b.dataset.i, b); });
+  document.querySelectorAll(".seg button").forEach(function (b) { b.onclick = function () { cur = b.dataset.l; paint(); }; });
+  $("s-close").onclick = close; $("scrim").onclick = close;
+  $("s-prev").onclick = function () { go(root.dir === "rtl" ? 1 : -1); }; $("s-next").onclick = function () { go(root.dir === "rtl" ? -1 : 1); };
+  $("s-copy").onclick = function () { var x = L()[at]; if (!x) return; copy(t("ask") + x.url, function () { var b = $("s-copy"); b.classList.add("done"); b.lastChild.textContent = t("copied"); toast(t("pasted")); }); };
+  $("sheet").addEventListener("click", function (e) {
+    var m = e.target.closest("[data-m]"); if (m) { play(L()[at], m.dataset.m); return; }
+    if (e.target.id === "s-howbtn") $("s-how").classList.toggle("on");
+  });
+  document.addEventListener("keydown", function (e) {
+    if (at < 0) return;
+    if (e.key === "Escape") close(); else if (e.key === "ArrowRight") go(root.dir === "rtl" ? -1 : 1); else if (e.key === "ArrowLeft") go(root.dir === "rtl" ? 1 : -1);
+  });
+  (function () { var x0 = null, y0 = null; var s = $("sheet");
+    s.addEventListener("touchstart", function (e) { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });
+    s.addEventListener("touchend", function (e) { if (x0 == null) return; var dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0;
+      if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy)) go((dx < 0) === (root.dir !== "rtl") ? 1 : -1); else if (dy > 90 && Math.abs(dy) > Math.abs(dx)) close(); x0 = null; }, { passive: true });
+  })();
+  $("lang").onclick = function () { var l = root.lang === "ar" ? "en" : "ar"; root.lang = l; root.dir = l === "ar" ? "rtl" : "ltr"; try { localStorage.setItem("nextfit-lang", l); } catch (e) {} paint(); };
+  $("theme").onclick = function () { var m = root.getAttribute("data-theme") === "light" ? "dark" : "light"; root.setAttribute("data-theme", m); try { localStorage.setItem("nextfit-mode", m); } catch (e) {} };
+  // ---- the picture to share: a newspaper-style card of the list, drawn here so it is always current ----
+  function draw() {
+    var list = L().slice(0, 10), ar = root.lang === "ar", W = 1080, H = 1350, c = document.createElement("canvas"); c.width = W; c.height = H; var x = c.getContext("2d");
+    var ink = "#16130F", mut = "#6B6258", F = ar ? '"IBM Plex Sans Arabic", "Manrope", sans-serif' : '"Manrope", "IBM Plex Sans Arabic", sans-serif', M = '"Geist Mono", Consolas, monospace';
+    x.fillStyle = "#F4EDE1"; x.fillRect(0, 0, W, H); x.fillStyle = ink;
+    var L0 = 72, R0 = W - 72, S = ar ? R0 : L0; function rule(y, thick) { x.fillRect(L0, y, R0 - L0, thick ? 5 : 2); }
+    rule(64, 1); rule(78, 0);
+    x.direction = ar ? "rtl" : "ltr"; x.textAlign = ar ? "right" : "left";
+    x.font = "800 86px " + F; x.fillText(t("img1"), S, 180); x.fillText(t("img2"), S, 274);
+    x.fillStyle = mut; x.font = "500 32px " + F; x.fillText(t("imgsub"), S, 334); x.fillStyle = ink; rule(366, 1); rule(380, 0);
+    var y = 446, rowH = 76;
+    list.forEach(function (it, i) {
+      var yy = y + i * rowH; if (i % 2 === 0) { x.fillStyle = "rgba(22,19,15,.045)"; x.fillRect(L0, yy - 48, R0 - L0, rowH); } x.fillStyle = ink;
+      var nm = it.slash.length > 19 ? it.slash.slice(0, 18) + "…" : it.slash, bw = 170, bx = ar ? L0 + 120 : R0 - 120 - bw, rate = it.rating.toFixed(1);
+      x.direction = "ltr"; x.font = "500 38px " + M;
+      if (ar) { x.textAlign = "right"; x.fillText(String(i + 1), R0 - 10, yy); x.fillText(nm, R0 - 70, yy); x.textAlign = "left"; x.font = "800 38px " + F; x.fillText(rate, L0 + 10, yy); }
+      else { x.textAlign = "left"; x.fillText(String(i + 1), L0 + 10, yy); x.fillText(nm, L0 + 70, yy); x.textAlign = "right"; x.font = "800 38px " + F; x.fillText(rate, R0 - 10, yy); }
+      x.fillStyle = "rgba(22,19,15,.15)"; x.fillRect(bx, yy - 22, bw, 16); x.fillStyle = ink; x.fillRect(ar ? bx + bw - Math.round(bw * it.rating / 10) : bx, yy - 22, Math.round(bw * it.rating / 10), 16);
+    });
+    rule(H - 150, 1); rule(H - 136, 0);
+    x.direction = ar ? "rtl" : "ltr"; x.textAlign = ar ? "right" : "left"; x.font = "600 32px " + F; x.fillStyle = mut; x.fillText(t("imgfoot"), S, H - 80);
+    x.fillStyle = ink; x.font = "800 38px " + F; x.direction = "ltr"; x.textAlign = ar ? "left" : "right"; x.fillText("nextfit.dev/skills", ar ? L0 : R0, H - 80);
+    return c;
+  }
+  $("share").onclick = function () {
+    (document.fonts && document.fonts.ready || Promise.resolve()).then(function () {
+      draw().toBlob(function (b) {
+        var f = new File([b], "nextfit-top10-claude-skills.png", { type: "image/png" }), txt = t("h1a") + " " + t("h1b") + " · " + location.origin + "/skills";
+        if (navigator.canShare && navigator.canShare({ files: [f] })) return navigator.share({ files: [f], title: t("h1a"), text: txt }).catch(function () {});
+        var a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); toast(t("saved"));
+      }, "image/png");
+    });
+  };
+  paint();
+})();
 </script></body></html>"""
 
 

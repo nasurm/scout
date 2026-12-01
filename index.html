@@ -272,7 +272,7 @@ svg { flex: none; }
 .cat summary svg { width: 18px; height: 18px; color: var(--muted); }
 .cat summary em { font-style: normal; font-size: 12px; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
 .cat summary .chev { width: 16px; height: 16px; transition: transform .2s; }
-/* The Top 9 skills for Claude (/skills): a badge on the Claude skills row and a card inside that topic */
+/* The Top 10 skills for Claude (/skills): a badge on the Claude skills row and a card inside that topic */
 .t9 { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px 2px 6px; border-radius: 999px; border: 1px solid rgb(193 95 60 / .45); background: rgb(193 95 60 / .12); color: #E08A68; font-size: 11px; font-weight: 700; text-decoration: none; white-space: nowrap; vertical-align: middle; }
 :root[data-theme="light"] .t9 { color: #A9502F; }
 .t9:hover { border-color: #C15F3C; }
@@ -740,7 +740,7 @@ addEventListener("DOMContentLoaded", function () {
       v_worth: "Worth it", v_maybe: "Maybe", v_not: "Not worth it",
       c_high: "High confidence", c_medium: "Medium confidence", c_low: "Low confidence", how_sure: "confidence",
       quick: "Quick card, review coming", clear: "Clear the search",
-      foot: "That's everything here.", how: "How Nextfit judges", rss: "RSS: every new review (not your briefing)", rss_short: "RSS of all reviews", open_data: "Open data", privacy: "Privacy", t9: "Top 9", t9_card: "<b>Use Claude a lot?</b> The 9 best skills in plain words, one tap to copy into Claude.", t9_go: "See the Top 9",
+      foot: "That's everything here.", how: "How Nextfit judges", rss: "RSS: every new review (not your briefing)", rss_short: "RSS of all reviews", open_data: "Open data", privacy: "Privacy", t9: "Top 10", t9_card: "<b>Use Claude a lot?</b> The 10 best skills, rated out of 10 with an example of each at work.", t9_go: "See the Top 10",
       looking: "Looking…", looking_far: "Nothing here yet. Looking on GitHub and Hugging Face…", none_found: "Nothing found, here or on GitHub and Hugging Face. Try other words.",
       none_match: "Nothing matches. Try another filter.", offline: "Couldn't reach Nextfit just now. Try again in a minute.", more: "Loading more…",
       back: "Back", results_for: "Results for “{q}”", fit_q: "Does it fit?", best_for: "Best for", setup: "Setup", licence: "Licence",
@@ -787,7 +787,7 @@ addEventListener("DOMContentLoaded", function () {
       v_worth: "يستحق", v_maybe: "ربما", v_not: "لا يستحق",
       c_high: "ثقة عالية", c_medium: "ثقة متوسطة", c_low: "ثقة منخفضة", how_sure: "الثقة",
       quick: "بطاقة سريعة، المراجعة قادمة", clear: "امسح البحث",
-      foot: "هذا كل شيء هنا.", how: "كيف يحكم Nextfit", rss: "RSS: كل المراجعات الجديدة (غير نشرتك)", rss_short: "RSS لكل المراجعات", open_data: "بيانات مفتوحة", privacy: "الخصوصية", t9: "أفضل 9", t9_card: "<b>تستخدم Claude كثيرًا؟</b> أفضل 9 مهارات بكلام بسيط، وانسخها إلى Claude بضغطة.", t9_go: "شوف أفضل 9",
+      foot: "هذا كل شيء هنا.", how: "كيف يحكم Nextfit", rss: "RSS: كل المراجعات الجديدة (غير نشرتك)", rss_short: "RSS لكل المراجعات", open_data: "بيانات مفتوحة", privacy: "الخصوصية", t9: "أفضل 10", t9_card: "<b>تستخدم Claude كثيرًا؟</b> أفضل 10 مهارات، مقيّمة من 10 مع مثال لكل واحدة وهي تشتغل.", t9_go: "شوف أفضل 10",
       looking: "جارٍ البحث…", looking_far: "لا شيء هنا بعد. نبحث في GitHub وHugging Face…", none_found: "لم نجد شيئًا هنا ولا في GitHub وHugging Face. جرّب كلمات أخرى.",
       none_match: "لا نتائج. جرّب فلترًا آخر.", offline: "تعذّر الوصول إلى Nextfit الآن. حاول بعد دقيقة.", more: "جارٍ تحميل المزيد…",
       back: "رجوع", results_for: "نتائج «{q}»", fit_q: "هل يناسبك؟", best_for: "الأنسب لـ", setup: "الإعداد", licence: "الرخصة",
@@ -1018,7 +1018,7 @@ addEventListener("DOMContentLoaded", function () {
       '</b><small class="en" lang="en" dir="auto">' + esc(c.what) + "</small></span>" + vtop(c) +
       '<span class="num"><b>' + starsOf(c) + "</b><small>" + sub + "</small></span></button>";
   }
-  // The Top 9 skills for Claude (/skills), for people who use Claude a lot rather than build with it
+  // The Top 10 skills for Claude (/skills), for people who use Claude a lot rather than build with it
   var SPARK = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2c.5 4.6 2.9 7.5 10 10-7.1 2.5-9.5 5.4-10 10-.5-4.6-2.9-7.5-10-10 7.1-2.5 9.5-5.4 10-10Z" /></svg>';
   function t9badge() { return '<a class="t9" href="/skills" title="' + esc(t("t9_go")) + '">' + SPARK + esc(t("t9")) + "</a>"; }
   function t9card() { return '<a class="t9card" href="/skills">' + SPARK + "<span>" + t("t9_card") + '</span><em>' + esc(t("t9_go")) + ' <i>→</i></em></a>'; }
