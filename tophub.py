@@ -2367,25 +2367,26 @@ def skill_pov(name, card):
 
 
 def skill_rating(o):
-    """Out of 10, from what Nextfit already measures, so the number can be explained: how well it is kept up (6 to 8),
-    how many people use it (up to +1), whether it is growing this week (up to +0.5) and how easy it is to add (up to
-    +0.5). Every skill here is already rated "worth it"; this says how strongly."""
+    """Out of 10, from what Nextfit already measures, so the number can be explained: 5.5 for being rated "worth it",
+    up to +2 for how well it is kept up, up to +1.5 for how many people use it (a million stars would be all of it),
+    up to +0.5 for how fast it is growing this week and +0.5 if it is easy to add. Only a near-perfect skill reaches 10,
+    so the scores tell the top ten apart."""
     tones = [h.get("tone") for h in o.get("health") or [] if isinstance(h, dict) and h.get("tone") in ("good", "warn")]
     care = sum(t == "good" for t in tones) / len(tones) if tones else 0.5
     stars, week = o.get("stars") or 0, o.get("week") or 0
-    pop = min(1.0, math.log10(1 + stars) / 5)
-    mom = 1.0 if week >= 500 else 0.5 if week >= 50 else 0.0
+    pop = min(1.0, math.log10(1 + stars) / 6)
+    mom = min(1.0, math.log10(1 + max(0, week)) / 4)
     ease = {"easy": 1.0, "medium": 0.5}.get(o.get("effort"), 0.0)
     why = []
     if care >= 0.75:
         why.append("kept")
     if stars >= 1000:
         why.append("used")
-    if mom:
+    if week >= 50:
         why.append("rising")
     if ease == 1.0:
         why.append("easy")
-    return round(min(10.0, 6 + 2 * care + pop + 0.5 * mom + 0.5 * ease), 1), why, {"care": round(care, 2), "stars": stars, "week": week}
+    return round(min(10.0, 5.5 + 2 * care + 1.5 * pop + 0.5 * mom + 0.5 * ease), 1), why, {"care": round(care, 2), "stars": stars, "week": week}
 
 
 def top_skills(n=10):
@@ -2673,14 +2674,14 @@ a { color: inherit; } button { font: inherit; color: inherit; cursor: pointer; }
       work: "For everyday work", build: "For building software", foot: "Rated by Nextfit from GitHub, updated every hour", home: "All of Nextfit",
       copy: "Copy for Claude", copied: "Copied", pasted: "Copied. Paste it into Claude.", more: "Full review", without: "Claude, without the skill",
       you: "You", claude: "Claude", plus: "Claude + ", note: "An example written by Nextfit's AI from the skill's README.", soon: "The example for this skill is being written. Check back within the hour.",
-      how: "How it's rated", howtext: "Every skill here is rated worth it. The score starts at 6, then: up to +2 for how well it is kept up (releases, fixes, replies), +1 for how many people use it, +0.5 if it is growing this week and +0.5 if it is easy to add.",
+      how: "How it's rated", howtext: "Every skill here is rated worth it, which gives 5.5. Then up to +2 for how well it is kept up (releases, fixes, replies), up to +1.5 for how many people use it, up to +0.5 for how fast it is growing this week and +0.5 if it is easy to add. Only a near-perfect skill reaches 10.",
       kept: "Well kept", used: "★ {n}", rising: "+{n} this week", easy: "Easy to add", empty: "Nothing here yet.", saved: "Image saved",
       ask: "Add this skill to Claude, then show me how to use it: ", img1: "Top 10 skills", img2: "for Claude", imgsub: "Claude is great. With the right skills it gets far better.", imgfoot: "Give Claude the link and it adds the skill" },
     ar: { h1a: "أفضل 10 مهارات", h1b: "تضيفها إلى Claude", sub: "Claude ممتاز. <b>ومع المهارات الصحيحة يصير أفضل بمراحل.</b><br>اضغط على أي مهارة، انسخها وحطها في Claude.",
       work: "للشغل اليومي", build: "لبناء البرمجيات", foot: "يقيّمها Nextfit من GitHub، وتتحدث كل ساعة", home: "كل Nextfit",
       copy: "انسخها إلى Claude", copied: "تم النسخ", pasted: "تم النسخ. الصقه في Claude.", more: "المراجعة الكاملة", without: "Claude بدون المهارة",
       you: "أنت", claude: "Claude", plus: "Claude + ", note: "مثال كتبه ذكاء Nextfit الاصطناعي من ملف README للمهارة.", soon: "المثال بالعربي لهذه المهارة قيد الكتابة. ارجع خلال ساعة.",
-      how: "كيف نقيّم", howtext: "كل المهارات هنا مقيّمة بأنها تستحق. يبدأ التقييم من 6، ثم: حتى +2 حسب الاعتناء بها (إصدارات، إصلاحات، ردود)، و+1 حسب عدد مستخدميها، و+0.5 إذا كانت تنمو هذا الأسبوع، و+0.5 إذا كانت سهلة الإضافة.",
+      how: "كيف نقيّم", howtext: "كل المهارات هنا مقيّمة بأنها تستحق، وهذا يعطيها 5.5. ثم حتى +2 حسب الاعتناء بها (إصدارات، إصلاحات، ردود)، وحتى +1.5 حسب عدد مستخدميها، وحتى +0.5 حسب سرعة نموها هذا الأسبوع، و+0.5 إذا كانت سهلة الإضافة. لا تصل 10 إلا مهارة شبه كاملة.",
       kept: "مُعتنى بها", used: "★ {n}", rising: "+{n} هذا الأسبوع", easy: "سهلة الإضافة", empty: "لا شيء هنا بعد.", saved: "تم حفظ الصورة",
       ask: "أضف هذه المهارة إلى Claude ثم أرني كيف أستخدمها: ", img1: "أفضل 10 مهارات", img2: "تضيفها إلى Claude", imgsub: "Claude ممتاز. ومع المهارات الصحيحة يصير أفضل بمراحل.", imgfoot: "أعطِ Claude الرابط وهو يضيف المهارة" }
   };

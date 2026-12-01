@@ -596,7 +596,7 @@ assert tophub.slash_name("AgriciDaniel/claude-seo") == "/seo"
 sk = tophub.top_skills()
 assert set(sk) == {"work", "build"} and all(len(v) <= 10 for v in sk.values())
 assert not any(x["name"].split("/")[1].lower().startswith("awesome") for v in sk.values() for x in v)
-assert all(6 <= x["rating"] <= 10 for v in sk.values() for x in v)
+assert all(5.5 <= x["rating"] <= 10 for v in sk.values() for x in v)
 page = tophub.skills_page()
 assert "Top 10 skills for Claude" in page and "--worth:" in page and "og-skills.png" in page and "</script>" in page
 assert tophub.ads_txt().startswith("google.com, pub-")
@@ -608,7 +608,7 @@ assert tophub.skill_pov("x/thing", {"what": "Helps with chores"})[0] == "everyda
 # the rating out of 10 and what it is made of
 r_hi, why_hi, _ = tophub.skill_rating({"health": [{"tone": "good"}] * 5, "stars": 200000, "week": 4800, "effort": "easy"})
 r_lo, why_lo, _ = tophub.skill_rating({"health": [{"tone": "warn"}] * 3, "stars": 12, "week": 0, "effort": "hard"})
-assert r_hi == 10.0 and set(why_hi) == {"kept", "used", "rising", "easy"} and 6 <= r_lo < 7 and why_lo == []
+assert 9.5 <= r_hi < 10 and set(why_hi) == {"kept", "used", "rising", "easy"} and 5.5 <= r_lo < 7 and why_lo == []
 # the examples /skills plays: written once per skill, kept on its card
 with tophub.lock:
     tophub.db().execute("""INSERT OR REPLACE INTO items(id, name, url, topic, verdict, worded_at, card, score, stars, uses, source, sort, kind, licence_kind)
