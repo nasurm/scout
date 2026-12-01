@@ -50,6 +50,7 @@ services:
       - ../admin.html:/app/admin.html:ro
       - ../brand:/app/brand:ro
       - ../hero3d:/app/hero3d:ro
+      - ../tour:/app/tour:ro
       - data:/data
     read_only: true
     tmpfs: [/tmp]

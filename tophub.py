@@ -42,6 +42,7 @@ if os.path.exists(os.path.join(STATE, "scout.db")) and not os.path.exists(DB):
             os.replace(os.path.join(STATE, "scout.db" + _ext), DB + _ext)
 OLD_JSON = os.path.join(STATE, "scout.json")  # the shelf before the catalog: its cards are kept
 BRAND = os.path.join(os.path.dirname(os.path.abspath(__file__)), "brand")  # the logo, icons and link preview
+TOUR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "tour")  # the first-visit tour on the landing page
 HERO3D = os.path.join(os.path.dirname(os.path.abspath(__file__)), "hero3d")  # the landing page's 3D map of where repos sit
 SITE = os.environ.get("TOPHUB_SITE", "https://nextfit.dev")
 EVERY = 3600
@@ -2996,6 +2997,11 @@ class Handler(BaseHTTPRequestHandler):
                 if os.path.isdir(HERO3D) and name in os.listdir(HERO3D) and os.path.splitext(name)[1] in types:
                     with open(os.path.join(HERO3D, name), "rb") as f:
                         return self.send(200, f.read(), types[os.path.splitext(name)[1]], "public, max-age=3600")
+            if path.startswith("/tour/"):
+                name = path[6:]
+                if os.path.isdir(TOUR) and name in os.listdir(TOUR) and name.endswith(".js"):
+                    with open(os.path.join(TOUR, name), "rb") as f:
+                        return self.send(200, f.read(), "text/javascript; charset=utf-8", "public, max-age=3600")
             if path in ("/tophub.json", "/scout.json"):  # /scout.json: the office's address for it from when it was called Scout
                 return self.send(200, office_shelf())
             if path.startswith("/p/"):
