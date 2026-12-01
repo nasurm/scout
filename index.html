@@ -725,7 +725,7 @@ addEventListener("DOMContentLoaded", function () {
       v_worth: "Worth it", v_maybe: "Maybe", v_not: "Not worth it",
       c_high: "High confidence", c_medium: "Medium confidence", c_low: "Low confidence", how_sure: "confidence",
       quick: "Quick card, review coming", clear: "Clear the search",
-      foot: "That's everything here.", how: "How Nextfit judges", rss: "RSS: every new review (not your briefing)", rss_short: "RSS of all reviews", open_data: "Open data",
+      foot: "That's everything here.", how: "How Nextfit judges", rss: "RSS: every new review (not your briefing)", rss_short: "RSS of all reviews", open_data: "Open data", privacy: "Privacy",
       looking: "Looking…", looking_far: "Nothing here yet. Looking on GitHub and Hugging Face…", none_found: "Nothing found, here or on GitHub and Hugging Face. Try other words.",
       none_match: "Nothing matches. Try another filter.", offline: "Couldn't reach Nextfit just now. Try again in a minute.", more: "Loading more…",
       back: "Back", results_for: "Results for “{q}”", fit_q: "Does it fit?", best_for: "Best for", setup: "Setup", licence: "Licence",
@@ -772,7 +772,7 @@ addEventListener("DOMContentLoaded", function () {
       v_worth: "يستحق", v_maybe: "ربما", v_not: "لا يستحق",
       c_high: "ثقة عالية", c_medium: "ثقة متوسطة", c_low: "ثقة منخفضة", how_sure: "الثقة",
       quick: "بطاقة سريعة، المراجعة قادمة", clear: "امسح البحث",
-      foot: "هذا كل شيء هنا.", how: "كيف يحكم Nextfit", rss: "RSS: كل المراجعات الجديدة (غير نشرتك)", rss_short: "RSS لكل المراجعات", open_data: "بيانات مفتوحة",
+      foot: "هذا كل شيء هنا.", how: "كيف يحكم Nextfit", rss: "RSS: كل المراجعات الجديدة (غير نشرتك)", rss_short: "RSS لكل المراجعات", open_data: "بيانات مفتوحة", privacy: "الخصوصية",
       looking: "جارٍ البحث…", looking_far: "لا شيء هنا بعد. نبحث في GitHub وHugging Face…", none_found: "لم نجد شيئًا هنا ولا في GitHub وHugging Face. جرّب كلمات أخرى.",
       none_match: "لا نتائج. جرّب فلترًا آخر.", offline: "تعذّر الوصول إلى Nextfit الآن. حاول بعد دقيقة.", more: "جارٍ تحميل المزيد…",
       back: "رجوع", results_for: "نتائج «{q}»", fit_q: "هل يناسبك؟", best_for: "الأنسب لـ", setup: "الإعداد", licence: "الرخصة",
@@ -1002,7 +1002,7 @@ addEventListener("DOMContentLoaded", function () {
       '</b><small class="en" lang="en" dir="auto">' + esc(c.what) + "</small></span>" + vtop(c) +
       '<span class="num"><b>' + starsOf(c) + "</b><small>" + sub + "</small></span></button>";
   }
-  function foot() { return '<p class="foot">' + t("foot") + ' <a href="#" data-how>' + t("how") + '</a> · <a href="feed.xml">' + t("rss_short") + '</a> · <a href="api/feed">' + t("open_data") + "</a></p>"; }
+  function foot() { return '<p class="foot">' + t("foot") + ' <a href="#" data-how>' + t("how") + '</a> · <a href="feed.xml">' + t("rss_short") + '</a> · <a href="api/feed">' + t("open_data") + '</a> · <a href="/privacy">' + t("privacy") + "</a></p>"; }
   function focusMode() {
     // anything narrowing the list (a search, a topic, a filter) gives the results the room
     var narrowed = !!state.q || state.topic !== "all" || state.source !== "all" || state.kind !== "all" || state.verdict !== "all" || state.use !== "all";

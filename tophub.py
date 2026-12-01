@@ -2079,7 +2079,7 @@ def brand_tags(url, kind="website"):
     return (f'<meta property="og:site_name" content="Nextfit"><meta property="og:type" content="{kind}"><meta property="og:url" content="{url}">'
             f'<meta property="og:image" content="{SITE}/brand/og.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">'
             f'<meta property="og:image:alt" content="Nextfit: the next thing that fits"><meta name="twitter:card" content="summary_large_image"><meta name="theme-color" content="#0F141D">'
-            f'<link rel="icon" type="image/png" sizes="32x32" href="/brand/icon-32.png"><link rel="apple-touch-icon" href="/apple-touch-icon.png">')
+            f'<link rel="icon" type="image/png" sizes="32x32" href="/brand/icon-32.png"><link rel="apple-touch-icon" href="/apple-touch-icon.png">' + adsense_tag())
 
 
 VERDICT_COLOUR = {"worth": "#3FCF8E", "maybe": "#F2B544", "not": "#F26D6D"}
@@ -2219,8 +2219,56 @@ def landing_seo(page):
             {"@type": "ListItem", "position": n + 1, "url": f"{SITE}/p/{r['id']}", "name": r["name"]} for n, r in enumerate(top[:20])]}]})
     page = page.replace('<nav class="nav" id="nav" aria-label="Topics"></nav>', f'<nav class="nav" id="nav" aria-label="Topics">{links}</nav>', 1)
     uses = " · ".join(f'<a href="/u/{u[0]}">{e(u[1])}</a>' for u in USES)
+    page = page.replace("</head>", adsense_tag() + "\n</head>", 1)
     page = page.replace("</body>", f'<noscript><h2>By use case</h2><p>{uses}</p><h2>Top rated projects</h2><ul>{lis}</ul></noscript>\n<script type="application/ld+json">{graph}</script>\n</body>', 1)
     return page
+
+
+# Google AdSense: the publisher id (public: it is in every page and in /ads.txt). Empty turns ads off.
+ADSENSE = os.environ.get("NEXTFIT_ADSENSE", "pub-1717514128174929")
+
+
+def adsense_tag():
+    return (f'<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-{ADSENSE}" '
+            'crossorigin="anonymous"></script>') if ADSENSE else ""
+
+
+def ads_txt():
+    return f"google.com, {ADSENSE}, DIRECT, f08c47fec0942fa0\n" if ADSENSE else "# no ads\n"
+
+
+def privacy_page():
+    """/privacy: what Nextfit keeps and what Google's ads do, in plain words (AdSense asks every site for one)."""
+    return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Privacy · Nextfit</title><meta name="description" content="What Nextfit keeps about you, and how its ads use cookies.">
+<link rel="canonical" href="{SITE}/privacy">{brand_tags(SITE + "/privacy")}
+<style>body{{margin:0;background:#0F141D;color:#E8ECF3;font:16px/1.6 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}}
+main{{max-width:680px;margin:0 auto;padding:24px 16px 48px}}a{{color:#7FB0FF}}h1{{font-size:28px;margin:8px 0 4px}}h2{{font-size:19px;margin:28px 0 6px}}
+.top img{{height:24px}}small{{color:#9AA6B8}}</style></head><body><main>
+<p class="top"><a href="{SITE}/"><img src="/brand/logo-dark.png" alt="Nextfit"></a></p>
+<h1>Privacy</h1><small>Last updated 1 December 2026</small>
+<h2>Reading the catalog</h2>
+<p>You can read every review without an account. Nextfit keeps no profile of visitors. The server logs the address a
+request came from for a short time, to keep the site running and to stop abuse.</p>
+<h2>Your briefing account</h2>
+<p>If you sign up for the weekly briefing, Nextfit keeps your email address, the topics and kinds of projects you pick,
+and which projects you open or save from a briefing, so the next one fits you better. A cookie keeps you signed in.
+Emails are sent through Resend. Every briefing has a one-click unsubscribe link, and your <a href="/account">account
+page</a> changes what you get. To have your account and its data deleted, ask (see Contact below).</p>
+<h2>Ads</h2>
+<p>Nextfit shows ads from Google AdSense to pay for the servers. Google and its partners use cookies to show ads based on
+your visits to this and other websites. You can turn personalised ads off in
+<a href="https://adssettings.google.com" rel="noopener">Google's ad settings</a>, and read
+<a href="https://policies.google.com/technologies/partner-sites" rel="noopener">how Google uses data from sites that use its services</a>.
+Other vendors' cookies can be turned off at <a href="https://www.aboutads.info" rel="noopener">aboutads.info</a>.
+Visitors from the EEA, the UK and Switzerland are asked for consent first.</p>
+<h2>Open data</h2>
+<p>The reviews and the <a href="/api/feed">catalog API</a> are public. They hold facts about public GitHub and Hugging Face
+projects, never anything about you.</p>
+<h2>Contact</h2>
+<p>Questions or a request to delete your data: reply to any briefing, or use the contact on
+<a href="https://nassirmajed.sa" rel="noopener">nassirmajed.sa</a>.</p>
+</main></body></html>"""
 
 
 ROBOTS = """User-agent: *
@@ -2285,7 +2333,7 @@ def sitemap():
     urls = "".join(f"<url><loc>{SITE}/p/{html.escape(urllib.parse.quote(r['id'], safe=':/'))}</loc><lastmod>{r['worded_at'][:10]}</lastmod></url>" for r in rows)
     topics = "".join(f"<url><loc>{SITE}/t/{t[0]}</loc><changefreq>hourly</changefreq></url>" for t in TOPICS)
     topics += "".join(f"<url><loc>{SITE}/u/{u[0]}</loc><changefreq>hourly</changefreq></url>" for u in USES)
-    return f'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>{SITE}/</loc><changefreq>hourly</changefreq></url>{topics}{urls}</urlset>'
+    return f'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>{SITE}/</loc><changefreq>hourly</changefreq></url><url><loc>{SITE}/privacy</loc></url>{topics}{urls}</urlset>'
 
 
 def rss():
@@ -2394,6 +2442,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(200, sitemap(), "application/xml; charset=utf-8", "public, max-age=3600")
             if path == "/feed.xml":
                 return self.send(200, rss(), "application/rss+xml; charset=utf-8", "public, max-age=1800")
+            if path == "/ads.txt":
+                return self.send(200, ads_txt(), "text/plain; charset=utf-8", "public, max-age=86400")
+            if path == "/privacy":
+                return self.send(200, privacy_page(), "text/html; charset=utf-8", "public, max-age=3600")
             if path == "/robots.txt":
                 return self.send(200, ROBOTS.format(site=SITE), "text/plain; charset=utf-8", "public, max-age=86400")
             if path == "/health":
