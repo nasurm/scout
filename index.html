@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Nextfit · New open-source tools and AI models, reviewed every hour</title>
-<meta name="description" content="Find it before anyone else does. Nextfit reads the newest open-source tools and AI models on GitHub and Hugging Face every hour and rates each one Worth it, Maybe or Not worth it, in plain English.">
-<meta property="og:title" content="Nextfit · Find it before anyone else does">
+<meta name="description" content="Claude is good. With the right skills, it's great. Nextfit reads the newest open-source tools and AI models on GitHub and Hugging Face every hour and rates each one Worth it, Maybe or Not worth it, in plain English.">
+<meta property="og:title" content="Nextfit · Claude is good. With the right skills, it's great.">
 <meta property="og:description" content="The newest open-source tools and AI models, reviewed every hour: Worth it, Maybe or Not worth it, in plain English.">
 <meta name="color-scheme" content="dark light">
 <link rel="alternate" type="application/rss+xml" title="Nextfit" href="feed.xml">
@@ -145,6 +145,9 @@ svg { flex: none; }
 .hero h1 { margin: 0; font-size: 30px; line-height: 1.12; font-weight: 800; letter-spacing: -.035em; }
 .hero h1 span + span { color: var(--accent); }
 .hero p { margin: 6px 0 0; color: var(--ink2); font-size: 14px; max-width: 62ch; }
+.hero .top9 { display: inline-flex; align-items: center; gap: 8px; margin-top: 10px; padding: 8px 14px; border-radius: 999px; background: var(--accent); color: var(--on-accent); font-weight: 700; font-size: 14px; text-decoration: none; }
+.hero .top9:hover { background: var(--accent-hi); }
+:root[dir="rtl"] .hero .top9 b { transform: scaleX(-1); }
 .hero .stats { margin: 0; color: var(--muted); font-size: 12px; font-weight: 500; white-space: nowrap; display: inline-flex; align-items: center; gap: 7px; }
 .hero .stats::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--worth); box-shadow: 0 0 0 3px var(--worth-bg); }
 :root[lang="ar"] .hero h1 { letter-spacing: 0; line-height: 1.35; }
@@ -581,8 +584,9 @@ dialog::backdrop { background: rgb(5 8 13 / .65); backdrop-filter: blur(4px); }
   <main class="main">
     <section class="hero" aria-labelledby="h-title">
       <div>
-        <h1 id="h-title"><span data-i="hero1">Find it</span> <span data-i="hero2">before anyone else does.</span></h1>
-        <p data-i="hero_p">New open-source tools and AI models, rated the hour they start trending.</p>
+        <h1 id="h-title"><span data-i="hero1">Claude is good.</span> <span data-i="hero2">With the right skills, it's great.</span></h1>
+        <p data-i="hero_p">Nextfit finds the newest skills, tools and AI models every hour and tells you in plain words which are worth it.</p>
+        <a class="top9" href="/skills"><span data-i="top9">Top 9 skills for Claude</span> <b aria-hidden="true">→</b></a>
       </div>
       <p class="stats" id="stats" hidden></p>
       <a class="acct" id="acct-d" href="account?signin=1"><span class="ini" aria-hidden="true"></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="5" /> <path d="M20 21a8 8 0 0 0-16 0" /></svg><span data-i="sign_in">Sign in</span></a>
@@ -712,8 +716,8 @@ addEventListener("DOMContentLoaded", function () {
   // ---------- words: English and Arabic. The projects' own text (from the reviews) stays in English. ----------
   var STR = {
     en: {
-      tagline: "The next thing that fits.", hero1: "Find it", hero2: "before anyone else does.",
-      hero_p: "New open-source tools and AI models, rated the hour they start trending.",
+      tagline: "The next thing that fits.", hero1: "Claude is good.", hero2: "With the right skills, it's great.", top9: "Top 9 skills for Claude",
+      hero_p: "Nextfit finds the newest skills, tools and AI models every hour and tells you in plain words which are worth it.",
       stats: "{n} projects · {w} full reviews · updated {a}",
       search_label: "Search projects", search_ph: "Search a tool, a need, a language…",
       myproj: "Describe my project", myproj_set: "My project ✓", myproj_tip: "Describe your project once; every AI prompt judges projects for it", myproj_yours: "Your project: {p}",
@@ -759,8 +763,8 @@ addEventListener("DOMContentLoaded", function () {
       r_wrong_topic: "Wrong topic for me", r_too_advanced: "Too advanced", r_too_basic: "Too basic", r_not_useful: "Not useful", r_have_alternative: "I already have an alternative"
     },
     ar: {
-      tagline: "الشيء القادم الذي يناسبك.", hero1: "تلقاه", hero2: "قبل أي أحد.",
-      hero_p: "أدوات مفتوحة المصدر ونماذج ذكاء اصطناعي جديدة، مُقيَّمة في الساعة التي تبدأ فيها بالانتشار.",
+      tagline: "الشيء القادم الذي يناسبك.", hero1: "Claude جيد.", hero2: "ومع المهارات الصحيحة، ممتاز.", top9: "أفضل 9 مهارات تضيفها إلى Claude",
+      hero_p: "يكتشف Nextfit كل ساعة أحدث المهارات والأدوات ونماذج الذكاء الاصطناعي، ويقول لك بكلام بسيط أيها يستحق.",
       stats: "{n} مشروع · {w} مراجعة كاملة · آخر تحديث {a}",
       search_label: "ابحث في المشاريع", search_ph: "ابحث عن أداة أو حاجة أو لغة برمجة…",
       myproj: "صِف مشروعك", myproj_set: "مشروعي ✓", myproj_tip: "صِف مشروعك مرة واحدة، وكل نص للذكاء الاصطناعي يحكم على المشاريع لأجله", myproj_yours: "مشروعك: {p}",

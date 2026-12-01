@@ -2271,6 +2271,192 @@ projects, never anything about you.</p>
 </main></body></html>"""
 
 
+def slash_name(full):
+    """A skill's short handle, like the /humanizer people type: the repo's name without the 'claude-' / '-skill' noise."""
+    owner, _, repo = full.partition("/")
+    n = re.sub(r"^(claude|agent)[-_]|[-_](skills?|claude|agent)$", "", repo.lower())
+    n = re.sub(r"[-_](skills?)$", "", n)
+    return "/" + (owner.lower() if n in ("", "skills", "skill", "claude") else n)
+
+
+def top_skills(n=9):
+    """The best-rated Claude skills that are worth it, in two lists: everyday work (writing, research, marketing, data...)
+    and building software. Ranked by Nextfit's score; the bar is each one's score next to the list's first."""
+    rows = db().execute("""SELECT id, name, url, card, score, stars, uses FROM items WHERE topic='skills' AND verdict='worth'
+                           AND worded_at IS NOT NULL ORDER BY score DESC LIMIT 300""").fetchall()
+    work, build = [], []
+    for r in rows:
+        uses = set((r["uses"] or "").split())
+        c = json.loads(r["card"] or "{}")
+        if not c.get("what") or re.match(r"awesome", r["name"].partition("/")[2], re.I):  # "awesome" lists are links, not a skill to add
+            continue
+        it = {"id": r["id"], "slash": slash_name(r["name"]), "name": r["name"], "url": r["url"], "what": c.get("what", ""),
+              "who": c.get("who", ""), "why": c.get("reason", ""), "stars": r["stars"] or 0, "score": r["score"] or 0}
+        if uses - {"coding"} and len(work) < n:
+            work.append(dict(it))
+        if "coding" in uses and len(build) < n:
+            build.append(dict(it))
+        if len(work) >= n and len(build) >= n:
+            break
+    for lst in (work, build):
+        top = max((x["score"] for x in lst), default=0) or 1
+        for x in lst:
+            x["bar"] = max(0.12, min(1.0, x["score"] / top))
+            del x["score"]
+    return {"work": work, "build": build}
+
+
+def skills_page():
+    """/skills: Nextfit's idea in one screen for people who just 'let Claude do it': the 9 best skills to give Claude,
+    each in one plain line, a tap to copy what to paste into Claude, and a picture of the list to share."""
+    data = top_skills()
+    when = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    payload = json.dumps({**data, "date": when}, ensure_ascii=False).replace("</", "<\\/")
+    title = "Top 9 skills for Claude · Nextfit"
+    desc = ("Claude is good. With the right skills, it's great. The 9 best Claude skills right now, each in one plain line: "
+            "give Claude the link and it adds the skill.")
+    return f"""<!doctype html><html lang="en" dir="ltr" data-theme="dark"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>{title}</title><meta name="description" content="{html.escape(desc)}"><link rel="canonical" href="{SITE}/skills">
+<meta property="og:site_name" content="Nextfit"><meta property="og:type" content="website"><meta property="og:url" content="{SITE}/skills">
+<meta property="og:title" content="Top 9 skills for Claude"><meta property="og:description" content="{html.escape(desc)}">
+<meta property="og:image" content="{SITE}/brand/og-skills.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image"><meta name="theme-color" content="#0F141D">
+<link rel="icon" type="image/png" sizes="32x32" href="/brand/icon-32.png"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;700;800&family=IBM+Plex+Sans+Arabic:wght@500;700&family=Geist+Mono:wght@500&display=swap" rel="stylesheet">
+{adsense_tag()}
+<script>(function(){{var d=document.documentElement,g=function(k){{try{{return localStorage.getItem("nextfit-"+k)}}catch(e){{return null}}}};
+var q=/[?&]lang=(ar|en)\\b/.exec(location.search),l=q?q[1]:g("lang")||((navigator.language||"").slice(0,2)==="ar"?"ar":"en");
+d.lang=l;d.dir=l==="ar"?"rtl":"ltr";d.setAttribute("data-theme",g("mode")==="light"?"light":"dark")}})();</script>
+<style>
+:root{{--bg:#0F141D;--card:#141A25;--soft:#1A212E;--line:#232B3A;--ink:#F5F7FA;--ink2:#C3CAD6;--muted:#8C96A8;--accent:#4F8CFF;--accent-soft:rgb(79 140 255/.14);--bar:#4F8CFF;--bar-bg:#232B3A;
+--font:"Manrope","IBM Plex Sans Arabic",system-ui,-apple-system,"Segoe UI",sans-serif;--mono:"Geist Mono",ui-monospace,Consolas,monospace}}
+:root[data-theme="light"]{{--bg:#FFFFFF;--card:#FFFFFF;--soft:#F1F4F9;--line:#E3E8F0;--ink:#111827;--ink2:#364152;--muted:#667085;--accent:#2563EB;--accent-soft:#EBF2FF;--bar:#2563EB;--bar-bg:#E3E8F0}}
+:root[lang="ar"]{{--font:"IBM Plex Sans Arabic","Manrope",system-ui,sans-serif}}
+*{{box-sizing:border-box}}html,body{{margin:0;height:100%}}
+body{{background:var(--bg);color:var(--ink);font:15px/1.45 var(--font);-webkit-font-smoothing:antialiased}}
+.wrap{{max-width:540px;margin:0 auto;min-height:100%;display:flex;flex-direction:column;padding:12px 16px calc(84px + env(safe-area-inset-bottom))}}
+.top{{display:flex;align-items:center;justify-content:space-between;height:36px}}
+.top img{{height:22px;display:block}}.top .lm{{display:none}}:root[data-theme="light"] .top .ld{{display:none}}:root[data-theme="light"] .top .lm{{display:block}}
+.ib{{border:1px solid var(--line);background:var(--card);color:var(--ink2);border-radius:10px;height:34px;min-width:34px;padding:0 10px;font:600 14px var(--font);cursor:pointer}}
+h1{{margin:10px 0 2px;font-size:24px;line-height:1.15;font-weight:800;letter-spacing:-.02em}}
+:root[lang="ar"] h1{{letter-spacing:0;line-height:1.35}}
+.sub{{margin:0;color:var(--ink2);font-size:13.5px}}.sub b{{color:var(--accent);font-weight:700}}
+.chips{{display:flex;gap:8px;margin:12px 0 8px}}
+.chip{{flex:1;border:1px solid var(--line);background:var(--card);color:var(--ink2);border-radius:999px;height:36px;font:700 13px var(--font);cursor:pointer}}
+.chip[aria-pressed="true"]{{background:var(--accent);border-color:var(--accent);color:#fff}}
+ol{{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}}
+li button{{all:unset;box-sizing:border-box;width:100%;display:grid;grid-template-columns:18px 1fr 64px;gap:2px 10px;align-items:center;padding:7px 2px;border-bottom:1px solid var(--line);cursor:pointer}}
+li button:hover,li button:focus-visible{{background:var(--soft)}}
+.n{{grid-row:1/3;color:var(--muted);font:500 12px var(--mono);text-align:center}}
+.s{{font:500 14.5px var(--mono);color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;direction:ltr;text-align:start}}
+:root[dir="rtl"] .s{{text-align:right}}
+.w{{grid-column:2/4;color:var(--muted);font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;direction:ltr;text-align:start}}
+:root[dir="rtl"] .w{{text-align:right}}
+.b{{height:6px;border-radius:3px;background:var(--bar-bg);overflow:hidden}}.b i{{display:block;height:100%;background:var(--bar);border-radius:3px}}
+.empty{{color:var(--muted);padding:24px 0;text-align:center}}
+.how{{margin:10px 0 0;color:var(--muted);font-size:12.5px;text-align:center}}
+.dock{{position:fixed;inset:auto 0 0 0;background:linear-gradient(transparent,var(--bg) 30%);padding:18px 16px calc(12px + env(safe-area-inset-bottom))}}
+.dock div{{max-width:540px;margin:0 auto;display:flex;gap:8px}}
+.btn{{flex:1;height:46px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:700 14.5px var(--font);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none}}
+.btn.p{{background:var(--accent);border-color:var(--accent);color:#fff}}
+.sheet{{position:fixed;inset:0;display:none;align-items:flex-end;justify-content:center;background:rgb(0 0 0/.5);z-index:9}}
+.sheet.on{{display:flex}}
+.card{{width:100%;max-width:540px;background:var(--card);border-radius:18px 18px 0 0;padding:18px 16px calc(16px + env(safe-area-inset-bottom));border-top:1px solid var(--line)}}
+.card h2{{margin:0;font:500 20px var(--mono);direction:ltr;text-align:start}}.card .full{{color:var(--muted);font-size:12.5px;margin:2px 0 10px;direction:ltr;text-align:start}}
+.card p{{margin:0 0 8px;color:var(--ink2);font-size:14.5px}}.card p span{{color:var(--muted)}}
+.card .row{{display:flex;gap:8px;margin-top:14px}}
+.copy{{margin:6px 0 0;background:var(--soft);border:1px dashed var(--line);border-radius:10px;padding:10px;font:500 12.5px var(--mono);color:var(--ink2);direction:ltr;text-align:left;word-break:break-all}}
+.toast{{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:999px;font-weight:700;font-size:13.5px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:10}}
+.toast.on{{opacity:1}}
+</style></head><body>
+<div class="wrap">
+  <div class="top"><a href="/" aria-label="Nextfit"><img class="ld" src="/brand/logo-dark.png" alt="Nextfit"><img class="lm" src="/brand/logo-light.png" alt=""></a>
+    <button class="ib" id="lang" type="button">ع</button></div>
+  <h1 data-t="title">Top 9 skills for Claude</h1>
+  <p class="sub" data-t="sub" data-html>Claude is good. <b>With the right skills, it's great.</b> Tap one, copy, paste it into Claude.</p>
+  <div class="chips" role="group"><button class="chip" type="button" data-l="work" aria-pressed="true" data-t="work">For everyday work</button><button class="chip" type="button" data-l="build" aria-pressed="false" data-t="build">For building software</button></div>
+  <ol id="list"></ol>
+  <p class="how" data-t="how">Rated by Nextfit from GitHub, updated every hour.</p>
+</div>
+<div class="dock"><div><button class="btn p" id="share" type="button"><span data-t="share">Share this list</span></button><a class="btn" href="/account" data-t="weekly">Weekly by email</a></div></div>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true"><div class="card">
+  <h2 id="s-slash"></h2><div class="full" id="s-full"></div>
+  <p id="s-what"></p><p id="s-who"></p>
+  <div class="copy" id="s-copy"></div>
+  <div class="row"><button class="btn p" id="s-go" type="button" data-t="copy">Copy for Claude</button><a class="btn" id="s-more" href="#" data-t="more">Full review</a></div>
+  <div class="row"><button class="btn" id="s-close" type="button" data-t="close">Close</button></div>
+</div></div>
+<div class="toast" id="toast"></div>
+<script id="data" type="application/json">{payload}</script>
+<script>
+(function(){{
+var D=JSON.parse(document.getElementById("data").textContent),root=document.documentElement,cur="work",open=null;
+var T={{en:{{title:"Top 9 skills for Claude",sub:"Claude is good. <b>With the right skills, it's great.</b> Tap one, copy, paste it into Claude.",
+work:"For everyday work",build:"For building software",how:"Rated by Nextfit from GitHub, updated every hour.",share:"Share this list",weekly:"Weekly by email",
+copy:"Copy for Claude",more:"Full review",close:"Close",who:"For: ",copied:"Copied. Paste it into Claude.",saved:"Image saved",empty:"Nothing here yet.",
+ask:"Add this skill to Claude, then show me how to use it: ",img1:"Top 9 skills",img2:"for Claude",imgsub:"Claude is good. With the right skills, it's great.",
+imgfoot:"Give Claude the link and it adds the skill"}},
+ar:{{title:"أفضل 9 مهارات تضيفها إلى Claude",sub:"Claude جيد. <b>ومع المهارات الصحيحة، ممتاز.</b> اضغط على مهارة، انسخ، والصقها في Claude.",
+work:"للشغل اليومي",build:"لبناء البرمجيات",how:"يقيّمها Nextfit من GitHub، وتتحدث كل ساعة.",share:"شارك القائمة",weekly:"أسبوعيًا بالإيميل",
+copy:"انسخ لـ Claude",more:"المراجعة الكاملة",close:"إغلاق",who:"لمن: ",copied:"تم النسخ. الصقه في Claude.",saved:"تم حفظ الصورة",empty:"لا شيء هنا بعد.",
+ask:"أضف هذه المهارة إلى Claude ثم أرني كيف أستخدمها: ",img1:"أفضل 9 مهارات",img2:"تضيفها إلى Claude",imgsub:"Claude جيد. ومع المهارات الصحيحة، ممتاز.",
+imgfoot:"أعطِ Claude الرابط وهو يضيف المهارة"}}}};
+function t(k){{return (T[root.lang]||T.en)[k]}}
+function esc(s){{return String(s).replace(/[&<>"]/g,function(c){{return {{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}}[c]}})}}
+function paint(){{
+  document.querySelectorAll("[data-t]").forEach(function(el){{var v=t(el.getAttribute("data-t"));if(el.hasAttribute("data-html"))el.innerHTML=v;else el.textContent=v}});
+  document.getElementById("lang").textContent=root.lang==="ar"?"EN":"ع";document.title=t("title")+" · Nextfit";
+  var L=D[cur]||[],ol=document.getElementById("list");
+  ol.innerHTML=L.length?L.map(function(x,i){{return '<li><button type="button" data-i="'+i+'"><span class="n">'+(i+1)+'</span><span class="s">'+esc(x.slash)+'</span><span class="b"><i style="width:'+Math.round(x.bar*100)+'%"></i></span><span class="w">'+esc(x.what)+'</span></button></li>'}}).join(""):'<li class="empty">'+t("empty")+'</li>';
+  document.querySelectorAll(".chip").forEach(function(c){{c.setAttribute("aria-pressed",String(c.getAttribute("data-l")===cur))}});
+  if(open)fill(open);
+}}
+function ask(x){{return t("ask")+x.url}}
+function fill(x){{open=x;document.getElementById("s-slash").textContent=x.slash;document.getElementById("s-full").textContent=x.name;
+  document.getElementById("s-what").textContent=x.what;document.getElementById("s-who").innerHTML=x.who?"<span>"+esc(t("who"))+"</span>"+esc(x.who):"";
+  document.getElementById("s-copy").textContent=ask(x);document.getElementById("s-more").href="/p/"+encodeURIComponent(x.id).replace(/%3A/g,":").replace(/%2F/g,"/")}}
+function toast(m){{var e=document.getElementById("toast");e.textContent=m;e.classList.add("on");setTimeout(function(){{e.classList.remove("on")}},1800)}}
+function copy(s){{(navigator.clipboard?navigator.clipboard.writeText(s):Promise.reject()).then(function(){{toast(t("copied"))}},function(){{var a=document.createElement("textarea");a.value=s;document.body.appendChild(a);a.select();try{{document.execCommand("copy");toast(t("copied"))}}catch(e){{}}a.remove()}})}}
+document.getElementById("list").addEventListener("click",function(e){{var b=e.target.closest("button[data-i]");if(!b)return;fill(D[cur][+b.getAttribute("data-i")]);document.getElementById("sheet").classList.add("on")}});
+document.querySelectorAll(".chip").forEach(function(c){{c.onclick=function(){{cur=c.getAttribute("data-l");paint()}}}});
+document.getElementById("s-go").onclick=function(){{if(open)copy(ask(open))}};
+document.getElementById("s-close").onclick=function(){{document.getElementById("sheet").classList.remove("on");open=null}};
+document.getElementById("sheet").addEventListener("click",function(e){{if(e.target.id==="sheet"){{e.currentTarget.classList.remove("on");open=null}}}});
+document.getElementById("lang").onclick=function(){{var l=root.lang==="ar"?"en":"ar";root.lang=l;root.dir=l==="ar"?"rtl":"ltr";try{{localStorage.setItem("nextfit-lang",l)}}catch(e){{}}paint()}};
+// The picture to share (LinkedIn, WhatsApp, X): a newspaper-style card of the list, drawn here so it is always current.
+function draw(){{
+  var L=D[cur]||[],ar=root.lang==="ar",W=1080,H=1350,c=document.createElement("canvas");c.width=W;c.height=H;var x=c.getContext("2d");
+  var ink="#16130F",mut="#6B6258",paper="#F4EDE1",F=ar?'"IBM Plex Sans Arabic", "Manrope", sans-serif':'"Manrope", "IBM Plex Sans Arabic", sans-serif',M='"Geist Mono", Consolas, monospace';
+  x.fillStyle=paper;x.fillRect(0,0,W,H);x.fillStyle=ink;x.direction=ar?"rtl":"ltr";
+  var L0=72,R0=W-72,S=ar?R0:L0;function rule(y,thick){{x.fillRect(L0,y,R0-L0,thick?5:2)}}
+  rule(70,1);rule(84,0);
+  x.textAlign=ar?"right":"left";x.font="800 92px "+F;x.fillText(t("img1"),S,200);x.font="800 92px "+F;x.fillText(t("img2"),S,300);
+  x.fillStyle=mut;x.font="500 34px "+F;x.fillText(t("imgsub"),S,362);x.fillStyle=ink;rule(398,1);rule(412,0);
+  var y=470,rowH=86;
+  L.slice(0,9).forEach(function(it,i){{
+    var yy=y+i*rowH;if(i%2===0){{x.fillStyle="rgba(22,19,15,.045)";x.fillRect(L0,yy-50,R0-L0,rowH)}}x.fillStyle=ink;
+    x.direction="ltr";x.textAlign="left";x.font="500 40px "+M;
+    var num=String(i+1),bx=ar?L0+20:R0-300,bw=230;
+    if(ar){{x.textAlign="right";x.fillText(num,R0-10,yy);x.textAlign="left";x.fillText((it.slash.length>21?it.slash.slice(0,20)+"…":it.slash),bx+bw+30,yy)}}
+    else{{x.fillText(num,L0+10,yy);x.fillText((it.slash.length>21?it.slash.slice(0,20)+"…":it.slash),L0+70,yy)}}
+    x.fillStyle="rgba(22,19,15,.15)";x.fillRect(bx,yy-24,bw,20);x.fillStyle=ink;x.fillRect(bx,yy-24,Math.round(bw*it.bar),20);
+    x.fillStyle="rgba(22,19,15,.12)";x.fillRect(L0,yy+34,R0-L0,1);x.fillStyle=ink}});
+  x.direction=ar?"rtl":"ltr";rule(H-170,1);rule(H-156,0);x.textAlign=ar?"right":"left";x.font="600 34px "+F;x.fillStyle=mut;x.fillText(t("imgfoot"),S,H-100);
+  x.fillStyle=ink;x.font="800 40px "+F;x.textAlign=ar?"left":"right";x.direction="ltr";x.fillText("nextfit.dev/skills",ar?L0:R0,H-100);
+  return c}}
+document.getElementById("share").onclick=function(){{
+  (document.fonts&&document.fonts.ready||Promise.resolve()).then(function(){{
+    draw().toBlob(function(b){{
+      var f=new File([b],"nextfit-top9-claude-skills.png",{{type:"image/png"}}),txt=t("title")+" · "+location.origin+"/skills";
+      if(navigator.canShare&&navigator.canShare({{files:[f]}}))return navigator.share({{files:[f],title:t("title"),text:txt}}).catch(function(){{}});
+      var a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=f.name;document.body.appendChild(a);a.click();a.remove();toast(t("saved"))}},"image/png")}})}};
+paint();
+}})();
+</script></body></html>"""
+
+
 ROBOTS = """User-agent: *
 Allow: /
 Disallow: /account
@@ -2333,7 +2519,7 @@ def sitemap():
     urls = "".join(f"<url><loc>{SITE}/p/{html.escape(urllib.parse.quote(r['id'], safe=':/'))}</loc><lastmod>{r['worded_at'][:10]}</lastmod></url>" for r in rows)
     topics = "".join(f"<url><loc>{SITE}/t/{t[0]}</loc><changefreq>hourly</changefreq></url>" for t in TOPICS)
     topics += "".join(f"<url><loc>{SITE}/u/{u[0]}</loc><changefreq>hourly</changefreq></url>" for u in USES)
-    return f'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>{SITE}/</loc><changefreq>hourly</changefreq></url><url><loc>{SITE}/privacy</loc></url>{topics}{urls}</urlset>'
+    return f'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>{SITE}/</loc><changefreq>hourly</changefreq></url><url><loc>{SITE}/skills</loc><changefreq>daily</changefreq></url><url><loc>{SITE}/privacy</loc></url>{topics}{urls}</urlset>'
 
 
 def rss():
@@ -2442,6 +2628,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(200, sitemap(), "application/xml; charset=utf-8", "public, max-age=3600")
             if path == "/feed.xml":
                 return self.send(200, rss(), "application/rss+xml; charset=utf-8", "public, max-age=1800")
+            if path in ("/skills", "/skills/"):
+                return self.send(200, skills_page(), "text/html; charset=utf-8", "public, max-age=900")
             if path == "/ads.txt":
                 return self.send(200, ads_txt(), "text/plain; charset=utf-8", "public, max-age=86400")
             if path == "/privacy":

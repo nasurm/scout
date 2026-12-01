@@ -587,4 +587,17 @@ assert any(u["id"] == "support" and u["count"] >= 1 for u in tophub.overview()["
 
 # a subscriber's use cases: kept, shown, and matching projects first
 assert nl.clean_prefs({"uses": ["support", "nope", "support"]}) == {"uses": ["support"]}
+
+# /skills: short handles people can say, two lists, no "awesome" link lists, and a page that renders
+assert tophub.slash_name("blader/humanizer") == "/humanizer"
+assert tophub.slash_name("mvanhorn/last30days-skill") == "/last30days"
+assert tophub.slash_name("emilkowalski/skills") == "/emilkowalski"
+assert tophub.slash_name("AgriciDaniel/claude-seo") == "/seo"
+sk = tophub.top_skills()
+assert set(sk) == {"work", "build"} and all(len(v) <= 9 for v in sk.values())
+assert not any(x["name"].split("/")[1].lower().startswith("awesome") for v in sk.values() for x in v)
+assert all(0 < x["bar"] <= 1 for v in sk.values() for x in v)
+page = tophub.skills_page()
+assert "Top 9 skills for Claude" in page and "og-skills.png" in page and "</script>" in page
+assert tophub.ads_txt().startswith("google.com, pub-")
 print("ok")
