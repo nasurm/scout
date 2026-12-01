@@ -2349,7 +2349,7 @@ def top_skills(n=10):
         rating, why, parts = skill_rating(o)
         pov = skill_pov(r["name"], c)
         demo = c.get("demo") if isinstance(c.get("demo"), dict) and c["demo"].get("ask") and c["demo"].get("with") else None
-        cand.append(({**{k: o.get(k) for k in ("id", "name", "url", "avatar", "what", "who", "stars", "week", "effort")},
+        cand.append(({**{k: o.get(k) for k in ("id", "name", "url", "avatar", "what", "who", "stars", "week", "effort")}, "what_ar": c.get("what_ar") or "",
                       "slash": slash_name(r["name"]), "rating": rating, "why": why, "parts": parts,
                       "pov": {"id": pov[0], "en": pov[1], "ar": pov[2]}, "demo": demo}, set((r["uses"] or "").split()), r["score"] or 0))
     cand.sort(key=lambda x: (-x[0]["rating"], -x[2]))
@@ -2361,14 +2361,18 @@ def top_skills(n=10):
 SKILL_DEMO_PROMPT = """Below are Claude skills (add-ons that teach Claude to do one job well). For each, show a non-technical
 person what changes when Claude has the skill: one realistic request they would type, a short typical answer from Claude
 WITHOUT the skill, and the answer WITH the skill. Base the "with" answer only on what the README says the skill does;
-never invent features. Plain English, no hype, no emoji. Keep it short enough to read in 15 seconds.
+never invent features. Plain words, no hype, no emoji. Keep it short enough to read in 15 seconds.
+Write every field in English, and again in Arabic in the "_ar" fields: simple modern Arabic a Gulf reader finds natural,
+not a word-for-word translation. Keep names, commands and file types (Claude, PDF, /humanizer) in English.
 
 Return only JSON: {{"items": [{{
   "id": "<id as given>",
   "pov": "one of: {povs}",
   "ask": "the request, first person, at most 18 words",
   "without": "what Claude usually gives without the skill, 1 to 2 short lines",
-  "with": "what Claude gives with the skill, 2 to 4 short lines, concrete, in the style the skill produces"
+  "with": "what Claude gives with the skill, 2 to 4 short lines, concrete, in the style the skill produces",
+  "what_ar": "what the skill does, one plain Arabic sentence",
+  "ask_ar": "the request in Arabic", "without_ar": "the answer without the skill, in Arabic", "with_ar": "the answer with the skill, in Arabic"
 }}]}}
 
 Skills:
@@ -2384,7 +2388,7 @@ def skill_demos(ep, calls=SKILL_DEMO_CALLS_PER_HOUR):
     done = 0
     for _ in range(calls):
         top = top_skills(40)
-        want = [x["id"] for x in top["work"] + top["build"] if not x["demo"]]
+        want = [x["id"] for x in top["work"] + top["build"] if not x["demo"] or not (x["demo"].get("ask_ar") or x["demo"].get("ar_tried"))]  # none yet, or no Arabic yet
         want = list(dict.fromkeys(want))[:SKILL_DEMOS_PER_CALL]
         if not want:
             break
@@ -2408,11 +2412,16 @@ def skill_demos(ep, calls=SKILL_DEMO_CALLS_PER_HOUR):
                 c = json.loads(r["card"] or "{}")
                 if g and g.get("ask") and g.get("with"):
                     c["demo"] = {"ask": cap(clean(g.get("ask"), 140)), "without": cap(clean(g.get("without"), 220)),
-                                 "with": cap(clean(g.get("with"), 420))}
+                                 "with": cap(clean(g.get("with"), 420)), "ask_ar": clean(g.get("ask_ar"), 160),
+                                 "without_ar": clean(g.get("without_ar"), 260), "with_ar": clean(g.get("with_ar"), 480)}
+                    if g.get("what_ar"):
+                        c["what_ar"] = clean(g.get("what_ar"), 180)
                     if g.get("pov") in SKILL_POV_ID:
                         c["pov"] = g["pov"]
-                else:
+                elif not (c.get("demo") or {}).get("ask"):
                     c["demo"] = {"none": True}  # asked once; the page says so rather than asking again every hour
+                else:
+                    c["demo"]["ar_tried"] = True  # English kept; the Arabic is not asked for again
                 db().execute("UPDATE items SET card=? WHERE id=?", (json.dumps(c, ensure_ascii=False), i))
                 done += 1
             db().commit()
@@ -2494,9 +2503,10 @@ a { color: inherit; } button { font: inherit; color: inherit; cursor: pointer; }
 .nm b { display: flex; align-items: center; gap: 6px; min-width: 0; font-weight: 700; font-size: 13.5px; }
 .sl { font: 500 14px var(--mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: ltr; unicode-bidi: isolate; }
 .pov { flex: none; font-size: 10.5px; font-weight: 700; color: var(--muted); border: 1px solid var(--line2); border-radius: 6px; padding: 0 6px; white-space: nowrap; }
-.nm small { font-size: 12.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: ltr; text-align: start; unicode-bidi: plaintext; }
+.nm small { font-size: 12.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: start; unicode-bidi: plaintext; }
 .rt { display: grid; justify-items: end; gap: 3px; }
 .rt b { font-size: 15px; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+.rt b { direction: ltr; unicode-bidi: isolate; }
 .rt b small { font-size: 10.5px; font-weight: 600; color: var(--muted); margin-inline-start: 1px; }
 .meter { width: 56px; height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; }
 .meter i { display: block; height: 100%; border-radius: 2px; background: var(--worth); transform-origin: left; animation: grow .7s cubic-bezier(.2,.8,.2,1) both; }
@@ -2530,19 +2540,16 @@ a { color: inherit; } button { font: inherit; color: inherit; cursor: pointer; }
 .chip.good { border-color: var(--worth-line); background: var(--worth-bg); color: var(--worth); }
 .chip.how { border-style: dashed; background: transparent; color: var(--muted); cursor: pointer; }
 .howtext { margin: -4px 0 0; font-size: 12px; color: var(--muted); display: none; } .howtext.on { display: block; }
-.what { margin: 0; color: var(--ink2); font-size: 14px; direction: ltr; text-align: start; unicode-bidi: plaintext; }
+.what { margin: 0; color: var(--ink2); font-size: 14px; text-align: start; unicode-bidi: plaintext; }
 .demo { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; border: 1px solid var(--line); border-radius: 14px; padding: 10px; background: var(--app); }
-.dtabs { display: flex; gap: 4px; }
-.dtabs button { height: 28px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--muted); font-size: 12px; font-weight: 700; }
-.dtabs button[aria-pressed="true"] { color: var(--ink); background: var(--soft); border-color: var(--line2); }
-.dtabs button.w[aria-pressed="true"] { color: var(--worth); background: var(--worth-bg); border-color: var(--worth-line); }
-.chat { flex: 1; min-height: 120px; overflow: auto; display: flex; flex-direction: column; gap: 8px; direction: ltr; }
-.msg { max-width: 88%; padding: 8px 12px; border-radius: 14px; font-size: 13.5px; line-height: 1.5; white-space: pre-wrap; animation: pop .35s cubic-bezier(.2,.9,.3,1.2) both; text-align: left; }
+.chat { flex: 1; min-height: 120px; overflow: auto; display: flex; flex-direction: column; gap: 8px; }
+.msg { max-width: 88%; padding: 8px 12px; border-radius: 14px; font-size: 13.5px; line-height: 1.5; white-space: pre-wrap; animation: pop .35s cubic-bezier(.2,.9,.3,1.2) both; text-align: start; unicode-bidi: plaintext; }
 @keyframes pop { from { opacity: 0; transform: translateY(6px) scale(.97); } }
-.msg.me { align-self: flex-end; background: var(--accent); color: var(--on-accent); border-bottom-right-radius: 4px; }
-.msg.ai { align-self: flex-start; background: var(--soft); color: var(--ink); border-bottom-left-radius: 4px; }
-.msg.ai.plain { color: var(--ink2); }
-.msg .who { display: block; font-size: 11px; font-weight: 700; color: var(--muted); margin-bottom: 2px; }
+.msg.me { align-self: flex-end; background: var(--accent); color: var(--on-accent); border-end-end-radius: 4px; }
+.msg.ai { align-self: flex-start; background: var(--soft); color: var(--ink); border-end-start-radius: 4px; }
+.msg.ai.plain { color: var(--muted); background: transparent; border: 1px dashed var(--line2); }
+.msg.ai.skill { box-shadow: inset 0 0 0 1px rgb(193 95 60 / .45); }
+.msg .who { display: block; font-size: 11px; font-weight: 700; color: var(--muted); margin-bottom: 2px; unicode-bidi: isolate; }
 .msg.ai.skill .who { color: #E08A68; }
 .dots { display: inline-flex; gap: 4px; padding: 4px 0; } .dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); animation: blink 1s infinite; }
 .dots i:nth-child(2) { animation-delay: .15s; } .dots i:nth-child(3) { animation-delay: .3s; }
@@ -2581,13 +2588,13 @@ a { color: inherit; } button { font: inherit; color: inherit; cursor: pointer; }
 </div>
 <div class="scrim" id="scrim"></div>
 <article class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="s-slash">
-  <div class="ph"><span id="s-av"></span><div style="min-width:0"><h2 id="s-slash"></h2><div class="full" id="s-full"></div></div><div class="big"><b id="s-rate"></b><small>/ 10</small></div></div>
+  <div class="ph"><span id="s-av"></span><div style="min-width:0"><h2 id="s-slash"></h2><div class="full" id="s-full"></div></div><div class="big"><b id="s-rate"></b><small dir="ltr">/ 10</small></div></div>
   <div class="chips" id="s-chips"></div>
   <p class="howtext" id="s-how"></p>
   <p class="what" id="s-what"></p>
   <section class="demo" id="s-demo"></section>
   <div class="acts"><button class="pillbtn" id="s-copy" type="button"></button><a class="pillbtn ghost" id="s-more" href="#" data-t="more"></a></div>
-  <nav class="pn"><button class="ibtn" id="s-prev" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button><span id="s-pos"></span><button class="ibtn" id="s-next" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button></nav>
+  <nav class="pn"><button class="ibtn" id="s-prev" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button><span id="s-pos" dir="ltr"></span><button class="ibtn" id="s-next" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button></nav>
   <button class="ibtn x" id="s-close" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
 </article>
 <div class="toast" id="toast"></div>
@@ -2598,14 +2605,14 @@ a { color: inherit; } button { font: inherit; color: inherit; cursor: pointer; }
   var T = {
     en: { h1a: "Top 10 skills", h1b: "for Claude", sub: "Claude is great. <b>With the right skills it gets far better.</b><br>Tap any skill, copy it and drop it into Claude.",
       work: "For everyday work", build: "For building software", foot: "Rated by Nextfit from GitHub, updated every hour", home: "All of Nextfit",
-      copy: "Copy for Claude", copied: "Copied", pasted: "Copied. Paste it into Claude.", more: "Full review", with: "With the skill", without: "Without",
+      copy: "Copy for Claude", copied: "Copied", pasted: "Copied. Paste it into Claude.", more: "Full review", without: "Claude, without the skill",
       you: "You", claude: "Claude", plus: "Claude + ", note: "An example written by Nextfit's AI from the skill's README.", soon: "The example for this skill is being written. Check back within the hour.",
       how: "How it's rated", howtext: "Every skill here is rated worth it. The score starts at 6, then: up to +2 for how well it is kept up (releases, fixes, replies), +1 for how many people use it, +0.5 if it is growing this week and +0.5 if it is easy to add.",
       kept: "Well kept", used: "★ {n}", rising: "+{n} this week", easy: "Easy to add", empty: "Nothing here yet.", saved: "Image saved",
       ask: "Add this skill to Claude, then show me how to use it: ", img1: "Top 10 skills", img2: "for Claude", imgsub: "Claude is great. With the right skills it gets far better.", imgfoot: "Give Claude the link and it adds the skill" },
     ar: { h1a: "أفضل 10 مهارات", h1b: "تضيفها إلى Claude", sub: "Claude ممتاز. <b>ومع المهارات الصحيحة يصير أفضل بمراحل.</b><br>اضغط على أي مهارة، انسخها وحطها في Claude.",
       work: "للشغل اليومي", build: "لبناء البرمجيات", foot: "يقيّمها Nextfit من GitHub، وتتحدث كل ساعة", home: "كل Nextfit",
-      copy: "انسخ لـ Claude", copied: "تم النسخ", pasted: "تم النسخ. الصقه في Claude.", more: "المراجعة الكاملة", with: "مع المهارة", without: "بدونها",
+      copy: "انسخها إلى Claude", copied: "تم النسخ", pasted: "تم النسخ. الصقه في Claude.", more: "المراجعة الكاملة", without: "Claude بدون المهارة",
       you: "أنت", claude: "Claude", plus: "Claude + ", note: "مثال كتبه ذكاء Nextfit الاصطناعي من ملف README للمهارة.", soon: "مثال هذه المهارة قيد الكتابة. ارجع خلال ساعة.",
       how: "كيف نقيّم", howtext: "كل المهارات هنا مقيّمة بأنها تستحق. يبدأ التقييم من 6، ثم: حتى +2 حسب الاعتناء بها (إصدارات، إصلاحات، ردود)، و+1 حسب عدد مستخدميها، و+0.5 إذا كانت تنمو هذا الأسبوع، و+0.5 إذا كانت سهلة الإضافة.",
       kept: "مُعتنى بها", used: "★ {n}", rising: "+{n} هذا الأسبوع", easy: "سهلة الإضافة", empty: "لا شيء هنا بعد.", saved: "تم حفظ الصورة",
@@ -2629,7 +2636,7 @@ a { color: inherit; } button { font: inherit; color: inherit; cursor: pointer; }
     $("list").innerHTML = list.length ? list.map(function (x, i) {
       return '<li style="animation-delay:' + (i * 30) + 'ms"><button type="button" class="row" data-i="' + i + '">' +
         '<span class="rk">' + (i + 1) + "</span>" + av(x) +
-        '<span class="nm"><b><span class="sl">' + esc(x.slash) + '</span><span class="pov">' + esc(pov(x)) + "</span></b><small>" + esc(x.what) + "</small></span>" +
+        '<span class="nm"><b><span class="sl">' + esc(x.slash) + '</span><span class="pov">' + esc(pov(x)) + "</span></b><small>" + esc(root.lang === "ar" && x.what_ar ? x.what_ar : x.what) + "</small></span>" +
         '<span class="rt"><b>' + x.rating.toFixed(1) + "<small>/10</small></b><span class=\"meter\"><i style=\"width:" + Math.round(x.rating * 10) + '%;animation-delay:' + (150 + i * 40) + 'ms"></i></span></span></button></li>';
     }).join("") : '<li class="empty">' + esc(t("empty")) + "</li>";
     document.querySelectorAll(".seg button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.l === cur)); });
@@ -2638,20 +2645,24 @@ a { color: inherit; } button { font: inherit; color: inherit; cursor: pointer; }
   // ---- a skill opened ----
   function stop() { timers.forEach(clearTimeout); timers = []; }
   function later(f, ms) { timers.push(setTimeout(f, ms)); }
-  function play(x, mode) {
+  function L10(d, k) { return root.lang === "ar" && d[k + "_ar"] ? d[k + "_ar"] : d[k] || ""; }
+  function play(x) {
     stop();
     var box = $("s-demo");
     if (!x.demo || x.demo.none) { box.innerHTML = '<p class="soon">' + esc(t("soon")) + "</p>"; return; }
-    box.innerHTML = '<div class="dtabs"><button type="button" class="w" data-m="with" aria-pressed="' + (mode === "with") + '">' + esc(t("with")) + '</button><button type="button" data-m="without" aria-pressed="' + (mode !== "with") + '">' + esc(t("without")) + '</button></div><div class="chat" id="chat"></div><small class="note">' + esc(t("note")) + "</small>";
-    var chat = $("chat");
-    var me = document.createElement("div"); me.className = "msg me"; me.textContent = x.demo.ask; chat.appendChild(me);
-    later(function () {
-      var ai = document.createElement("div"); ai.className = "msg ai " + (mode === "with" ? "skill" : "plain");
-      ai.innerHTML = '<span class="who">' + esc(mode === "with" ? t("plus") + x.slash : t("claude")) + '</span><span class="txt"><span class="dots"><i></i><i></i><i></i></span></span>';
-      chat.appendChild(ai);
-      var full = (mode === "with" ? x.demo.with : x.demo.without) || "", txt = ai.querySelector(".txt"), n = 0, step = Math.max(1, Math.round(full.length / 70));
-      later(function tick() { n = Math.min(full.length, n + step); txt.textContent = full.slice(0, n); chat.scrollTop = chat.scrollHeight; if (n < full.length) later(tick, 18); }, 650);
-    }, 380);
+    box.innerHTML = '<div class="chat" id="chat"></div><small class="note">' + esc(t("note")) + "</small>";
+    var chat = $("chat"), d = x.demo;
+    var me = document.createElement("div"); me.className = "msg me"; me.textContent = L10(d, "ask"); chat.appendChild(me);
+    // Claude's answer without the skill, then with it, one under the other
+    function say(cls, who, full, then) {
+      var ai = document.createElement("div"); ai.className = "msg ai " + cls;
+      ai.innerHTML = '<span class="who">' + esc(who) + '</span><span class="txt"><span class="dots"><i></i><i></i><i></i></span></span>';
+      chat.appendChild(ai); chat.scrollTop = chat.scrollHeight;
+      var txt = ai.querySelector(".txt"), n = 0, step = Math.max(1, Math.round(full.length / 60));
+      later(function tick() { n = Math.min(full.length, n + step); txt.textContent = full.slice(0, n); chat.scrollTop = chat.scrollHeight; if (n < full.length) later(tick, 18); else if (then) later(then, 350); }, 600);
+    }
+    var withIt = function () { say("skill", t("plus") + x.slash, L10(d, "with")); };
+    later(function () { if (L10(d, "without")) say("plain", t("without"), L10(d, "without"), withIt); else withIt(); }, 380);
   }
   function fill(i, animate) {
     var x = L()[i]; if (!x) return; at = i;
@@ -2663,12 +2674,12 @@ a { color: inherit; } button { font: inherit; color: inherit; cursor: pointer; }
     if (x.why.indexOf("easy") >= 0) ch.push('<span class="chip">' + esc(t("easy")) + "</span>");
     ch.push('<button type="button" class="chip how" id="s-howbtn">' + esc(t("how")) + "</button>");
     $("s-chips").innerHTML = ch.join(""); $("s-how").textContent = t("howtext"); $("s-how").classList.remove("on");
-    $("s-what").textContent = x.what;
+    $("s-what").textContent = root.lang === "ar" && x.what_ar ? x.what_ar : x.what;
     $("s-copy").innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>' + esc(t("copy"));
     $("s-copy").classList.remove("done");
     $("s-more").href = "/p/" + x.id.split("/").map(encodeURIComponent).join("/").replace(/%3A/g, ":");
     $("s-pos").textContent = (i + 1) + " / " + L().length;
-    play(x, "with");
+    play(x);
     if (animate) { var s = $("sheet"); s.classList.remove("in"); void s.offsetWidth; s.classList.add("in"); }
   }
   function rect(el) { var r = el.getBoundingClientRect(); return { t: r.top, l: r.left, b: innerHeight - r.bottom, r: innerWidth - r.right }; }
@@ -2704,7 +2715,6 @@ a { color: inherit; } button { font: inherit; color: inherit; cursor: pointer; }
   $("s-prev").onclick = function () { go(root.dir === "rtl" ? 1 : -1); }; $("s-next").onclick = function () { go(root.dir === "rtl" ? -1 : 1); };
   $("s-copy").onclick = function () { var x = L()[at]; if (!x) return; copy(t("ask") + x.url, function () { var b = $("s-copy"); b.classList.add("done"); b.lastChild.textContent = t("copied"); toast(t("pasted")); }); };
   $("sheet").addEventListener("click", function (e) {
-    var m = e.target.closest("[data-m]"); if (m) { play(L()[at], m.dataset.m); return; }
     if (e.target.id === "s-howbtn") $("s-how").classList.toggle("on");
   });
   document.addEventListener("keydown", function (e) {

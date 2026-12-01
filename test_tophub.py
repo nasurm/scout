@@ -618,11 +618,14 @@ with tophub.lock:
 _ask, _readme = tophub.ask, tophub.gh_readme
 tophub.gh_readme = lambda full: "Removes the tells of AI writing."
 tophub.ask = lambda ep, prompt, effort=None: json.dumps({"items": [{"id": "gh:demo/humanizer", "pov": "writing", "ask": "Make this email sound like me",
-    "without": "Here is a polished version of your email.", "with": "Hey Sam, quick one: can we move Friday to 3pm? Thanks!"}]})
+    "without": "Here is a polished version of your email.", "with": "Hey Sam, quick one: can we move Friday to 3pm? Thanks!",
+    "what_ar": "تعيد كتابة نص الذكاء الاصطناعي ليبدو كأن إنسانًا كتبه.", "ask_ar": "خلّ هالإيميل يبين إني كاتبه", "without_ar": "هذه نسخة مصقولة من إيميلك.",
+    "with_ar": "هلا سام، سؤال سريع: نقدر نخلي اجتماع الجمعة الساعة 3؟ شكرًا!"}]})
 try:
     assert tophub.skill_demos([("x", "", "", "")], calls=1) >= 1
 finally:
     tophub.ask, tophub.gh_readme = _ask, _readme
 got = next(x for v in tophub.top_skills().values() for x in v if x["id"] == "gh:demo/humanizer")
 assert got["demo"]["ask"].startswith("Make this email sound like me") and got["pov"]["id"] == "writing" and got["slash"] == "/humanizer"
+assert got["demo"]["ask_ar"].startswith("خلّ") and got["what_ar"].startswith("تعيد")
 print("ok")
