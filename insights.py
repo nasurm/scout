@@ -14,6 +14,13 @@ import tophub as hub
 import newsletter as nl
 
 MIN_N = 5          # deliveries needed before a rate is shown
+FORECAST_MAX = 400 # active subscribers simulated for the next-edition forecast (each is a read-only pick)
+FULL = 3           # picks that make an edition feel complete; fewer is "thin"
+# The filters a subscriber set that the forecast lifts one at a time, to see which one leaves their edition short.
+RELAX = (("licence", "Allowed at work only", {"licence": "any"}),
+         ("setup", "Quick or some setup only", {"setup": "any"}),
+         ("sources", "One source only", {"sources": "both"}),
+         ("topics", "Their topic picks", None))
 GAP = 30 * 60      # seconds between two activities that start a new session
 STRONG = ("saved", "tried", "using")
 
@@ -55,6 +62,88 @@ def sessions_of(times):
     ts = sorted(hub.when(t).timestamp() for t in times)
     n = sum(1 for i, t in enumerate(ts) if i == 0 or t - ts[i - 1] > GAP)
     return n, len({t[:10] for t in times})
+
+
+def use_name(u):
+    return hub.USE[u][1] if u in hub.USE else u or "not set"
+
+
+def forecast():
+    """What every active subscriber's next edition would hold if it went out now (pick_for only reads), and for the ones
+    it leaves short, which of their own filters is in the way: each is lifted on its own and the gain counted."""
+    pool = nl.qualifying()
+    subs = db().execute("""SELECT * FROM subscribers WHERE confirmed_at IS NOT NULL AND newsletter=1 AND unsubscribed_at IS NULL
+                           ORDER BY id LIMIT ?""", (FORECAST_MAX,)).fetchall()
+    dist, limits, rows = {}, {}, []
+    for r in subs:
+        sd = {k: r[k] for k in r.keys()}
+        cap = nl.MAX_ITEMS.get(sd.get("frequency") or "weekly", 5)
+        n = len(nl.pick_for(sd, pool))
+        dist[n] = dist.get(n, 0) + 1
+        gain = {}
+        if n < min(cap, FULL):
+            for key, label, change in RELAX:
+                if key == "topics":
+                    if not json.loads(sd.get("interests") or "[]"):
+                        continue
+                    alt = {**sd, "interests": json.dumps(list(hub.TOPIC))}
+                elif nl.pref(sd, key) == nl.FIT_PREFS[key][0]:
+                    continue  # not set: nothing to lift
+                else:
+                    alt = {**sd, **change}
+                more = len(nl.pick_for(alt, pool)) - n
+                if more > 0:
+                    gain[label] = more
+            for label in gain:
+                limits[label] = limits.get(label, 0) + 1
+        rows.append({"id": r["id"], "persona": r["persona"], "frequency": sd.get("frequency") or "weekly", "picks": n, "cap": cap,
+                     "blocker": max(gain, key=gain.get) if gain else None, "gain": max(gain.values()) if gain else 0})
+    short = [x for x in rows if x["picks"] < min(x["cap"], FULL)]
+    by_freq = {}
+    for x in rows:
+        f = by_freq.setdefault(x["frequency"], {"people": 0, "picks": 0, "cap": x["cap"]})
+        f["people"] += 1
+        f["picks"] += x["picks"]
+    return {"people": len(rows), "pool": len(pool), "dist": {str(k): dist[k] for k in sorted(dist)},
+            "empty": sum(1 for x in rows if x["picks"] == 0), "thin": sum(1 for x in rows if 0 < x["picks"] < min(x["cap"], FULL)),
+            "full": sum(1 for x in rows if x["picks"] >= min(x["cap"], FULL)),
+            "avg": round(sum(x["picks"] for x in rows) / len(rows), 1) if rows else None,
+            "by_frequency": [{"frequency": k, "people": v["people"], "avg": round(v["picks"] / v["people"], 1), "cap": v["cap"]} for k, v in sorted(by_freq.items())],
+            "limits": dict(sorted(limits.items(), key=lambda x: -x[1])),
+            "short": sorted(short, key=lambda x: (x["picks"], -x["gain"]))[:20], "short_n": len(short), "capped": len(subs) == FORECAST_MAX}, pool
+
+
+def supply(pool, subs):
+    """Demand (people who asked for a topic or a use case) next to supply (projects that qualify for a briefing now)."""
+    topics, uses = {}, {}
+    for r, it in pool:
+        topics[r["topic"]] = topics.get(r["topic"], 0) + 1
+        for u in it.get("uses") or []:
+            uses[u] = uses.get(u, 0) + 1
+    want_t, want_u = {}, {}
+    for r in subs.values():
+        for tp in json.loads(r["interests"] or "[]"):
+            want_t[tp] = want_t.get(tp, 0) + 1
+        for u in nl.uses_of(r):
+            want_u[u] = want_u.get(u, 0) + 1
+    row = lambda name, want, have: {"name": name, "people": want, "projects": have, "per_person": round(have / want, 1) if want else None}
+    t = [row(topic_name(tp), want_t.get(tp, 0), topics.get(tp, 0)) for tp in hub.TOPIC if want_t.get(tp) or topics.get(tp)]
+    u = [row(use_name(x[0]), want_u.get(x[0], 0), uses.get(x[0], 0)) for x in hub.USES if want_u.get(x[0]) or uses.get(x[0])]
+    key = lambda x: (-(x["people"]), x["projects"])
+    return {"topics": sorted(t, key=key), "uses": sorted(u, key=key)}
+
+
+def editions(a, b):
+    """The editions that actually went out (or were held, or skipped because nothing qualified) in the range."""
+    st, hist, n, items = {}, {}, 0, 0
+    for r in db().execute("SELECT status, items FROM briefings WHERE created_at>=? AND created_at<?", (a, b)):
+        st[r["status"]] = st.get(r["status"], 0) + 1
+        if r["status"] in ("sent", "held"):
+            k = str(r["items"] or 0)
+            hist[k] = hist.get(k, 0) + 1
+            n += 1
+            items += r["items"] or 0
+    return {"status": st, "items": dict(sorted(hist.items(), key=lambda x: int(x[0]))), "avg_items": round(items / n, 1) if n else None, "out": n}
 
 
 def report(params):
@@ -129,6 +218,16 @@ def report(params):
             rows.append({"segment": k, "people": len(people), "sessions_per_person": round(sum(sess) / len(sess), 1) if sess else 0, **outcome(rs)})
         return rows
     out["segments"] = {"persona": by("persona"), "level": by("level"), "frequency": by("frequency")}
+    groups = {}
+    for r in recs:
+        for u in nl.uses_of(subs.get(r["subscriber_id"]) or {"uses": None}) or ["not set"]:
+            groups.setdefault(use_name(u) if u != "not set" else u, []).append(r)
+    out["segments"]["use"] = [{"segment": k, "people": len({r["subscriber_id"] for r in rs}), **outcome(rs)} for k, rs in sorted(groups.items())]
+
+    # ---------- will the next edition be full? supply against demand ----------
+    out["forecast"], pool = forecast()
+    out["supply"] = supply(pool, subs)
+    out["editions"] = editions(a, b)
 
     # ---------- topics: declared, delivered, and what people actually did ----------
     topic_rows = {}
@@ -292,28 +391,55 @@ def report(params):
 
 
 def takeaways(o):
-    """A few plain sentences from the numbers, only where enough is behind them."""
+    """Plain sentences from the numbers, only where enough is behind them, most urgent first: {"level": act | watch |
+    good | info, "text"}. "act" names something to change; "watch" a pattern worth keeping an eye on."""
     t = []
+    f = o.get("forecast") or {}
+    if f.get("people"):
+        if f["empty"] or f["thin"]:
+            top = next(iter(f["limits"]), None)
+            t.append({"level": "act", "text": f"If editions went out now, {f['empty']} of {f['people']} active subscribers would get nothing and {f['thin']} fewer than {FULL} picks"
+                      + (f"; the filter most in the way is “{top}” ({f['limits'][top]} people)." if top else "; there are simply too few new “Worth it” projects in their topics.")})
+        else:
+            t.append({"level": "good", "text": f"Every active subscriber's next edition would carry {FULL} or more picks (about {f['avg']} on average)."})
+    sup = (o.get("supply") or {}).get("topics") or []
+    gaps = [x for x in sup if x["people"] >= 2 and (x["per_person"] or 0) < 1]
+    if gaps:
+        t.append({"level": "act", "text": "Wanted but short of new “Worth it” projects: " + ", ".join(f"{x['name']} ({x['people']} people, {x['projects']} projects)" for x in gaps[:3])
+                  + ". More reviews in these topics fill those editions."})
+    ugaps = [x for x in (o.get("supply") or {}).get("uses") or [] if x["people"] >= 2 and x["projects"] < 3]
+    if ugaps:
+        t.append({"level": "watch", "text": "Use cases with few fresh matches: " + ", ".join(f"{x['name']} ({x['projects']})" for x in ugaps[:3]) + "."})
+    ed = o.get("editions") or {}
+    if ed.get("status", {}).get("skipped"):
+        t.append({"level": "watch", "text": f"{ed['status']['skipped']} edition(s) were skipped in this range because nothing qualified for the person."})
+    jr = [j for j in o.get("journey") or [] if j["n"]]
+    if len(jr) >= 3 and jr[0]["n"] >= MIN_N:
+        drops = [(jr[i]["stage"], jr[i + 1]["stage"], 1 - jr[i + 1]["n"] / jr[i]["n"]) for i in range(len(jr) - 1) if jr[i]["n"] and jr[i + 1]["n"] <= jr[i]["n"]]
+        a, b, d = max(drops, key=lambda x: x[2]) if drops else ("", "", 0)
+        if d >= 0.3:
+            t.append({"level": "watch", "text": f"The biggest drop in the journey is from {a.lower()} to {b.lower()}: {round(100 * d)}% stop there."})
     lv = [x for x in o["segments"]["level"] if x["click_rate"] is not None]
     if len(lv) >= 2:
         best = max(lv, key=lambda x: (x["save_rate"] or 0) + (x["click_rate"] or 0))
-        t.append(f"“{best['segment']}” explanations engage best: {best['click_rate']}% of their discoveries are opened, {best['save_rate'] or 0}% saved.")
+        t.append({"level": "info", "text": f"“{best['segment']}” explanations engage best: {best['click_rate']}% of their discoveries are opened, {best['save_rate'] or 0}% saved."})
     for p in o["persona_topics"]:
         if p["top"] and p["persona"] != "not set":
-            t.append(f"{p['persona'].capitalize()}s engage most with {', '.join(x['topic'] for x in p['top'][:2])}.")
+            t.append({"level": "info", "text": f"{p['persona'].capitalize()}s engage most with {', '.join(x['topic'] for x in p['top'][:2])}."})
     grow = [x for x in o["topics"] if x["growing"]]
     if grow:
-        t.append("Inferred: " + ", ".join(f"{x['growing']} {'person' if x['growing'] == 1 else 'people'} exploring {x['topic']} without having picked it" for x in grow[:3]) + ".")
+        t.append({"level": "info", "text": "Inferred: " + ", ".join(f"{x['growing']} {'person' if x['growing'] == 1 else 'people'} exploring {x['topic']} without having picked it" for x in grow[:3]) + "."})
     ign = [x for x in o["topics"] if x["ignored"]]
     if ign:
-        t.append("Picked but ignored: " + ", ".join(f"{x['topic']} ({x['ignored']})" for x in ign[:3]) + ".")
+        t.append({"level": "watch", "text": "Picked but ignored: " + ", ".join(f"{x['topic']} ({x['ignored']})" for x in ign[:3]) + "."})
     r = o["rejections"]["reasons"]
     if sum(r.values()) >= 3:
         k = max(r, key=r.get)
-        t.append(f"The most common reason to dismiss a discovery: {k.replace('_', ' ')} ({r[k]} of {sum(r.values())}).")
+        t.append({"level": "watch", "text": f"The most common reason to dismiss a discovery: {k.replace('_', ' ')} ({r[k]} of {sum(r.values())})."})
     if o["retention"]["drifting_n"]:
-        t.append(f"{o['retention']['drifting_n']} active subscriber(s) got two or more briefings in 30 days without opening anything.")
-    return t or ["Not enough activity yet to say anything with confidence."]
+        t.append({"level": "act", "text": f"{o['retention']['drifting_n']} active subscriber(s) got two or more briefings in 30 days without opening anything."})
+    order = {"act": 0, "watch": 1, "good": 2, "info": 3}
+    return sorted(t, key=lambda x: order[x["level"]]) or [{"level": "info", "text": "Not enough activity yet to say anything with confidence."}]
 
 
 def person(sid):

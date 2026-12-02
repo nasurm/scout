@@ -251,7 +251,22 @@ assert not nl.track(_R(arr), {"kind": "topic", "topic": "nope"}) and nl.track(_R
 rep = insights.report({"from": (tophub.now() - timedelta(days=2)).strftime("%Y-%m-%d"), "to": (tophub.now() + timedelta(days=60)).strftime("%Y-%m-%d")})
 assert rep["journey"][0]["stage"] == "Registered" and rep["audience"]["total"] >= 2
 assert next(x for x in rep["topics"] if x["topic"] == "AI & agents")["growing"] >= 1
-assert any("Inferred" in x for x in rep["takeaways"])
+assert any("Inferred" in x["text"] for x in rep["takeaways"])
+order = ["act", "watch", "good", "info"]
+assert [order.index(x["level"]) for x in rep["takeaways"]] == sorted(order.index(x["level"]) for x in rep["takeaways"])  # most urgent first
+fc = rep["forecast"]  # the next edition, simulated for every active subscriber
+assert fc["people"] == fc["empty"] + fc["thin"] + fc["full"] and sum(fc["dist"].values()) == fc["people"]
+assert all(x["picks"] < 3 for x in fc["short"]) and isinstance(fc["limits"], dict)
+assert "topics" in rep["supply"] and "uses" in rep["supply"] and "status" in rep["editions"] and isinstance(rep["segments"]["use"], list)
+# the forecast names the filter in the way: here only lifting "Allowed at work only" brings picks
+_pf, _q = nl.pick_for, nl.qualifying
+nl.qualifying = lambda at=None: []
+nl.pick_for = lambda s, pool=None, at=None: [1, 2, 3] if nl.pref(s, "licence") == "any" else []
+tophub.db().execute("UPDATE subscribers SET newsletter=1, unsubscribed_at=NULL, licence='commercial' WHERE id=?", (sg,))
+fc = insights.forecast()[0]
+assert fc["limits"].get("Allowed at work only", 0) >= 1 and "Quick or some setup only" not in fc["limits"]
+assert any(x["id"] == sg and x["blocker"] == "Allowed at work only" and x["gain"] == 3 for x in fc["short"])
+nl.pick_for, nl.qualifying = _pf, _q
 me_ = insights.person(sg)
 assert me_["inferred"] == ["AI & agents"] and me_["declared"] == ["Business apps"] and me_["sessions"] >= 1
 

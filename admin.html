@@ -75,7 +75,25 @@ button { cursor: pointer; }
 .note { font-size: 11.5px; color: var(--muted); margin: 0; }
 .ins { flex: 1; min-height: 0; display: grid; grid-template-rows: auto auto minmax(0, 1fr); gap: 10px; }
 .takeaways { margin: 0; padding: 10px 14px; border-radius: 12px; background: var(--accent-soft); display: grid; gap: 4px; list-style: none; font-size: 13px; }
-.takeaways li::before { content: "→ "; color: var(--accent-ink); font-weight: 800; }
+.takeaways li { display: grid; grid-template-columns: 58px minmax(0, 1fr); gap: 8px; align-items: baseline; }
+.takeaways li[hidden] { display: none; }
+.lvl { font-size: 10.5px; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; border-radius: 6px; padding: 1px 6px; text-align: center; }
+.lvl.act { background: var(--not-bg); color: var(--not); } .lvl.watch { background: rgb(242 181 68 / .15); color: var(--maybe); }
+.lvl.good { background: var(--worth-bg); color: var(--worth); } .lvl.info { background: var(--soft); color: var(--ink2); }
+.takeaways .more { justify-self: start; border: 0; background: none; padding: 0; color: var(--accent-ink); font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+.cchart { display: grid; gap: 4px; }
+.cchart .plot { display: flex; align-items: flex-end; gap: 2px; height: 96px; border-bottom: 1px solid var(--line2); }
+.cchart .plot div { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 100%; min-width: 0; }
+.cchart .plot i { display: block; width: 100%; max-width: 44px; border-radius: 4px 4px 0 0; background: var(--accent); min-height: 2px; }
+.cchart .plot div:hover i, .cchart .plot div:focus i { background: var(--accent-ink); }
+.cchart .plot em { font-style: normal; font-size: 10.5px; color: var(--ink2); font-variant-numeric: tabular-nums; margin-bottom: 2px; }
+.cchart .xs { display: flex; gap: 2px; font-size: 10.5px; color: var(--muted); }
+.cchart .xs span { flex: 1; text-align: center; min-width: 0; overflow: hidden; white-space: nowrap; }
+.cchart b { font-size: 12px; font-weight: 700; color: var(--ink2); }
+.multiples { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px 22px; }
+.step { color: var(--muted); font-size: 11px; } .step.worst { color: var(--not); font-weight: 700; }
+.short { color: var(--not); font-weight: 700; }
+details.tview summary { cursor: pointer; font-size: 12px; color: var(--accent-ink); font-weight: 700; }
 .qsel { display: flex; gap: 6px; flex-wrap: wrap; }
 .qsel button { height: 30px; border-radius: 999px; border: 1px solid var(--line2); background: transparent; padding: 0 12px; font-size: 12.5px; font-weight: 650; color: var(--ink2); }
 .qsel button[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--ink); }
@@ -88,6 +106,7 @@ button { cursor: pointer; }
 .funnel small { color: var(--muted); grid-column: 1 / -1; margin-top: -2px; }
 .tbl { overflow-x: auto; }
 .tbl table { min-width: 640px; }
+.cols .tbl table { min-width: 0; width: 100%; }
 .tbl td.num, .tbl th.num { text-align: end; font-variant-numeric: tabular-nums; }
 .badge { font-size: 10.5px; font-weight: 800; border-radius: 6px; padding: 1px 6px; margin-inline-start: 6px; }
 .badge.fact { background: var(--soft); color: var(--ink2); } .badge.inf { background: rgb(242 181 68 / .15); color: var(--maybe); }
@@ -403,17 +422,22 @@ addEventListener("DOMContentLoaded", function () {
   }
 
   // ---------- insights: each section answers one question, from stored rows ----------
-  var section = "journey";
-  var SECTIONS = [["journey", "How far do people get?"], ["who", "Who are they?"], ["topics", "What are they into?"], ["personas", "What attracts each persona?"],
+  var section = "supply";
+  var SECTIONS = [["supply", "Will the next edition be full?"], ["journey", "How far do people get?"], ["who", "Who are they?"], ["topics", "What are they into?"], ["personas", "What attracts each persona?"],
     ["levels", "Which level engages best?"], ["recs", "Which discoveries work?"], ["no", "Why do they say no?"], ["return", "Who returns, who drifts?"],
     ["email", "Does the email bring them in?"], ["changes", "What changes over time?"]];
   function insights() {
     loading();
     api("api/admin/insights?from=" + range.from + "&to=" + range.to).then(function (o) {
       if (!o.journey) throw 0;
-      draw('<div class="ins"><ul class="takeaways">' + o.takeaways.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul>" +
+      var LVL = { act: "Act", watch: "Watch", good: "Good", info: "Note" };
+      var tk = o.takeaways.map(function (x) { return typeof x === "string" ? { level: "info", text: x } : x; });
+      draw('<div class="ins"><ul class="takeaways">' + tk.map(function (x, i) { return "<li" + (i >= 4 ? " hidden" : "") + '><span class="lvl ' + esc(x.level) + '">' + LVL[x.level] + "</span><span>" + esc(x.text) + "</span></li>"; }).join("") +
+        (tk.length > 4 ? '<li><span></span><button type="button" class="more">Show all ' + tk.length + "</button></li>" : "") + "</ul>" +
         '<div class="qsel" role="group">' + SECTIONS.map(function (x) { return '<button type="button" data-q="' + x[0] + '" aria-pressed="' + (x[0] === section) + '">' + esc(x[1]) + "</button>"; }).join("") + "</div>" +
         '<div class="qbody" id="qbody"></div></div>');
+      var more = V.querySelector(".takeaways .more");
+      if (more) more.onclick = function () { V.querySelectorAll(".takeaways li[hidden]").forEach(function (li) { li.hidden = false; }); more.parentNode.remove(); };
       V.querySelector(".qsel").onclick = function (e) { var b = e.target.closest("[data-q]"); if (!b) return; section = b.dataset.q; V.querySelectorAll(".qsel [data-q]").forEach(function (x) { x.setAttribute("aria-pressed", String(x === b)); }); drawSection(o); };
       drawSection(o);
     }).catch(function () { failed(V, insights); });
@@ -429,15 +453,54 @@ addEventListener("DOMContentLoaded", function () {
     var max = Math.max.apply(null, ks.map(function (k) { return obj[k]; })) || 1;
     return '<div class="bars">' + ks.sort(function (a, b) { return obj[b] - obj[a]; }).map(function (k) { return "<div><span>" + esc(k.replace(/_/g, " ")) + '</span><i style="width:' + (100 * obj[k] / max) + '%"></i><em>' + obj[k] + "</em></div>"; }).join("") + "</div>";
   }
+  function cchart(title, pts, unit) {
+    var max = Math.max.apply(null, pts.map(function (p) { return p.v; }).concat([1])), peak = -1, last = pts.length - 1;
+    pts.forEach(function (p, i) { if (peak < 0 || p.v > pts[peak].v) peak = i; });
+    var lab = function (i) { return pts.length <= 8 || i === 0 || i === last || i === peak; };
+    return '<div class="cchart"><b>' + esc(title) + '</b><div class="plot" role="img" aria-label="' + esc(title + ": " + pts.map(function (p) { return p.x + " " + p.v; }).join(", ")) + '">' +
+      pts.map(function (p, i) { return '<div tabindex="0" title="' + esc(p.x + ": " + p.v + (unit ? " " + unit : "")) + '">' + ((pts.length <= 8 || i === peak || i === last) && p.v ? "<em>" + p.v + "</em>" : "") +
+        '<i style="height:' + (100 * p.v / max) + '%"></i></div>'; }).join("") + '</div><div class="xs">' +
+      pts.map(function (p, i) { return "<span>" + (lab(i) ? esc(p.short || p.x) : "") + "</span>"; }).join("") + "</div></div>";
+  }
+  function bins(obj) {  // every count from 0 to the most (at least 6), so the shape shows, gaps included
+    var top = Math.max.apply(null, Object.keys(obj).map(Number).concat([6])), out = [];
+    for (var k = 0; k <= top; k++) out.push({ x: k + (k === 1 ? " pick" : " picks"), short: String(k), v: obj[String(k)] || 0 });
+    return out;
+  }
   var RATE_COLS = [["delivered", "Delivered", "num"], [function (r) { return pc(r.click_rate); }, "Opened", "num"], [function (r) { return pc(r.save_rate); }, "Saved", "num"],
     [function (r) { return pc(r.adopt_rate); }, "Tried / using", "num"], [function (r) { return pc(r.not_relevant_rate); }, "Not relevant", "num"]];
   function drawSection(o) {
     var B = $("qbody"), h = "";
-    if (section === "journey") {
+    if (section === "supply") {
+      var f = o.forecast, sp = o.supply, ed = o.editions, tl2 = function (l, v, d, cls) { return '<div class="tile" title="' + esc(d) + '"><b' + (cls ? ' class="' + cls + '"' : "") + ">" + (v == null ? "–" : v) + "</b><span>" + esc(l) + "</span><small>" + esc(d) + "</small></div>"; };
+      var gap = function (r) { return r.people && (r.per_person || 0) < 1 ? '<span class="short">' + r.projects + " · short</span>" : String(r.projects); };
+      var sup = function (rows, what) { return table([["name", what], ["people", "People asking", "num"], [gap, "Qualifying now", "num"], [function (r) { return r.per_person == null ? "–" : r.per_person; }, "Per person", "num"]], rows, "No one has asked yet."); };
+      h = '<h2>Will the next edition be full?</h2><p class="note">' + "Every active subscriber&#39;s next edition, worked out now with the same rules as the real send (new in the last weeks, rated Worth it, matching their filters, never sent before). Nothing is sent or saved." +
+        (f.capped ? " Only the first 400 subscribers are simulated." : "") + "</p>" +
+        '<div class="tiles">' + tl2("Active subscribers", f.people, "Subscribed now; each one simulated.") + tl2("Picks on average", f.avg, "What the next edition would carry, per person.") +
+          tl2("Would get nothing", f.empty, "Their edition would be skipped.", f.empty ? "short" : "") + tl2("Fewer than 3", f.thin, "A thin edition: 1 or 2 picks.", f.thin ? "short" : "") +
+          tl2("3 or more", f.full, "A full edition.") + tl2("Qualifying projects", f.pool, "New and rated Worth it: what every edition draws from.") + "</div>" +
+        '<div class="multiples">' + cchart("People by picks in their next edition", bins(f.dist), "people") +
+          (ed.out ? cchart("Picks per edition actually sent (range)", bins(ed.items), "editions") : "") + "</div>" +
+        '<div class="cols"><div><h3>What stands in the way</h3><p class="note">For people with a thin or empty edition: how many would get more if this one filter of theirs were lifted.</p>' + barList(f.limits, f.short_n ? "None of their filters is the cause: there are too few new projects in their topics." : "No one is short.") + "</div>" +
+          "<div><h3>Editions in this range</h3>" + barList(ed.status, "No editions in this range.") + (ed.avg_items != null ? '<p class="note">' + ed.avg_items + " picks on average in the editions that went out.</p>" : "") + "</div></div>" +
+        "<h3>Short next time</h3>" + table([[function (x) { return '<button type="button" class="ghost" data-open="' + x.id + '">#' + x.id + "</button>"; }, "Subscriber"], ["persona", "Persona"], ["frequency", "Frequency"],
+          [function (x) { return x.picks + " of " + x.cap; }, "Picks", "num"], [function (x) { return x.blocker ? esc(x.blocker) + ' <span class="muted">+' + x.gain + "</span>" : '<span class="muted">too few new projects</span>'; }, "In the way"]], f.short, "No one.") +
+        '<div class="cols"><div><h3>Topics: asked for vs available</h3>' + sup(sp.topics, "Topic") + "</div><div><h3>Use cases: asked for vs available</h3>" + sup(sp.uses, "Use case") + "</div></div>" +
+        '<p class="note">“Short”: fewer qualifying projects than people asking. More reviews in that topic fill those editions.</p>';
+    } else if (section === "journey") {
       var top = o.journey[0].n || 1;
       h = "<h2>How far do the people who registered in this range get?</h2><p class=\"note\">Each step counts people who reached it at any time so far. Facts from stored events.</p>" +
-        '<div class="funnel">' + o.journey.map(function (j) { return "<div><span>" + esc(j.stage) + '</span><i style="width:' + (100 * j.n / top) + '%"></i><b>' + j.n + (o.journey[0].n ? ' <span class="muted">' + Math.round(100 * j.n / top) + "%</span>" : "") + "</b><small>" + esc(j.def) + "</small></div>"; }).join("") + "</div>" +
-        "<h3>Week by week</h3>" + table([["week", "Week of"], ["active_people", "People active", "num"], ["delivered", "Discoveries sent", "num"], ["clicks", "Opened from email", "num"], ["strong", "Saved / tried / using", "num"]], o.weeks);
+        (function () {
+          var conv = o.journey.map(function (j, i) { var prev = i ? o.journey[i - 1].n : 0; return i && prev && j.n <= prev ? Math.round(100 * j.n / prev) : null; });  // the steps are not strictly nested: over 100% says nothing
+          var worst = -1; conv.forEach(function (c, i) { if (c != null && o.journey[i - 1].n >= 5 && (worst < 0 || c < conv[worst])) worst = i; });
+          return '<div class="funnel">' + o.journey.map(function (j, i) { return "<div><span>" + esc(j.stage) + '</span><i style="width:' + (100 * j.n / top) + '%"></i><b>' + j.n + (o.journey[0].n ? ' <span class="muted">' + Math.round(100 * j.n / top) + "%</span>" : "") + "</b><small>" + esc(j.def) +
+            (conv[i] != null ? ' · <span class="step' + (i === worst ? " worst" : "") + '">' + conv[i] + "% of the step before" + (i === worst ? ", the biggest drop" : "") + "</span>" : "") + "</small></div>"; }).join("") + "</div>";
+        })() +
+        "<h3>Week by week</h3>" + (o.weeks.length ? '<div class="multiples">' + [["active_people", "People active"], ["delivered", "Discoveries sent"], ["clicks", "Opened from email"], ["strong", "Saved / tried / using"]].map(function (m) {
+          return cchart(m[1], o.weeks.map(function (w) { return { x: "Week of " + w.week, short: w.week.slice(5), v: w[m[0]] }; }));
+        }).join("") + "</div>" : "") +
+        '<details class="tview"><summary>As a table</summary>' + table([["week", "Week of"], ["active_people", "People active", "num"], ["delivered", "Discoveries sent", "num"], ["clicks", "Opened from email", "num"], ["strong", "Saved / tried / using", "num"]], o.weeks) + "</details>";
     } else if (section === "who") {
       var a = o.audience;
       h = "<h2>Who are our users, and how do they describe themselves?</h2><p class=\"note\">" + a.total + " confirmed accounts, as they described themselves (declared).</p>" +
@@ -457,7 +520,8 @@ addEventListener("DOMContentLoaded", function () {
       h = "<h2>Which explanation level, persona and frequency produce the best engagement?</h2><p class=\"note\">On the discoveries delivered in the range. Rates appear from " + o.min_n + " deliveries.</p>" +
         "<h3>By explanation level</h3>" + table([["segment", "Level"], ["people", "People", "num"], ["sessions_per_person", "Sessions / person", "num"]].concat(RATE_COLS), o.segments.level) +
         "<h3>By persona</h3>" + table([["segment", "Persona"], ["people", "People", "num"], ["sessions_per_person", "Sessions / person", "num"]].concat(RATE_COLS), o.segments.persona) +
-        "<h3>By frequency</h3>" + table([["segment", "Frequency"], ["people", "People", "num"], ["sessions_per_person", "Sessions / person", "num"]].concat(RATE_COLS), o.segments.frequency);
+        "<h3>By frequency</h3>" + table([["segment", "Frequency"], ["people", "People", "num"], ["sessions_per_person", "Sessions / person", "num"]].concat(RATE_COLS), o.segments.frequency) +
+        "<h3>By what their team wants AI for</h3>" + table([["segment", "Use case"], ["people", "People", "num"]].concat(RATE_COLS), o.segments.use || [], "No one has chosen a use case yet.");
     } else if (section === "recs") {
       h = "<h2>Which recommendations lead to exploration, saving or adoption?</h2><p class=\"note\">Discoveries delivered in the range, by what came of them.</p>" +
         "<h3>Leading somewhere</h3>" + table([[function (r) { return '<a href="./#' + esc(encodeURIComponent(r.item)) + '" target="_blank" rel="noopener">' + esc(r.name) + "</a>"; }, "Discovery"], ["topic", "Topic"], ["delivered", "Sent", "num"], ["clicks", "Opened", "num"], ["saved", "Saved", "num"], ["adopted", "Tried / using", "num"], ["not_relevant", "Not relevant", "num"]], o.discoveries.best) +
