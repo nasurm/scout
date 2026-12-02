@@ -1731,6 +1731,10 @@ def cycle():
     except Exception as e:
         errors.append(f"skill examples: {e}")
     purge_adult()  # a review can reveal what a description hid
+    try:
+        indexnow()  # search engines hear about this hour's new reviews at once
+    except Exception as e:
+        errors.append(f"indexnow: {e}")
     t = now()
     meta("at", iso(t))
     meta("next", iso(t + timedelta(seconds=EVERY)))
@@ -3198,8 +3202,58 @@ def llms_txt():
     return "\n".join(lines) + "\n"
 
 
+def indexnow_key():
+    """The site's IndexNow key: public by design (served at /<key>.txt), made once and kept."""
+    k = os.environ.get("TOPHUB_INDEXNOW_KEY") or meta("indexnow_key")
+    if not k:
+        k = secrets.token_hex(16)
+        meta("indexnow_key", k)
+    return k
+
+
+def indexnow(limit=10000):
+    """Tell Bing, Yandex, Naver, Seznam and Yep about pages reviewed since the last ping (IndexNow), so new reviews are
+    found in hours, not weeks; Bing's index also feeds ChatGPT search and Copilot. The first ping sends the main pages
+    and the best reviewed projects. Only the real site pings: a copy running on localhost never does."""
+    host = urllib.parse.urlparse(SITE).hostname or ""
+    if not SITE.startswith("https://") or host in ("localhost", "127.0.0.1") or host.endswith((".localhost", ".test")):
+        return 0
+    since = meta("indexnow_at")
+    if since:
+        rows = db().execute("SELECT id FROM items WHERE worded_at > ? ORDER BY worded_at LIMIT ?", (since, limit)).fetchall()
+        urls = []
+    else:
+        rows = db().execute("SELECT id FROM items WHERE worded_at IS NOT NULL ORDER BY score DESC LIMIT ?", (limit - 40,)).fetchall()
+        urls = [f"{SITE}/", f"{SITE}/skills"] + [f"{SITE}/t/{t[0]}" for t in TOPICS] + [f"{SITE}/u/{u[0]}" for u in USES]
+    urls += [f"{SITE}/p/{urllib.parse.quote(r['id'], safe=':/')}" for r in rows]
+    if not urls:
+        return 0
+    t = iso(now())
+    key = indexnow_key()
+    body = json.dumps({"host": host, "key": key, "keyLocation": f"{SITE}/{key}.txt", "urlList": urls[:limit]}).encode()
+    fetch("https://api.indexnow.org/indexnow", {"Content-Type": "application/json; charset=utf-8"}, body, timeout=30)
+    meta("indexnow_at", t)
+    return len(urls)
+
+
+def badge_svg(it):
+    """A README badge with a project's verdict: maintainers who add it link their visitors to its review."""
+    label, value = "Nextfit", VERDICT_EN.get((it or {}).get("verdict"), "Not reviewed yet")
+    colour = VERDICT_COLOUR.get((it or {}).get("verdict"), "#8C96A8")
+    lw, vw = 10 + round(6.6 * len(label)), 10 + round(6.6 * len(value))
+    w = lw + vw
+    t = html.escape(f"{label}: {value}")
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="20" role="img" aria-label="{t}"><title>{t}</title>'
+            f'<linearGradient id="s" x2="0" y2="100%"><stop offset="0" stop-color="#bbb" stop-opacity=".1"/><stop offset="1" stop-opacity=".1"/></linearGradient>'
+            f'<clipPath id="r"><rect width="{w}" height="20" rx="3" fill="#fff"/></clipPath><g clip-path="url(#r)">'
+            f'<rect width="{lw}" height="20" fill="#0F141D"/><rect x="{lw}" width="{vw}" height="20" fill="{colour}"/><rect width="{w}" height="20" fill="url(#s)"/></g>'
+            f'<g fill="#fff" text-anchor="middle" font-family="Verdana,Geneva,DejaVu Sans,sans-serif" font-size="11">'
+            f'<text x="{lw / 2}" y="14">{html.escape(label)}</text>'
+            f'<text x="{lw + vw / 2}" y="14" fill="{"#0F141D" if colour != "#8C96A8" else "#fff"}" font-weight="bold">{html.escape(value)}</text></g></svg>')
+
+
 def sitemap():
-    rows = db().execute("SELECT id, worded_at FROM items WHERE worded_at IS NOT NULL ORDER BY score DESC LIMIT 45000").fetchall()
+    rows =db().execute("SELECT id, worded_at FROM items WHERE worded_at IS NOT NULL ORDER BY score DESC LIMIT 45000").fetchall()
     urls = "".join(f"<url><loc>{SITE}/p/{html.escape(urllib.parse.quote(r['id'], safe=':/'))}</loc><lastmod>{r['worded_at'][:10]}</lastmod></url>" for r in rows)
     topics = "".join(f"<url><loc>{SITE}/t/{t[0]}</loc><changefreq>hourly</changefreq></url>" for t in TOPICS)
     topics += "".join(f"<url><loc>{SITE}/u/{u[0]}</loc><changefreq>hourly</changefreq></url>" for u in USES)
@@ -3325,6 +3379,11 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(200, ads_txt(), "text/plain; charset=utf-8", "public, max-age=86400")
             if path == "/privacy":
                 return self.send(200, privacy_page(), "text/html; charset=utf-8", "public, max-age=3600")
+            if path.startswith("/badge/") and path.endswith(".svg"):
+                it = item(urllib.parse.unquote(path[7:-4]))
+                return self.send(200, badge_svg(it).encode(), "image/svg+xml; charset=utf-8", "public, max-age=86400")
+            if re.fullmatch(r"/[0-9A-Za-z-]{8,128}\.txt", path) and path[1:-4] == indexnow_key():
+                return self.send(200, indexnow_key(), "text/plain; charset=utf-8", "public, max-age=86400")
             if path == "/robots.txt":
                 return self.send(200, ROBOTS.format(site=SITE), "text/plain; charset=utf-8", "public, max-age=86400")
             if path == "/health":

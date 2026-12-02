@@ -748,4 +748,22 @@ assert tophub.too_big(hfm, {"verdict": "worth"})["verdict"] == "maybe"  # 552B, 
 assert tophub.self_host_facts({"source": "github", "sort": "repo", "name": "acme/Big-MoE"}) is None
 os.environ.pop("BENCHLM_API_KEY", None)
 tophub.fetch = _real_fetch
+# search engines: the IndexNow key is kept, a local copy never pings, and the README badge shows the verdict
+k = tophub.indexnow_key()
+assert len(k) == 32 and tophub.indexnow_key() == k
+_site = tophub.SITE
+tophub.SITE = "http://localhost:8091"
+assert tophub.indexnow() == 0  # only the real https site pings
+tophub.SITE = _site
+_fetch, sent = tophub.fetch, []
+tophub.fetch = lambda url, headers=None, data=None, timeout=20, method=None: sent.append(json.loads(data))
+try:
+    n = tophub.indexnow()
+finally:
+    tophub.fetch = _fetch
+assert n and sent[0]["key"] == k and sent[0]["keyLocation"].endswith(k + ".txt") and f"{tophub.SITE}/" in sent[0]["urlList"]
+assert tophub.meta("indexnow_at")
+b = tophub.badge_svg({"verdict": "worth"})
+assert "Worth it" in b and "#3FCF8E" in b and b.startswith("<svg")
+assert "Not reviewed yet" in tophub.badge_svg(None)
 print("ok")
