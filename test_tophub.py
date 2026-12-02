@@ -802,4 +802,22 @@ assert "Topics:" in call("list_topics", {})["content"][0]["text"]
 assert "o/ai1" in call("spotted_early", {})["content"][0]["text"]
 assert tophub.mcp_handle({"jsonrpc": "2.0", "id": 4, "method": "nope"}, "t")["error"]["code"] == -32601
 assert tophub.mcp_handle({"jsonrpc": "2.0", "id": 5, "method": "tools/call", "params": {"name": "nope"}}, "t")["error"]["code"] == -32602
+# repos GitHub took down leave the catalog; a network error or a rate limit never drops anything
+reviewed("gh:o/taken-down", "ai")
+_gj = tophub.get_json
+def _gh(url, headers=None, data=None, timeout=20):
+    if url.endswith("/repos/o/taken-down"):
+        raise urllib.error.HTTPError(url, 404, "Not Found", {}, None)
+    if url.endswith("/repos/o/ai2"):
+        raise urllib.error.HTTPError(url, 403, "rate limited", {}, None)
+    return {"full_name": url.rsplit("/repos/", 1)[1]}
+tophub.get_json = _gh
+try:
+    assert tophub.prune_gone(["gh:o/taken-down", "gh:o/ai2", "gh:o/ai1", "hf:org/model-GGUF"]) == ["gh:o/taken-down"]
+    assert not tophub.item("gh:o/taken-down") and tophub.item("gh:o/ai2") and tophub.item("gh:o/ai1")
+    tophub.meta("gone_cursor", "")
+    tophub.sweep_gone(2)
+    assert tophub.meta("gone_cursor")  # it moves on through the catalog
+finally:
+    tophub.get_json = _gj
 print("ok")

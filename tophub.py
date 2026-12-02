@@ -529,6 +529,38 @@ def drop(item_id):
         db().execute("DELETE FROM search WHERE id=?", (item_id,))
 
 
+def gh_gone(full):
+    """True only when GitHub says the repo is no longer there (deleted, its owner removed, or taken down)."""
+    try:
+        get_json(f"https://api.github.com/repos/{full}", gh_headers(), timeout=10)
+        return False
+    except urllib.error.HTTPError as e:
+        return e.code in (404, 410, 451)
+    except Exception:  # the network or a rate limit: no answer is not a "gone"
+        return False
+
+
+def prune_gone(ids):
+    """Drops the GitHub projects in ids that GitHub no longer has, so nothing links people to a removed repo."""
+    gone = [i for i in dict.fromkeys(ids) if i.startswith("gh:") and gh_gone(i[3:])]
+    if gone:
+        with lock:
+            for i in gone:
+                drop(i)
+            db().commit()
+        skills_changed()
+        print(f"tophub: dropped {len(gone)} repos GitHub no longer has: {', '.join(gone[:10])}", flush=True)
+    return gone
+
+
+def sweep_gone(n=100):
+    """Each hour: everything Spotted early shows, then the next n GitHub projects in turn (the whole catalog in a day or two)."""
+    cur = meta("gone_cursor") or ""
+    rows = db().execute("SELECT id FROM items WHERE source='github' AND id > ? ORDER BY id LIMIT ?", (cur, n)).fetchall()
+    meta("gone_cursor", rows[-1]["id"] if len(rows) == n else "")
+    return prune_gone([it["id"] for it in spotted(60)] + [r["id"] for r in rows])
+
+
 def purge_adult():
     """Removes adult / NSFW / uncensored projects already in the catalog, judged by their name, description, tags and review."""
     gone = 0
@@ -1733,6 +1765,10 @@ def cycle():
     except Exception as e:
         errors.append(f"skill examples: {e}")
     purge_adult()  # a review can reveal what a description hid
+    try:
+        sweep_gone()  # repos GitHub took down (often star-farmed lookalikes) leave the catalog
+    except Exception as e:
+        errors.append(f"gone: {e}")
     track_spotted()
     try:
         indexnow()  # search engines hear about this hour's new reviews at once
@@ -3835,6 +3871,7 @@ if __name__ == "__main__":
     if sys.argv[1:] == ["serve"]:
         threading.Thread(target=run_forever, daemon=True, name="work").start()
         threading.Thread(target=skill_upkeep, daemon=True, name="skills").start()  # /skills is filled right after a deploy
+        threading.Thread(target=lambda: prune_gone([it["id"] for it in spotted(60)]), daemon=True, name="gone").start()
         ThreadingHTTPServer(("0.0.0.0", int(os.environ.get("PORT", "8080"))), Handler).serve_forever()
     elif sys.argv[1:] == ["first-briefing"]:  # the admins' own first briefing, now (the ops workflow runs this)
         print(json.dumps(newsletter().first_briefing(), indent=1))
