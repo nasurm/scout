@@ -21,7 +21,7 @@ Standard library only. `python3 tophub.py serve` runs it (page at /, data under 
 Settings: TOPHUB_GITHUB_TOKEN (GitHub search 30 a minute instead of 10), GEMINI_API_KEY / GEMINI_MODEL, or the shared
 gateway TOPHUB_LLM_KEY / TOPHUB_LLM_URL / TOPHUB_LLM_MODEL, OLLAMA_URL; STATE_DIRECTORY for the database.
 """
-import base64, hashlib, hmac, html, json, math, os, re, secrets, sqlite3, sys, threading, time, urllib.error, urllib.parse, urllib.request
+import base64, hashlib, hmac, html, json, math, os, re, secrets, sqlite3, struct, sys, threading, time, unicodedata, urllib.error, urllib.parse, urllib.request, zlib
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -254,7 +254,8 @@ def setup():
     with lock:
         db().executescript(SCHEMA)
         have = {r["name"] for r in db().execute("PRAGMA table_info(items)")}
-        for col, kind in (("health", "TEXT"), ("readme_len", "INTEGER"), ("uses", "TEXT")):  # added after the catalog first shipped
+        for col, kind in (("health", "TEXT"), ("readme_len", "INTEGER"), ("uses", "TEXT"),  # added after the catalog first shipped
+                          ("tracked_at", "TEXT"), ("tracked_stars", "INTEGER"), ("worth_at", "TEXT")):
             if col not in have:
                 db().execute(f"ALTER TABLE items ADD COLUMN {col} {kind}")
         db().commit()
@@ -263,6 +264,7 @@ def setup():
     retopic_skills()
     retag_uses()
     reguard()
+    track_spotted()
     newsletter().setup()
 
 
@@ -1731,6 +1733,7 @@ def cycle():
     except Exception as e:
         errors.append(f"skill examples: {e}")
     purge_adult()  # a review can reveal what a description hid
+    track_spotted()
     try:
         indexnow()  # search engines hear about this hour's new reviews at once
     except Exception as e:
@@ -2355,13 +2358,19 @@ def item(item_id):
     return out_item(r) if r else None
 
 
+def item_nocase(item_id):
+    r = db().execute("SELECT * FROM items WHERE lower(id)=lower(?) LIMIT 1", (item_id[:200],)).fetchone() if item_id else None
+    return out_item(r) if r else None
+
+
 # ---------- pages that search engines can read, a sitemap and a feed ----------
 
-def brand_tags(url, kind="website"):
-    """Nextfit's identity wherever a link is shared (WhatsApp, iMessage, X, LinkedIn) and in the browser tab."""
+def brand_tags(url, kind="website", image=None, alt=None):
+    """Nextfit's identity wherever a link is shared (WhatsApp, iMessage, X, LinkedIn) and in the browser tab. A project's
+    page passes its own card as the image."""
     return (f'<meta property="og:site_name" content="Nextfit"><meta property="og:type" content="{kind}"><meta property="og:url" content="{url}">'
-            f'<meta property="og:image" content="{SITE}/brand/og.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">'
-            f'<meta property="og:image:alt" content="Nextfit: the next thing that fits"><meta name="twitter:card" content="summary_large_image"><meta name="theme-color" content="#0F141D">'
+            f'<meta property="og:image" content="{html.escape(image or SITE + "/brand/og.png")}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">'
+            f'<meta property="og:image:alt" content="{html.escape(alt or "Nextfit: the next thing that fits")}"><meta name="twitter:card" content="summary_large_image"><meta name="theme-color" content="#0F141D">'
             f'<link rel="icon" type="image/png" sizes="32x32" href="/brand/icon-32.png"><link rel="apple-touch-icon" href="/apple-touch-icon.png">' + adsense_tag())
 
 
@@ -2383,7 +2392,7 @@ def project_page(it):
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{e(title)}</title><meta name="description" content="{e(desc[:300])}"><link rel="canonical" href="{SITE}/p/{e(it['id'])}">
 <meta property="og:title" content="{e(title)}"><meta property="og:description" content="{e(desc[:300])}">
-{brand_tags(f"{SITE}/p/{e(it['id'])}", "article")}
+{brand_tags(f"{SITE}/p/{e(it['id'])}", "article", og_url(it), f"{it['name']}: {VERDICT_EN[it['verdict']]} on Nextfit. {it['reason']}")}
 <style>body{{font:15px/1.65 Manrope,system-ui,sans-serif;max-width:760px;margin:0 auto;padding:28px 18px 48px;color:#C3CAD6;background:#0F141D}}
 h1,h2,b,dd{{color:#F5F7FA}}h1{{font-size:30px;line-height:1.15;letter-spacing:-.03em;margin:18px 0 8px}}h2{{font-size:16px;margin:28px 0 6px}}
 a{{color:#9DBEFF}}small{{color:#8C96A8}}pre{{background:#090D14;color:#E5E9F2;padding:14px;border-radius:12px;white-space:pre-wrap;font:12.5px/1.6 ui-monospace,monospace}}
@@ -2431,6 +2440,386 @@ def ld_project(it):
         {"@type": "ListItem", "position": 2, "name": TOPIC[it["topic"]][2] if it["topic"] in TOPIC else "Projects", "item": f"{SITE}/t/{it['topic']}"},
         {"@type": "ListItem", "position": 3, "name": it["name"], "item": f"{SITE}/p/{it['id']}"}]}
     return ld({"@context": "https://schema.org", "@graph": [{**thing, "review": review}, crumbs]})
+
+
+# ---------- share images: each project's own link preview, drawn with the standard library ----------
+# brand/og-kit.bin holds Manrope's letters as alpha masks, the logo and the verdict pills (tools/build_og_kit.py makes it).
+# A card is 1200x630: the verdict's colour along the top, the name, the verdict, the reason in two lines and the facts.
+
+OG_W, OG_H, OG_M = 1200, 630, 80
+_og_kit, _og_cache, _og_lock = {}, {}, threading.Lock()
+OG_PLAIN = {"‘": "'", "’": "'", "“": '"', "”": '"', "–": "–", "—": "—", "→": "->", "×": "×"}
+
+
+def og_kit():
+    if not _og_kit:
+        with open(os.path.join(BRAND, "og-kit.bin"), "rb") as f:
+            raw = zlib.decompress(f.read())
+        n = int.from_bytes(raw[:4], "big")
+        _og_kit.update(json.loads(raw[4:4 + n]))
+        _og_kit["blob"] = raw[4 + n:]
+    return _og_kit
+
+
+def og_plain(text, style):
+    """Only letters the kit has: accents dropped, curly quotes made straight, anything else left out."""
+    g = og_kit()["styles"][style]["g"]
+    out = []
+    for ch in unicodedata.normalize("NFKD", " ".join(str(text or "").split())):
+        ch = OG_PLAIN.get(ch, ch)
+        if ch in g:
+            out.append(ch)
+    return "".join(out).strip()
+
+
+def og_width(style, text):
+    g = og_kit()["styles"][style]["g"]
+    return sum(g[ch][0] for ch in text if ch in g)
+
+
+def og_fit(style, text, width):
+    if og_width(style, text) <= width:
+        return text
+    while text and og_width(style, text.rstrip(" ,;:·-") + "…") > width:
+        text = text[:-1]
+    return text.rstrip(" ,;:·-") + "…"
+
+
+def og_wrap(style, text, width, lines=2):
+    words, out = text.split(" "), []
+    while words and len(out) < lines:
+        line = words.pop(0)
+        while words and og_width(style, line + " " + words[0]) <= width:
+            line += " " + words.pop(0)
+        out.append(line)
+    if words:
+        out[-1] = og_fit(style, out[-1] + " " + " ".join(words), width)
+    return [og_fit(style, ln, width) for ln in out]
+
+
+class OgCanvas:
+    def __init__(self):
+        self.bg = tuple(og_kit()["bg"])
+        self.px = bytearray(bytes(self.bg) * (OG_W * OG_H))
+
+    def rect(self, x, y, w, h, colour):
+        row = bytes(colour) * w
+        for yy in range(y, y + h):
+            o = (yy * OG_W + x) * 3
+            self.px[o:o + 3 * w] = row
+
+    def image(self, name, x, y):
+        w, h, off = og_kit()["images"][name]
+        blob = og_kit()["blob"]
+        for r in range(h):
+            o = ((y + r) * OG_W + x) * 3
+            self.px[o:o + 3 * w] = blob[off + r * w * 3:off + (r + 1) * w * 3]
+        return w, h
+
+    def text(self, style, text, x, top, colour):
+        """One line of text, its letters merged into one mask first so close letters never cut into each other."""
+        st, blob = og_kit()["styles"][style], og_kit()["blob"]
+        asc, lh, pad = st["ascent"], st["ascent"] + st["descent"], 4
+        lw = min(OG_W - x + pad, int(og_width(style, text)) + 2 * pad + 8)
+        mask, pen = bytearray(lw * lh), float(pad)
+        for ch in text:
+            adv, x0, y0, w, h, off = st["g"][ch]
+            gx, gy = round(pen + x0), asc + y0
+            for r in range(h):
+                yy = gy + r
+                if not 0 <= yy < lh or gx < 0 or gx + w > lw:
+                    continue
+                src, o = blob[off + r * w:off + (r + 1) * w], yy * lw + gx
+                if any(mask[o:o + w]):  # this letter overlaps the one before it: keep the stronger ink
+                    mask[o:o + w] = bytes(max(a, b) for a, b in zip(mask[o:o + w], src))
+                else:
+                    mask[o:o + w] = src
+            pen += adv
+        bg = self.bg
+        tables = [bytes(round(bg[c] + (colour[c] - bg[c]) * a / 255) for a in range(256)) for c in range(3)]
+        for r in range(lh):
+            seg = bytes(mask[r * lw:(r + 1) * lw])
+            if not any(seg):
+                continue
+            rgb = bytearray(3 * lw)
+            rgb[0::3], rgb[1::3], rgb[2::3] = seg.translate(tables[0]), seg.translate(tables[1]), seg.translate(tables[2])
+            o = ((top + r) * OG_W + x - pad) * 3
+            self.px[o:o + 3 * lw] = rgb
+        return lh
+
+    def png(self):
+        rows = b"".join(b"\x00" + bytes(self.px[y * OG_W * 3:(y + 1) * OG_W * 3]) for y in range(OG_H))
+        chunk = lambda kind, data: struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
+        return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", OG_W, OG_H, 8, 2, 0, 0, 0))
+                + chunk(b"IDAT", zlib.compress(rows, 6)) + chunk(b"IEND", b""))
+
+
+def og_hex(colour):
+    return tuple(int(colour[i:i + 2], 16) for i in (1, 3, 5))
+
+
+def og_count(n):
+    return f"{n / 1e6:.1f}M".replace(".0M", "M") if n >= 1e6 else f"{n / 1e3:.1f}k".replace(".0k", "k") if n >= 1e3 else str(n)
+
+
+def og_image(it):
+    """A project's share card as PNG bytes."""
+    c, width = OgCanvas(), OG_W - 2 * OG_M
+    v = it["verdict"] if it.get("verdict") in VERDICT_EN else "maybe"
+    c.rect(0, 0, OG_W, 10, og_hex(VERDICT_COLOUR[v]))
+    lw, lh = c.image("logo", OG_M, 58)
+    site = og_plain(urllib.parse.urlparse(SITE).hostname or "nextfit.dev", "meta")
+    c.text("meta", site, OG_W - OG_M - int(og_width("meta", site)), 64, og_hex("#8C96A8"))
+    owner, _, repo = str(it["name"]).rpartition("/")
+    if owner:
+        c.text("owner", og_fit("owner", og_plain(owner + " /", "owner"), width), OG_M, 150, og_hex("#8C96A8"))
+    repo = og_plain(repo, "name80") or og_plain(it["name"], "name80") or "Project"
+    style = next((s for s in ("name80", "name64", "name52") if og_width(s, repo) <= width), "name52")
+    c.text(style, og_fit(style, repo, width), OG_M, 190, og_hex("#F5F7FA"))
+    c.image("pill_" + v, OG_M, 318)
+    top = 408
+    for line in og_wrap("reason", og_plain(it.get("reason") or it.get("what") or "", "reason"), width):
+        top += c.text("reason", line, OG_M, top, og_hex("#C3CAD6"))
+    facts = []
+    if it.get("source") == "github" and it.get("stars"):
+        facts.append(f"{og_count(it['stars'])} stars")
+    elif it.get("downloads"):
+        facts.append(f"{og_count(it['downloads'])} downloads")
+    elif it.get("stars"):
+        facts.append(f"{og_count(it['stars'])} likes")
+    if it.get("licence"):
+        facts.append(str(it["licence"]))
+    if it.get("effort"):
+        facts.append(f"Setup {it['effort']}")
+    facts.append("GitHub" if it.get("source") == "github" else "Hugging Face")
+    c.text("meta", og_fit("meta", og_plain(" · ".join(facts), "meta"), width), OG_M, 560, og_hex("#8C96A8"))
+    return c.png()
+
+
+def og_for(it):
+    """The card for a project, kept in memory while its review and numbers stay the same; one is drawn at a time."""
+    key = (it["id"], it.get("verdict"), it.get("reviewed_at"), it.get("reason"), it.get("stars"), it.get("downloads"))
+    with _og_lock:
+        if key not in _og_cache:
+            if len(_og_cache) >= 200:
+                del _og_cache[next(iter(_og_cache))]
+            _og_cache[key] = og_image(it)
+        return _og_cache[key]
+
+
+def og_url(it):
+    return f"{SITE}/og/{urllib.parse.quote(it['id'], safe=':/')}.png?v={it.get('verdict') or ''}{(it.get('reviewed_at') or '')[:10]}"
+
+
+# ---------- spotted early: the finds that kept growing after Nextfit first saw them ----------
+
+def track_spotted():
+    """Where each project stood when Nextfit started counting (the oldest star count it keeps: the day it was first
+    seen, for anything new), and when a full review first judged it Worth it. Set once, never moved."""
+    rows = db().execute("SELECT id, hist, stars FROM items WHERE tracked_at IS NULL").fetchall()
+    with lock:
+        for r in rows:
+            hist = json.loads(r["hist"]) if r["hist"] else {}
+            day = min(hist) if hist else iso(now())[:10]
+            db().execute("UPDATE items SET tracked_at=?, tracked_stars=? WHERE id=?", (day, hist.get(day, r["stars"] or 0), r["id"]))
+        db().execute("UPDATE items SET worth_at=? WHERE worth_at IS NULL AND verdict='worth' AND worded_at IS NOT NULL", (iso(now()),))
+        db().commit()
+
+
+def spotted(limit=30):
+    """Worth it projects that grew the most since Nextfit started counting them: at least 300 more stars (likes on
+    Hugging Face) and a quarter more than then."""
+    rows = db().execute("""SELECT * FROM items WHERE verdict='worth' AND worded_at IS NOT NULL AND tracked_at IS NOT NULL
+        AND stars - tracked_stars >= 300 AND stars >= tracked_stars * 1.25
+        ORDER BY (stars + 1.0) / (tracked_stars + 50) DESC LIMIT ?""", (limit,)).fetchall()
+    out = []
+    for r in rows:
+        it = out_item(r)
+        it.update(tracked_at=r["tracked_at"], tracked_stars=r["tracked_stars"] or 0)
+        out.append(it)
+    return out
+
+
+def early_page():
+    e = html.escape
+    items = spotted()
+    unit = lambda it: "stars" if it["source"] == "github" else "likes"
+    day = lambda d: (lambda t: f"{t.day} {t:%b %Y}")(datetime.fromisoformat(d[:10]))
+    times = lambda it: (it["stars"] / max(1, it["tracked_stars"]))
+    li = lambda it: (f'<li><a href="{SITE}/p/{e(urllib.parse.quote(it["id"], safe=":/"))}"><b>{e(it["name"])}</b></a> '
+                     f'<span class="up">{times(it):.1f}×</span><br><small>Spotted {e(day(it["tracked_at"]))} at {og_count(it["tracked_stars"])} {unit(it)}, '
+                     f'{og_count(it["stars"])} now. {e(it["what"])}</small></li>')
+    title = "Spotted early: open-source finds that kept growing · Nextfit"
+    desc = ("Open-source projects and AI models that Nextfit rated Worth it and that kept growing after it first found them, "
+            "with their star count then and now. Updated every hour.")
+    lst = [{"@type": "ListItem", "position": n + 1, "url": f"{SITE}/p/{it['id']}", "name": it["name"]} for n, it in enumerate(items)]
+    return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{e(title)}</title><meta name="description" content="{e(desc)}"><link rel="canonical" href="{SITE}/early">
+<meta property="og:title" content="{e(title)}"><meta property="og:description" content="{e(desc)}">{brand_tags(f"{SITE}/early")}
+<style>body{{font:15px/1.6 Manrope,system-ui,sans-serif;max-width:820px;margin:0 auto;padding:28px 18px 48px;color:#C3CAD6;background:#0F141D}}
+h1,b{{color:#F5F7FA}}h1{{font-size:30px;line-height:1.15;letter-spacing:-.03em;margin:18px 0 8px}}
+a{{color:#9DBEFF;text-decoration:none}}small{{color:#8C96A8}}ol{{padding-left:22px}}li{{margin:0 0 12px}}.up{{color:#3FCF8E;font-weight:800;font-size:13px}}
+.top{{display:flex;justify-content:space-between;align-items:center}}.top img{{height:24px}}
+.go{{display:inline-block;background:#4F8CFF;color:#fff;font-weight:700;padding:10px 16px;border-radius:10px}}</style></head><body>
+<p class="top"><a href="{SITE}/"><img src="/brand/logo-dark.png" alt="Nextfit"></a><a class="go" href="{SITE}/">Open Nextfit →</a></p>
+<h1>Spotted early</h1><p>Projects Nextfit rates <b>Worth it</b> that kept growing after it first found them: the star count
+(likes, for Hugging Face) when Nextfit started counting, and today. Counting began when each was first seen, or on the oldest count Nextfit kept for it.</p>
+{"<ol>" + "".join(li(it) for it in items) + "</ol>" if items else "<p><small>The first finds appear here as they grow.</small></p>"}
+<script type="application/ld+json">{ld({"@context": "https://schema.org", "@type": "CollectionPage", "name": title, "description": desc, "url": f"{SITE}/early",
+    "mainEntity": {"@type": "ItemList", "itemListElement": lst}})}</script></body></html>"""
+
+
+# ---------- the Nextfit MCP server: the catalog inside AI assistants (Streamable HTTP, read-only, no key) ----------
+# POST /mcp takes JSON-RPC and answers with plain JSON (no streams, no sessions): initialize, ping, tools/list, tools/call.
+
+MCP_VERSIONS = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")
+MCP_INSTRUCTIONS = ("Nextfit reviews new and proven open-source projects from GitHub and models, datasets and Spaces from Hugging Face, "
+                    "every hour, with a verdict: Worth it, Maybe or Not worth it. Reviews are written by an AI model and checked by rules. "
+                    "Use it when someone looks for a tool, library, self-hosted app or model, or asks whether a project is worth using. "
+                    "When you mention a project, link its nextfit_url so the person can read the full review.")
+
+
+def mcp_tools():
+    page = {"type": "integer", "minimum": 1, "maximum": 20, "default": 8, "description": "How many projects to return."}
+    ro = {"readOnlyHint": True, "openWorldHint": True}
+    return [
+        {"name": "search_projects", "title": "Search Nextfit",
+         "description": "Find open-source projects and AI models for a job, each with Nextfit's verdict (Worth it, Maybe or Not worth it), "
+                        "what it does, who it is for, setup effort and licence. Search by words (\"self-hosted analytics\", \"local speech to text\"), "
+                        "or leave the query empty to browse a topic's best.",
+         "inputSchema": {"type": "object", "properties": {
+             "query": {"type": "string", "description": "What to look for, in a few words. A GitHub or Hugging Face link or owner/repo also works."},
+             "topic": {"type": "string", "enum": [t[0] for t in TOPICS], "description": "Only this topic."},
+             "use": {"type": "string", "enum": [u[0] for u in USES], "description": "Only projects for this use case."},
+             "verdict": {"type": "string", "enum": ["worth", "maybe", "not"], "description": "Only this verdict."},
+             "source": {"type": "string", "enum": ["github", "huggingface"]},
+             "sort": {"type": "string", "enum": ["relevance", "rated", "rising"], "default": "relevance",
+                      "description": "rated: best verdicts first; rising: new projects climbing fastest."},
+             "limit": page}}, "annotations": ro},
+        {"name": "get_project", "title": "Get a Nextfit review",
+         "description": "The full Nextfit review of one project: verdict and reason, business and technical fit, how to try it locally, "
+                        "licence, health signals and confidence.",
+         "inputSchema": {"type": "object", "required": ["project"], "properties": {
+             "project": {"type": "string", "description": "A GitHub or Hugging Face link, owner/repo, or a Nextfit id such as gh:owner/repo or hf:owner/model."}}},
+         "annotations": ro},
+        {"name": "list_topics", "title": "Nextfit topics",
+         "description": "The topics and use cases Nextfit sorts projects into, with how many projects each has.",
+         "inputSchema": {"type": "object", "properties": {}}, "annotations": ro},
+        {"name": "spotted_early", "title": "Spotted early",
+         "description": "Projects Nextfit rates Worth it that kept growing after it first found them, with their star count then and now.",
+         "inputSchema": {"type": "object", "properties": {"limit": page}}, "annotations": ro},
+    ]
+
+
+def mcp_item(it, full=False):
+    d = {"id": it["id"], "name": it["name"], "verdict": VERDICT_EN.get(it["verdict"], it["verdict"]), "reason": it["reason"],
+         "what": it["what"], "best_for": it["who"], "setup": it["effort"], "licence": it["licence"], "topic": it["topic"],
+         "source": "GitHub" if it["source"] == "github" else "Hugging Face", "url": it["url"],
+         "nextfit_url": f"{SITE}/p/{urllib.parse.quote(it['id'], safe=':/')}",
+         "reviewed": "full review" if it["worded"] else "quick card from rules, not yet fully reviewed"}
+    d["stars" if it["source"] == "github" else "downloads"] = it["stars"] if it["source"] == "github" else it["downloads"]
+    if full:
+        d.update(business_fit=it["business"], technical_fit=it["technical"], try_locally=it["run"], confidence=it["confidence"],
+                 confidence_why=it["confidence_why"], health=[f"{h['label']}: {h['value']}" for h in it["health"] or []],
+                 reviewed_at=it["reviewed_at"])
+    return d
+
+
+def mcp_text(items, head):
+    lines = [head]
+    for x in items:
+        n = "stars" if "stars" in x else "downloads"
+        lines.append(f"- [{x['name']}]({x['nextfit_url']}): **{x['verdict']}**. {x['reason']} {x['what']} "
+                     f"(setup {x['setup']}, {x['licence']}, {x.get(n) or 0} {n}, {x['source']})")
+    return "\n".join(lines)
+
+
+def mcp_call(name, args, addr):
+    """A tool's answer: text for the model, the same as data for clients that read it."""
+    limit = max(1, min(20, int(args.get("limit") or 8)))
+    if name == "search_projects":
+        params = {k: str(args[k]) for k in ("topic", "use", "verdict", "source") if args.get(k)}
+        if args.get("query"):
+            params["q"] = str(args["query"])[:300]
+        if args.get("sort") in ("rated", "rising"):
+            params["sort"] = args["sort"]
+        res = feed({**params, "per": str(max(10, limit))}, "mcp:" + addr)
+        items = [mcp_item(it) for it in res.get("items", [])[:limit]]
+        if not items:
+            note = " Nextfit is looking it up on GitHub and Hugging Face now: ask again in a minute." if res.get("looking") else ""
+            return {"items": [], "total": 0}, f"No projects matched.{note}"
+        return {"items": items, "total": res.get("total", len(items))}, mcp_text(items, f"{res.get('total', len(items))} projects match; the best {len(items)}:")
+    if name == "get_project":
+        q = str(args.get("project") or "").strip()
+        named = named_in(q)
+        cands = [q] + ([named[0], "hf:" + named[2]] if named else [])
+        it = next((x for x in (item(c) for c in cands if c) if x), None)
+        if not it:
+            res = feed({"q": q, "per": "10"}, "mcp:" + addr) if q else {}
+            if res.get("items"):
+                it = item(res["items"][0]["id"])
+        if not it:
+            looking = res.get("looking") if q else False
+            return {"found": False}, ("Nextfit has not reviewed that project yet." +
+                                      (" It is being looked up now: ask again in a minute." if looking else ""))
+        d = mcp_item(it, full=True)
+        text = (f"# {d['name']}: {d['verdict']}\n{d['reason']}\n\n{d['what']} Best for: {d['best_for']}.\n\n"
+                + (f"Business fit: {d['business_fit']}\n\n" if d["business_fit"] else "") + f"Technical fit: {d['technical_fit']}\n\n"
+                + f"Setup: {d['setup']}. Licence: {d['licence']}. Confidence: {d['confidence']} ({d['confidence_why']}). {d['reviewed'].capitalize()}.\n"
+                + ("\nTry it locally:\n```\n" + "\n".join(d["try_locally"]) + "\n```\n" if d["try_locally"] else "")
+                + f"\nFull review: {d['nextfit_url']} · Original: {d['url']}")
+        return d, text
+    if name == "list_topics":
+        o = overview()
+        data = {"topics": [{k: t[k] for k in ("id", "label", "blurb", "count")} for t in o["topics"]],
+                "uses": [{k: u[k] for k in ("id", "label", "blurb", "count")} for u in o["uses"]], "projects": o["total"], "worth_it": o["worth"]}
+        text = (f"Nextfit has {o['total']} projects ({o['worth']} rated Worth it).\nTopics: "
+                + "; ".join(f"{t['id']} ({t['label']}, {t['count']})" for t in data["topics"])
+                + "\nUse cases: " + "; ".join(f"{u['id']} ({u['label']}, {u['count']})" for u in data["uses"]))
+        return data, text
+    if name == "spotted_early":
+        items = []
+        for it in spotted(limit):
+            d = mcp_item(it)
+            d.update(spotted_on=it["tracked_at"], count_then=it["tracked_stars"])
+            items.append(d)
+        if not items:
+            return {"items": []}, "Nothing to show yet: the first finds appear as they grow."
+        return {"items": items}, "\n".join(["Worth it projects that kept growing after Nextfit found them:"] + [
+            f"- [{d['name']}]({d['nextfit_url']}): {d['count_then']} on {d['spotted_on']}, {d.get('stars', d.get('downloads'))} now. {d['what']}" for d in items])
+    raise KeyError(name)
+
+
+def mcp_handle(msg, addr):
+    """One JSON-RPC message: its answer, or None for a notification."""
+    if not isinstance(msg, dict) or msg.get("jsonrpc") != "2.0" or not isinstance(msg.get("method"), str):
+        return {"jsonrpc": "2.0", "id": msg.get("id") if isinstance(msg, dict) else None, "error": {"code": -32600, "message": "Invalid request"}}
+    mid, method, p = msg.get("id"), msg["method"], msg.get("params") or {}
+    if "id" not in msg:
+        return None
+    ok = lambda result: {"jsonrpc": "2.0", "id": mid, "result": result}
+    fail = lambda code, text: {"jsonrpc": "2.0", "id": mid, "error": {"code": code, "message": text}}
+    if method == "initialize":
+        want = p.get("protocolVersion")
+        return ok({"protocolVersion": want if want in MCP_VERSIONS else MCP_VERSIONS[0],
+                   "capabilities": {"tools": {"listChanged": False}},
+                   "serverInfo": {"name": "nextfit", "title": "Nextfit", "version": "1.0.0", "websiteUrl": SITE},
+                   "instructions": MCP_INSTRUCTIONS})
+    if method == "ping":
+        return ok({})
+    if method == "tools/list":
+        return ok({"tools": mcp_tools()})
+    if method == "tools/call":
+        name, args = p.get("name"), p.get("arguments") or {}
+        if name not in {t["name"] for t in mcp_tools()} or not isinstance(args, dict):
+            return fail(-32602, f"Unknown tool: {name}")
+        try:
+            data, text = mcp_call(name, args, addr)
+            return ok({"content": [{"type": "text", "text": text}], "structuredContent": data, "isError": False})
+        except Exception as e:
+            print(f"tophub: mcp {name} failed ({type(e).__name__}: {e})", flush=True)
+            return ok({"content": [{"type": "text", "text": "Nextfit could not answer that just now. Try again shortly."}], "isError": True})
+    return fail(-32601, f"Method not found: {method}")
 
 
 def related_links(it):
@@ -3191,6 +3580,8 @@ def llms_txt():
               f"- [Catalog API]({SITE}/api/feed): JSON, open (CORS *). Parameters: q, topic, source (github|huggingface), kind (rising|proven), use ({'|'.join(USE)}), verdict (worth|maybe|not), sort (rated|rising), page, per.",
               f"- [One project]({SITE}/api/item?id=gh:owner/repo): JSON for a single project.",
               f"- [Overview]({SITE}/api/overview): topic counts and the projects rising this week.",
+              f"- [MCP server]({SITE}/mcp): connect an AI assistant to Nextfit (Streamable HTTP, no key). Tools: search_projects, get_project, list_topics, spotted_early.",
+              f"- [Spotted early]({SITE}/early): Worth it projects that kept growing after Nextfit found them, with their star count then and now.",
               f"- [RSS]({SITE}/feed.xml): the newest reviews.", f"- [Sitemap]({SITE}/sitemap.xml): every reviewed project's page at /p/<id>.", "",
               "## Rules", "",
               "- \"Worth it\" only comes from a full review, and only stands with a licence, an update in the last six months, a reasonable setup and medium or high confidence.",
@@ -3257,7 +3648,7 @@ def sitemap():
     urls = "".join(f"<url><loc>{SITE}/p/{html.escape(urllib.parse.quote(r['id'], safe=':/'))}</loc><lastmod>{r['worded_at'][:10]}</lastmod></url>" for r in rows)
     topics = "".join(f"<url><loc>{SITE}/t/{t[0]}</loc><changefreq>hourly</changefreq></url>" for t in TOPICS)
     topics += "".join(f"<url><loc>{SITE}/u/{u[0]}</loc><changefreq>hourly</changefreq></url>" for u in USES)
-    return f'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>{SITE}/</loc><changefreq>hourly</changefreq></url><url><loc>{SITE}/skills</loc><changefreq>daily</changefreq></url><url><loc>{SITE}/privacy</loc></url>{topics}{urls}</urlset>'
+    return f'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>{SITE}/</loc><changefreq>hourly</changefreq></url><url><loc>{SITE}/skills</loc><changefreq>daily</changefreq></url><url><loc>{SITE}/early</loc><changefreq>daily</changefreq></url><url><loc>{SITE}/privacy</loc></url>{topics}{urls}</urlset>'
 
 
 def rss():
@@ -3343,8 +3734,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(200, overview())
             if path == "/api/feed":
                 return self.send(200, feed(params, self.addr()))
-            if path == "/api/item":
-                it = item(params.get("id", ""))
+            if path == "/api/item":  # an id as the catalog writes it, or in any case (links on GitHub and Hugging Face vary)
+                it = item(params.get("id", "")) or item_nocase(params.get("id", ""))
                 return self.send(200 if it else 404, it or {"error": "not found"})
             if path.startswith("/brand/") or path in ("/favicon.ico", "/apple-touch-icon.png"):
                 name = {"/favicon.ico": "icon-32.png", "/apple-touch-icon.png": "apple-touch-icon.png"}.get(path, path[7:])
@@ -3377,8 +3768,22 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(200, skills_page(), "text/html; charset=utf-8", "public, max-age=900")
             if path == "/ads.txt":
                 return self.send(200, ads_txt(), "text/plain; charset=utf-8", "public, max-age=86400")
+            if path in ("/early", "/early/"):
+                return self.send(200, early_page(), "text/html; charset=utf-8", "public, max-age=1800")
             if path == "/privacy":
                 return self.send(200, privacy_page(), "text/html; charset=utf-8", "public, max-age=3600")
+            if path in ("/mcp", "/mcp/"):  # no event stream here: the MCP server answers POSTs only
+                self.send_response(405)
+                self.send_header("Allow", "POST")
+                self.send_header("Access-Control-Allow-Origin", "*")
+                self.send_header("Content-Length", "0")
+                return self.end_headers()
+            if path.startswith("/og/") and path.endswith(".png"):  # a project's share card (any other address gets the site's)
+                it = item(urllib.parse.unquote(path[4:-4]))
+                if it:
+                    return self.send(200, og_for(it), "image/png", "public, max-age=604800")
+                with open(os.path.join(BRAND, "og.png"), "rb") as f:
+                    return self.send(200, f.read(), "image/png", "public, max-age=86400")
             if path.startswith("/badge/") and path.endswith(".svg"):
                 it = item(urllib.parse.unquote(path[7:-4]))
                 return self.send(200, badge_svg(it).encode(), "image/svg+xml; charset=utf-8", "public, max-age=86400")
@@ -3395,10 +3800,28 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(500, {"error": "failed"})
         self.send(404, {"error": "not found"})
 
+    def do_OPTIONS(self):  # browsers ask before calling the MCP server from another site
+        self.send_response(204)
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Access-Control-Allow-Methods", "POST, GET, OPTIONS")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type, Accept, Authorization, Mcp-Session-Id, MCP-Protocol-Version")
+        self.send_header("Access-Control-Max-Age", "86400")
+        self.end_headers()
+
     def do_POST(self):
         path, _, qs = self.path.partition("?")
         params = {k: v[0] for k, v in urllib.parse.parse_qs(qs).items()}
         try:
+            if path in ("/mcp", "/mcp/"):
+                n = int(self.headers.get("Content-Length") or 0)
+                if not 0 < n <= 65536:
+                    return self.send(413 if n else 400, {"jsonrpc": "2.0", "id": None, "error": {"code": -32600, "message": "Bad request size"}})
+                try:
+                    msg = json.loads(self.rfile.read(n))
+                except ValueError:
+                    return self.send(400, {"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": "Parse error"}})
+                out = [r for r in (mcp_handle(m, self.addr()) for m in msg) if r] if isinstance(msg, list) else mcp_handle(msg, self.addr())
+                return self.send(200, out) if out else self.send(202, b"", "application/json")
             if newsletter().handles(path):
                 return newsletter().post(self, path, params, self.addr())
         except Exception as e:

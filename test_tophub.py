@@ -1,5 +1,5 @@
 """The tophub's rules and its catalog, without the network: python3 test_tophub.py"""
-import os, tempfile
+import os, struct, tempfile
 
 os.environ["STATE_DIRECTORY"] = tempfile.mkdtemp()
 import tophub
@@ -766,4 +766,40 @@ assert tophub.meta("indexnow_at")
 b = tophub.badge_svg({"verdict": "worth"})
 assert "Worth it" in b and "#3FCF8E" in b and b.startswith("<svg")
 assert "Not reviewed yet" in tophub.badge_svg(None)
+# share cards: a real PNG of the right size, and each project's page points at its own
+it = tophub.item("gh:o/ai1")
+png = tophub.og_for(it)
+assert png[:8] == bytes.fromhex("89504e470d0a1a0a") and struct.unpack(">II", png[16:24]) == (1200, 630)
+assert tophub.og_for(it) is png  # drawn once, then kept
+assert "/og/gh:o/ai1.png?v=" in tophub.project_page(it) and tophub.og_url(it) in tophub.project_page(it)
+assert tophub.og_fit("name80", "x" * 200, 400).endswith("…") and tophub.og_width("name80", tophub.og_fit("name80", "x" * 200, 400)) <= 400
+assert tophub.og_plain("Café “quoted” 日本", "reason") == 'Cafe "quoted"'
+
+# spotted early: counting starts once, and a Worth it project that grew shows up with its count then and now
+tophub.track_spotted()
+start = tophub.db().execute("SELECT tracked_at, tracked_stars, worth_at FROM items WHERE id='gh:o/ai1'").fetchone()
+assert start["tracked_at"] and start["worth_at"]
+tophub.db().execute("UPDATE items SET stars=? WHERE id='gh:o/ai1'", (start["tracked_stars"] + 4000,)); tophub.db().commit()
+tophub.track_spotted()
+assert tophub.db().execute("SELECT tracked_stars FROM items WHERE id='gh:o/ai1'").fetchone()[0] == start["tracked_stars"]  # never moved
+early = tophub.spotted()
+assert [x["id"] for x in early] == ["gh:o/ai1"] and "o/ai1" in tophub.early_page()
+
+# the MCP server: the handshake, the tools, and answers that link back to Nextfit
+r = tophub.mcp_handle({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18"}}, "t")
+assert r["result"]["protocolVersion"] == "2025-06-18" and r["result"]["capabilities"]["tools"] is not None
+assert tophub.mcp_handle({"jsonrpc": "2.0", "method": "notifications/initialized"}, "t") is None
+names = [t["name"] for t in tophub.mcp_handle({"jsonrpc": "2.0", "id": 2, "method": "tools/list"}, "t")["result"]["tools"]]
+assert names == ["search_projects", "get_project", "list_topics", "spotted_early"]
+call = lambda name, args: tophub.mcp_handle({"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": name, "arguments": args}}, "t")["result"]
+got = call("search_projects", {"topic": "ai", "verdict": "worth", "limit": 2})
+assert not got["isError"] and got["structuredContent"]["items"] and all(x["topic"] == "ai" for x in got["structuredContent"]["items"])
+assert f"{tophub.SITE}/p/gh:o/ai" in got["content"][0]["text"]
+one = call("get_project", {"project": "gh:o/ai1"})
+assert one["structuredContent"]["verdict"] == "Worth it" and "pip install x" in one["content"][0]["text"]
+assert call("get_project", {"project": "gh:nobody/nothing-here"})["structuredContent"] == {"found": False}
+assert "Topics:" in call("list_topics", {})["content"][0]["text"]
+assert "o/ai1" in call("spotted_early", {})["content"][0]["text"]
+assert tophub.mcp_handle({"jsonrpc": "2.0", "id": 4, "method": "nope"}, "t")["error"]["code"] == -32601
+assert tophub.mcp_handle({"jsonrpc": "2.0", "id": 5, "method": "tools/call", "params": {"name": "nope"}}, "t")["error"]["code"] == -32602
 print("ok")

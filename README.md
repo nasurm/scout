@@ -43,6 +43,17 @@ Hugging Face directly, adds what they return and reviews those first (a few look
 Every reviewed project has its own page at `/p/<id>` for search engines, listed in `/sitemap.xml`; `/feed.xml` is an
 RSS feed of the newest reviews.
 
+- **Share cards**: each project page's link preview is its own 1200×630 card (`/og/<id>.png`) with the name, the
+  verdict, the reason and the facts. It is drawn by the server with the standard library alone, from
+  `brand/og-kit.bin` (Manrope's letters, the logo and the verdict pills, baked by `tools/build_og_kit.py`).
+- **Spotted early** (`/early`): Worth it projects that kept growing after Nextfit first found them, with their star count
+  then and now. Counting starts the first time a project is seen (for older ones, at the oldest count kept).
+- **MCP server** (`https://nextfit.dev/mcp`, Streamable HTTP, read-only, no key): `search_projects`, `get_project`,
+  `list_topics` and `spotted_early`, for Claude, ChatGPT, Cursor and other MCP clients. Answers link each project's page.
+- **README badge** (`/badge/<id>.svg`) and the **browser extension** in `extension/`, which shows the verdict on GitHub and
+  Hugging Face pages.
+- **IndexNow**: after each hour's reviews, Bing and the other IndexNow engines are told about the new pages.
+
 ## Briefings and accounts
 
 An optional layer in `newsletter.py`, `account.html` and `admin.html`, on top of the catalog. It never changes a review,

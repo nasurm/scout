@@ -43,6 +43,29 @@ training data takes months, and nothing can speed that up.
 - Do **not** open issues or PRs on other people's repos to announce their review: GitHub treats that as spam and it
   burns the domain's reputation.
 
+## 2b. Being inside AI assistants and on GitHub (built 2026-12-03; these steps need your accounts)
+
+**MCP server** at `https://nextfit.dev/mcp`. Anyone can add it today: Claude (Settings → Connectors → Add custom
+connector → that URL), Claude Code (`claude mcp add --transport http nextfit https://nextfit.dev/mcp`), Cursor, VS Code and
+ChatGPT developer mode. To be listed where people look for servers:
+
+1. **Official MCP Registry** (feeds VS Code, GitHub's MCP list and others): install `mcp-publisher`
+   (https://github.com/modelcontextprotocol/registry), run `mcp-publisher init` in this repo, and choose a remote server at
+   `https://nextfit.dev/mcp`. Prove you own the `dev.nextfit` namespace with the CLI's DNS login (`mcp-publisher login dns`, following its
+   README). It means one TXT record in Cloudflare, like the Google one. Then run `mcp-publisher publish`.
+2. **Smithery**, **mcp.so**, **PulseMCP** and **Glama**: submit the URL on each site's form.
+3. Post it once: "Ask Claude/ChatGPT which open-source tool to use, with Nextfit's verdicts", with a short screen recording.
+
+**Browser extension** in `extension/`: publish it to the Chrome Web Store ($5 once) and Edge Add-ons (free). The
+listing text and the privacy answers are in `extension/README.md`. The store wants a privacy policy URL, so
+`/privacy` needs a line about the extension first.
+
+**Share cards** need nothing: every `/p/` link shared on X, LinkedIn, WhatsApp or Slack now shows that project's own card.
+The first share of a project in each app may still show the old cached card for a while.
+
+**Spotted early** (`/early`) grows by itself. Once it lists a few big climbers, it's the story to pitch: "Nextfit rated
+these Worth it when they had a few hundred stars."
+
 ## 3. Launch posts (drafts: post them yourself, one community a day, and answer every comment for the first hours)
 
 ### Hacker News (Show HN), Tuesday–Thursday, 14:00–16:00 UTC
