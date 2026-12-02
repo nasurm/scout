@@ -663,4 +663,74 @@ first = tophub.top_skills()
 assert tophub.top_skills() is first
 tophub.skills_changed()
 assert tophub.top_skills() is not first
+# ---------- BenchLM: the admin's model list, retirements for the reviewer, and self-host sizes (internal only) ----------
+os.environ.pop("BENCHLM_API_KEY", None)
+assert tophub.benchlm_refresh() == 0  # no key: nothing is read
+def _bl_row(key, name, creator, rank, score, pin, pout, notice=None, sup=()):
+    return {"modelKey": key, "name": name, "creator": creator, "url": "https://benchlm.ai/models/" + key, "tags": ["hosted-api"],
+            "supersededBy": list(sup), "lifecycleNotices": [notice] if notice else [], "overall": {"rank": rank, "score": score},
+            "price": {"input": pin, "output": pout}}
+_ret = lambda day, repl, stage="deprecated": {"route": "first_party", "stage": stage, "effectiveDate": day, "replacement": {"modelKey": repl}}
+BL_FEED = {"dataAsOf": "2026-11-27", "items": [
+    _bl_row("gpt-6-2-astra", "GPT-6.2 Astra", "OpenAI", 2, 92.9, 8, 40),
+    _bl_row("gpt-6-2-sol", "GPT-6.2 Sol", "OpenAI", 6, 86.7, 2, 10),
+    _bl_row("gpt-6-1-terra", "GPT-6.1 Terra", "OpenAI", 9, 80.2, 1, 5),
+    _bl_row("gpt-6-1-sol", "GPT-6.1 Sol", "OpenAI", 8, 85, 2, 10, sup=["gpt-6-2-sol"]),
+    _bl_row("gpt-5", "GPT-5", "OpenAI", 79, 60, 1.25, 10, _ret("2026-12-11", "gpt-6-1-sol")),
+    _bl_row("gpt-5-2-codex", "GPT-5.2 Codex", "OpenAI", 96, 55, 1.75, 14, _ret("2026-07-23", "gpt-6-2-sol", "retired")),
+    _bl_row("claude-haiku-5-5", "Claude Haiku 5.5", "Anthropic", 38, 75, 0.1, 0.5),
+    _bl_row("claude-opus-5-5", "Claude Opus 5.5", "Anthropic", 7, 86, 4, 20),
+    _bl_row("o3", "o3", "OpenAI", 90, 55, 2, 8, _ret("2026-12-11", "gpt-6-1-sol"))]}
+BL_OPEN = [{"dataAsOf": "2026-11-27", "pagination": {"nextOffset": 100}, "items": [
+    {"id": "big-moe", "name": "Big MoE", "sources": [{"url": "https://huggingface.co/acme/Big-MoE"}, {"url": "https://huggingface.co/collections/acme/x"}],
+     "selfHost": {"totalParamsB": 552, "activeParamsB": 16, "placements": [{"quantization": "q4", "gpuName": "NVIDIA H100 (80GB)", "gpuCount": 8, "memoryGb": 640, "recommended": True}]},
+     "supersededBy": ["big-moe-2"], "lifecycleNotices": []}]},
+    {"dataAsOf": "2026-11-27", "pagination": {"nextOffset": None}, "items": [
+    {"id": "tiny", "name": "Tiny", "sources": [{"url": "https://huggingface.co/acme/tiny-3b"}], "selfHost": None,
+     "ollama": {"command": "ollama run tiny:3b", "cloud": False, "sizeGb": 2.1}, "supersededBy": [], "lifecycleNotices": []}]}]
+bl_calls = []
+def _benchlm(url, headers=None, data=None, timeout=20, method=None):
+    assert url.startswith("https://data.benchlm.ai/") and headers["Authorization"] == "Bearer bld_test"
+    bl_calls.append(url)
+    if "/v1/feed/models" in url:
+        return json.dumps(BL_FEED).encode()
+    return json.dumps(BL_OPEN[0 if "offset=0" in url else 1]).encode()
+os.environ["BENCHLM_API_KEY"] = "bld_test"
+tophub.fetch = _benchlm
+assert tophub.benchlm_refresh() == 3 and tophub.benchlm_refresh() == 0  # the feed daily, the catalog weekly: nothing more today
+assert tophub.benchlm_view()["reads_month"] == 3 and tophub.benchlm_view()["models"] == 9
+# the admin's list: our own pair first, then the lab's current best, with today's price, rank and any retirement
+ms = tophub.provider_models("openai")
+ids = [m["id"] for m in ms]
+assert ids[:2] == ["gpt-6.1-terra", "gpt-6.2-sol"] and "gpt-6.2-astra" in ids and "gpt-5" not in ids and "gpt-6.1-sol" not in ids
+assert ms[0]["label"] == "GPT-6.1 Terra · $1 / $5 · #9"
+old = tophub._choice("openai", "gpt-5", "GPT-5", tophub.lab_models("openai")["gpt-5"])
+assert old["stage"] == "deprecated" and old["on"] == "2026-12-11" and old["replacement"] == "gpt-6.2-sol" and old["replacement_name"] == "GPT-6.2 Sol"  # 6.1 Sol was replaced too
+v = tophub.value_pick("openai")  # the cheapest within 80% of the lab's best (92.9): Terra (80.2 >= 74.3)
+assert v["id"] == "gpt-6.1-terra" and v["best_id"] == "gpt-6.2-astra" and v["cost_day"] < v["best_cost_day"]
+tophub.set_ai_settings(provider="openai", model="gpt-6.2-astra")
+assert tophub.ai_settings()["model"] == "gpt-6.2-astra"  # a model from BenchLM's list may be picked
+tophub.set_ai_settings(model="gpt-5")
+assert tophub.ai_settings()["model"] == "gpt-6.1-terra"  # a retiring one is not offered, so it falls back to the first
+st = tophub.ai_settings(); st["model"] = "gpt-5"; tophub.meta("ai_settings", json.dumps(st))  # saved before it was retiring
+kept = [m for m in tophub.provider_models("openai", "gpt-5") if m["id"] == "gpt-5"]
+assert kept and kept[0]["stage"] == "deprecated" and "retiring 2026-12-11" in kept[0]["label"]
+tophub.set_ai_settings(per_day=900)
+assert tophub.ai_settings()["model"] == "gpt-5"  # saving something else never swaps the model behind the admin's back
+tophub.set_ai_settings(provider="", per_day=1000)
+# the reviewer hears about retiring models a project names; a newer version is not a match
+n = tophub.model_notices("Built on GPT-5.2 Codex for code review. Also works with gpt-5.")
+assert [x["model"] for x in n] == ["GPT-5", "GPT-5.2 Codex"] or [x["model"] for x in n] == ["GPT-5.2 Codex", "GPT-5"]
+assert any("was shut down on 2026-07-23" in x["status"] for x in n)
+assert tophub.model_notices("Uses GPT-5.4 and gpt-5-mini") == [] and tophub.model_notices("") == []
+assert tophub.model_notices("A plain tool with no model in it") == []  # "o3" is too short to look for
+# a Hugging Face model's Setup and hardware from BenchLM's sizing
+hfm = {"source": "huggingface", "sort": "model", "name": "acme/Big-MoE", "params": None}
+assert tophub.effort_rule(hfm, []) == "hard" and tophub.effort_rule({**hfm, "name": "ACME/tiny-3b"}, []) == "easy"
+f = tophub.self_host_facts(hfm)
+assert f["recommended_hardware"].startswith("8× NVIDIA H100") and "16B active" in f["parameters"] and f["newer_version"] == "big-moe-2"
+assert tophub.too_big(hfm, {"verdict": "worth"})["verdict"] == "maybe"  # 552B, known from BenchLM though the repo gave no size
+assert tophub.self_host_facts({"source": "github", "sort": "repo", "name": "acme/Big-MoE"}) is None
+os.environ.pop("BENCHLM_API_KEY", None)
+tophub.fetch = _real_fetch
 print("ok")

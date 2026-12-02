@@ -68,12 +68,13 @@ jobs:
           EMAIL_FROM: ${{ secrets.EMAIL_FROM }}
           EMAIL_REPLY_TO: ${{ secrets.EMAIL_REPLY_TO }}
           NEXTFIT_KEY_SECRET: ${{ secrets.NEXTFIT_KEY_SECRET }}
+          BENCHLM_API_KEY: ${{ secrets.BENCHLM_API_KEY }}
           GMAIL_USER: ${{ secrets.GMAIL_USER }}
           GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
           NEXTFIT_ADMIN_EMAILS: ${{ secrets.NEXTFIT_ADMIN_EMAILS }}
           NEXTFIT_ADMIN_TOTP_SECRET: ${{ secrets.NEXTFIT_ADMIN_TOTP_SECRET }}
         run: |
           # The keys travel on stdin, one per line, so they never show in the server's process list or shell history.
-          KEYS="LLM_GATEWAY_KEY GEMINI_API_KEY TOPHUB_GITHUB_TOKEN RESEND_API_KEY EMAIL_FROM EMAIL_REPLY_TO GMAIL_USER GMAIL_APP_PASSWORD NEXTFIT_ADMIN_EMAILS NEXTFIT_ADMIN_TOTP_SECRET NEXTFIT_KEY_SECRET"
+          KEYS="LLM_GATEWAY_KEY GEMINI_API_KEY TOPHUB_GITHUB_TOKEN RESEND_API_KEY EMAIL_FROM EMAIL_REPLY_TO GMAIL_USER GMAIL_APP_PASSWORD NEXTFIT_ADMIN_EMAILS NEXTFIT_ADMIN_TOTP_SECRET NEXTFIT_KEY_SECRET BENCHLM_API_KEY"
           for k in $KEYS; do printf '%s\n' "${!k}"; done | ssh -i ~/.ssh/id_deploy "${{ secrets.OCI_USER }}@${{ secrets.OCI_HOST }}" \
             "for k in $KEYS; do IFS= read -r \$k || true; export \$k; done; PORT=$PORT bash /opt/apps/tophub/production/src/deploy/deploy.sh"

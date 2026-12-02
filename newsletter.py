@@ -1308,7 +1308,8 @@ def ai_view():
         last = None
     return {"provider": st.get("provider") or "", "model": st.get("model") or "", "per_day": st.get("per_day"),
             "key_set": bool(st.get("key")), "key_ok": bool(st.get("key")) and hub.unseal(st.get("key")) is not None, "hint": st.get("hint") or "",
-            "providers": {k: {"label": v["label"], "models": [{"id": m, "label": lab} for m, lab in v["models"]]} for k, v in hub.PROVIDERS.items()},
+            "providers": {k: {"label": v["label"], "models": hub.provider_models(k, st.get("model") if k == st.get("provider") else None), "value": hub.value_pick(k)} for k, v in hub.PROVIDERS.items()},
+            "benchlm": hub.benchlm_view(),
             "server": {"kind": srv[0], "model": srv[3]} if srv else None, "server_per_day": hub.WORDS_PER_DAY,
             "per_day_now": hub.words_per_day(), "reviews_today": hub.words_today(), "calls_today": calls, "last_error": last,
             "day_max": hub.AI_DAY_MAX}

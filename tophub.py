@@ -360,6 +360,11 @@ def technical_rule(it, files):
 
 def effort_rule(it, files):
     if it["source"] == "huggingface":
+        b = bl_open(it["name"]) if it["sort"] == "model" else None
+        if b and b["ollama_gb"] and b["ollama_gb"] <= 16:
+            return "easy"  # one command on a laptop
+        if b and b["gpu_gb"]:
+            return "easy" if b["gpu_gb"] <= 16 else "medium" if b["gpu_gb"] <= 80 else "hard"
         return "easy" if it["sort"] in ("space", "dataset") or (it["params"] or 0) < 4e9 else "medium" if (it["params"] or 0) < 3e10 else "hard"
     if any("compose" in f for f in files):
         return "easy"
@@ -1011,7 +1016,7 @@ PROVIDERS = {
         ("claude-haiku-5-5", "Claude Haiku 5.5 · $0.10 / $0.50")]},
     "gemini": {"label": "Gemini (Google)", "models": [
         ("gemini-flash-lite-latest", "Gemini Flash Lite"), ("gemini-flash-latest", "Gemini Flash")]},
-    "openai": {"label": "OpenAI", "models": [("gpt-5-mini", "GPT-5 mini"), ("gpt-5", "GPT-5")]},
+    "openai": {"label": "OpenAI", "models": [("gpt-6.1-terra", "GPT-6.1 Terra · $1 / $5"), ("gpt-6.2-sol", "GPT-6.2 Sol · $2 / $10")]},
 }
 AI_DAY_MAX = 5000
 
@@ -1083,7 +1088,7 @@ def set_ai_settings(provider=None, model=None, per_day=None, key=None, clear_key
     if provider is not None:
         cur["provider"] = provider if provider in PROVIDERS else ""
     if model is not None:
-        models = [m for m, _ in PROVIDERS.get(cur.get("provider") or "", {}).get("models", [])]
+        models = [c["id"] for c in provider_models(cur["provider"], ai_settings().get("model"))] if cur.get("provider") in PROVIDERS else []
         cur["model"] = model if model in models else (models[0] if models else "")
     if per_day is not None:
         cur["per_day"] = max(0, min(AI_DAY_MAX, int(per_day)))
@@ -1140,6 +1145,262 @@ def llm_endpoint():
     chose one), so a bad key, a spent balance or an outage never stops the reviews. None when neither exists."""
     eps = [e for e in (admin_endpoint(), server_endpoint()) if e]
     return eps or None
+
+
+# ---------- BenchLM: model ranks, prices, retirements and self-host sizes (internal use only) ----------
+# BenchLM's free plan (1,000 reads a month) is for internal analysis, so what comes from it only steers the admin's model
+# choice, what the reviewer is told and the Setup rating; no BenchLM rank, score or price is shown on a public page
+# (that needs BenchLM's display agreement). Reads: the ranked feed once a day (1), the open-weight catalog once a week
+# (about 6), so about 55 a month. Without BENCHLM_API_KEY nothing is read and everything works as before.
+
+BENCHLM = "https://data.benchlm.ai"
+BENCHLM_CREATOR = {"Anthropic": "claude", "OpenAI": "openai", "Google": "gemini"}  # labs whose API the admin can pick
+BENCHLM_OPEN_EVERY = 7          # days between reads of the open-weight catalog
+BENCHLM_OPEN_PAGES = 8          # 100 models a page, at most
+REVIEW_TOKENS = (1000, 200)     # about what one review costs in tokens (in, out): batches of a few, readme included
+VALUE_SHARE = 0.8               # "best value": the cheapest model within this share of the lab's best score (cards need less than coding)
+HF_MODEL_URL = re.compile(r"^https://huggingface\.co/(?!collections/|datasets/|spaces/|papers/|docs/|blog/)([\w.-]+/[\w.-]+)/?$")
+
+
+def benchlm_get(path):
+    key = os.environ.get("BENCHLM_API_KEY", "")
+    if not key:
+        return None
+    return get_json(BENCHLM + path, {"Authorization": "Bearer " + key, "Accept": "application/json"}, timeout=25)
+
+
+def _meta_json(k):
+    try:
+        return json.loads(meta(k) or "{}")
+    except Exception:
+        return {}
+
+
+def benchlm_feed():
+    """{"at": day, "as_of", "models": {modelKey: {...}}}: the ranked models, read once a day."""
+    return _meta_json("benchlm_feed")
+
+
+def benchlm_open():
+    """{"at": iso, "as_of", "hf": {"owner/name" (lower case): {...}}}: open-weight models by their Hugging Face repo."""
+    return _meta_json("benchlm_open")
+
+
+def _notice(r):
+    """The lab's own retirement notice for a model, first-party API first: (stage, date, replacement key) or Nones."""
+    ns = [n for n in r.get("lifecycleNotices") or [] if n.get("stage") in ("deprecated", "retired")]
+    ns.sort(key=lambda n: (n.get("route") != "first_party", n.get("effectiveDate") or ""))
+    if not ns:
+        return None, None, None
+    n = ns[0]
+    return n["stage"], n.get("effectiveDate"), (n.get("replacement") or {}).get("modelKey")
+
+
+def _slim(r):
+    p = r.get("price") or {}
+    stage, on, repl = _notice(r)
+    return {"name": r.get("name") or r.get("modelKey"), "creator": r.get("creator"), "url": r.get("url"),
+            "rank": (r.get("overall") or {}).get("rank"), "score": (r.get("overall") or {}).get("score"),
+            "in": p.get("input"), "out": p.get("output"), "tags": r.get("tags") or [],
+            "superseded_by": r.get("supersededBy") or [], "stage": stage, "on": on, "replacement": repl}
+
+
+def _open_row(m):
+    sh, ol = m.get("selfHost") or {}, m.get("ollama") or {}
+    rec = next((p for p in sh.get("placements") or [] if p.get("recommended")), None) or (sh.get("placements") or [None])[0]
+    stage, on, repl = _notice(m)
+    return {"key": m.get("id") or m.get("canonicalModelKey"), "name": m.get("name"), "url": m.get("url"),
+            "params_b": sh.get("totalParamsB"), "active_b": sh.get("activeParamsB"),
+            "gpu": f"{rec['gpuCount']}× {rec['gpuName']}" if rec and rec.get("gpuCount") and rec.get("gpuName") else None,
+            "gpu_gb": rec.get("memoryGb") if rec else None, "quant": rec.get("quantization") if rec else None,
+            "ollama": ol.get("command") if ol and not ol.get("cloud") else None, "ollama_gb": ol.get("sizeGb") if ol and not ol.get("cloud") else None,
+            "superseded_by": m.get("supersededBy") or [], "stage": stage, "on": on, "replacement": repl}
+
+
+def benchlm_refresh(force=False):
+    """Reads what is due from BenchLM (the feed daily, the open-weight catalog weekly). Returns the reads it made; a
+    failure keeps what was there and is noted for the admin page."""
+    if not os.environ.get("BENCHLM_API_KEY"):
+        return 0
+    reads, day = 0, now().strftime("%Y-%m-%d")
+    if force or benchlm_feed().get("at") != day:
+        try:
+            d = benchlm_get("/v1/feed/models?limit=250&rankedOnly=true&compact=true")
+            reads += 1
+            models = {r["modelKey"]: _slim(r) for r in d.get("items") or [] if r.get("modelKey")}
+            if models:
+                meta("benchlm_feed", json.dumps({"at": day, "as_of": d.get("dataAsOf"), "models": models}))
+        except Exception as e:
+            meta("benchlm_error", json.dumps({"at": iso(now()), "what": "feed", "error": f"{type(e).__name__}: {getattr(e, 'code', '') or e}"[:200]}))
+    if force or days_since(benchlm_open().get("at")) >= BENCHLM_OPEN_EVERY:
+        try:
+            hf, off, as_of = {}, 0, None
+            for _ in range(BENCHLM_OPEN_PAGES):
+                d = benchlm_get(f"/v1/models?tags=open-weight&limit=100&offset={off}")
+                reads += 1
+                as_of = as_of or d.get("dataAsOf")
+                for m in d.get("items") or []:
+                    row = _open_row(m)
+                    for s in m.get("sources") or []:
+                        mt = HF_MODEL_URL.match(s.get("url") or "")
+                        if mt:
+                            hf[mt.group(1).lower()] = row
+                off = (d.get("pagination") or {}).get("nextOffset")
+                if not off:
+                    break
+            if hf:
+                meta("benchlm_open", json.dumps({"at": iso(now()), "as_of": as_of, "hf": hf}))
+        except Exception as e:
+            meta("benchlm_error", json.dumps({"at": iso(now()), "what": "open-weight catalog", "error": f"{type(e).__name__}: {getattr(e, 'code', '') or e}"[:200]}))
+    if reads:
+        meta("benchlm_reads:" + now().strftime("%Y-%m"), int(meta("benchlm_reads:" + now().strftime("%Y-%m")) or 0) + reads)
+    return reads
+
+
+def bl_open(name):
+    """BenchLM's facts for a Hugging Face model repo ("owner/name"), or None."""
+    return benchlm_open().get("hf", {}).get((name or "").lower())
+
+
+def bl_api_id(kind, key):
+    """The id a lab's API takes for a BenchLM model key: Anthropic's are the same; OpenAI and Google write versions
+    with dots (gpt-6-2-sol is gpt-6.2-sol)."""
+    return key if kind == "claude" else re.sub(r"(?<=\d)-(?=\d)", ".", key)
+
+
+def _price(v):
+    return f"{v:g}" if isinstance(v, (int, float)) else "?"
+
+
+def _current(m):
+    return (not m["stage"] and not m["superseded_by"] and "coming-soon" not in m["tags"] and "hosted-api" in m["tags"]
+            and m["in"] is not None and m["score"] is not None)
+
+
+def lab_models(kind):
+    """{api id: BenchLM row} for one lab's models in the feed."""
+    fam = {"claude": "claude-", "gemini": "gemini-", "openai": "gpt-"}[kind]  # the lab's API family, not its open models (Gemma, gpt-oss)
+    return {bl_api_id(kind, k): {**m, "key": k} for k, m in benchlm_feed().get("models", {}).items()
+            if BENCHLM_CREATOR.get(m["creator"]) == kind and k.startswith(fam) and not k.startswith("gpt-oss")}
+
+
+def provider_models(kind, keep=None):
+    """The models the admin can pick for a provider: the ones listed in PROVIDERS, then the lab's current best from
+    BenchLM, each labelled with today's list price and its BenchLM rank, and with any retirement notice. The model
+    already saved (keep) stays in the list even when it is being retired, so the page can say so."""
+    lab, out = lab_models(kind), []
+    for mid, label in PROVIDERS.get(kind, {}).get("models", []):
+        out.append(_choice(kind, mid, label, lab.get(mid)))
+    fresh = sorted(((a, m) for a, m in lab.items() if _current(m)), key=lambda x: x[1]["rank"] or 999)[:6]
+    for api_id, m in fresh:
+        if all(o["id"] != api_id for o in out):
+            out.append(_choice(kind, api_id, m["name"], m))
+    if keep and all(o["id"] != keep for o in out):
+        out.append(_choice(kind, keep, keep, lab.get(keep)))
+    return out
+
+
+def _choice(kind, mid, label, m):
+    c = {"id": mid, "label": label}
+    if not m:
+        return c
+    c["label"] = f"{m['name']} · ${_price(m['in'])} / ${_price(m['out'])}" + (f" · #{m['rank']}" if m["rank"] else "")
+    c.update(rank=m["rank"], score=m["score"], price_in=m["in"], price_out=m["out"], url=m["url"])
+    feed = benchlm_feed().get("models", {})
+    if m["stage"]:
+        rk = m["replacement"]
+        for _ in range(3):  # the named replacement may itself have been replaced since: offer the newest
+            nxt = (feed.get(rk or "") or {}).get("superseded_by") or []
+            if not nxt or nxt[0] not in feed:
+                break
+            rk = nxt[0]
+        r = feed.get(rk or "")
+        c.update(stage=m["stage"], on=m["on"], replacement=bl_api_id(kind, rk) if rk else None,
+                 replacement_name=r["name"] if r else rk)
+        c["label"] += " · retired" if m["stage"] == "retired" else f" · retiring {m['on'] or ''}".rstrip()
+    elif m["superseded_by"]:
+        r = feed.get(m["superseded_by"][0])
+        c["newer"] = r["name"] if r else m["superseded_by"][0]
+    return c
+
+
+def value_pick(kind):
+    """The cheapest current model from this lab that scores at least VALUE_SHARE of the lab's best (BenchLM overall score),
+    with what a day of reviews would cost on it and on the best."""
+    lab = [(a, m) for a, m in lab_models(kind).items() if _current(m)]
+    if not lab:
+        return None
+    best = max(lab, key=lambda x: x[1]["score"])
+    blend = lambda m: (3 * m["in"] + m["out"]) / 4
+    pick = min((x for x in lab if x[1]["score"] >= VALUE_SHARE * best[1]["score"]), key=lambda x: (blend(x[1]), -x[1]["score"]))
+    n = words_per_day()
+    cost = lambda m: round(n * (REVIEW_TOKENS[0] * m["in"] + REVIEW_TOKENS[1] * m["out"]) / 1e6, 2)
+    return {"id": pick[0], "name": pick[1]["name"], "score": pick[1]["score"], "cost_day": cost(pick[1]),
+            "best_id": best[0], "best_name": best[1]["name"], "best_score": best[1]["score"], "best_cost_day": cost(best[1]),
+            "reviews_day": n}
+
+
+def benchlm_view():
+    """What the admin page says about BenchLM: whether it is on, how fresh, reads this month, the last failure."""
+    feed, op = benchlm_feed(), benchlm_open()
+    return {"on": bool(os.environ.get("BENCHLM_API_KEY")), "as_of": feed.get("as_of"), "read_at": feed.get("at"),
+            "models": len(feed.get("models", {})), "open_models": len(op.get("hf", {})), "open_at": op.get("at"),
+            "reads_month": int(meta("benchlm_reads:" + now().strftime("%Y-%m")) or 0), "error": _meta_json("benchlm_error") or None}
+
+
+_NOTICE_RE = {"at": None, "pats": []}
+
+
+def model_notices(text):
+    """The AI models a project's text names that their lab is retiring or has retired (from BenchLM), for the reviewer:
+    [{"model", "status", "replacement"}], at most three."""
+    feed = benchlm_feed()
+    if not feed.get("models") or not text:
+        return []
+    if _NOTICE_RE["at"] != (feed.get("at"), feed.get("as_of")):
+        pats = []
+        for k, m in feed["models"].items():
+            if not m["stage"]:
+                continue
+            kind = BENCHLM_CREATOR.get(m["creator"], "")
+            names = {m["name"], k, bl_api_id(kind or "openai", k)}
+            alt = "|".join(re.escape(x).replace(r"\ ", "[ -]").replace(r"\-", "[ -]") for x in sorted(names, key=len, reverse=True) if len(x) >= 4)
+            if not alt:
+                continue  # names too short to find safely ("o3")
+            pats.append((re.compile(rf"(?<![\w.-])(?:{alt})(?![\w]|[.-]\w)", re.I), k, m))
+        _NOTICE_RE.update(at=(feed.get("at"), feed.get("as_of")), pats=pats)
+    out = []
+    for rx, k, m in _NOTICE_RE["pats"]:
+        if rx.search(text):
+            r = feed["models"].get(m["replacement"] or "")
+            when_ = m["on"] or "a date not given"
+            out.append({"model": m["name"],
+                        "status": f"its API was shut down on {when_}" if m["stage"] == "retired" else f"its API is being shut down on {when_}",
+                        "replacement": r["name"] if r else m["replacement"]})
+            if len(out) == 3:
+                break
+    return out
+
+
+def self_host_facts(it):
+    """BenchLM's hardware figures for a Hugging Face model, for the reviewer, or None."""
+    if it["source"] != "huggingface" or it["sort"] != "model":
+        return None
+    b = bl_open(it["name"])
+    if not b:
+        return None
+    f = {}
+    if b["gpu"]:
+        f["recommended_hardware"] = f"{b['gpu']} ({b['quant'] or 'default'} weights, about {b['gpu_gb']} GB)"
+    if b["params_b"]:
+        f["parameters"] = f"{b['params_b']:g}B total" + (f", {b['active_b']:g}B active per token" if b["active_b"] and b["active_b"] != b["params_b"] else "")
+    if b["ollama"]:
+        f["local"] = b["ollama"] + (f" ({b['ollama_gb']:g} GB download)" if b["ollama_gb"] else "")
+    if b["superseded_by"]:
+        f["newer_version"] = ", ".join(b["superseded_by"][:2])
+    if b["stage"]:
+        f["status"] = f"{b['stage']} on its lab's API ({b['on'] or 'no date'})"
+    return f or None
 
 
 def claude(key, model, prompt, effort=None):
@@ -1250,6 +1511,10 @@ maintainers respond, contributors, advisories, licence changes, activity) and us
 "worth" only when the benefit is clear and the cost to adopt is low; "not" when it is abandoned, risky, needs
 hardware a small team rarely has, or the headache outweighs the gain.
 
+When "model_notices" is given, the project names AI models whose lab is shutting down or has shut down their API. If the
+project depends on one (not merely lists it among options), say so in "technical" and weigh it in the verdict: a hard
+dependency on a shut-down model is at most "maybe". When "self_host" is given, take the hardware from it.
+
 Projects:
 {repos}"""
 
@@ -1275,6 +1540,7 @@ def word(ep, batch):
     projects = "; ".join(f"{p} ({g})" for p, (g, _) in PROJECTS.items())
     parts = []
     for it, text, files, cmds in batch:
+        sh, notes = self_host_facts(it), model_notices(f"{it['name']} {it['about'] or ''} {text[:60000]}")
         parts.append(json.dumps({
             "id": it["id"], "kind": f"{it['source']} {it['sort']}", "name": it["name"], "about": it["about"],
             "task": it["task"], "size": size_name(it["params"]),
@@ -1283,7 +1549,8 @@ def word(ep, batch):
             "stars_or_likes": it["stars"], "downloads": it["downloads"], "language": it["lang"], "licence": it["licence"],
             "created": it["created"], "last_update": it["pushed"], "root_files": sorted(files),
             "health": health_for_model(it), "judge_by": JUDGE_BY[it["sort"]],
-            "commands": cmds, "readme": clean(re.sub(r"<[^>]+>", " ", text), 2500)}, ensure_ascii=False))
+            "commands": cmds, "readme": clean(re.sub(r"<[^>]+>", " ", text), 2500),
+            **({"self_host": sh} if sh else {}), **({"model_notices": notes} if notes else {})}, ensure_ascii=False))
     try:
         text = ask(ep, PROMPT.format(projects=projects, repos="\n".join(parts), uses=", ".join(f"{u[0]} ({u[1]})" for u in USES)))
         items = json.loads(text[text.find("{"):text.rfind("}") + 1]).get("items", [])
@@ -1357,6 +1624,9 @@ def classify_uses(ep, calls=USES_CALLS_PER_HOUR):
 
 def too_big(it, i):
     """A model no small team can run on its own hardware (over 100B parameters) is at most a "maybe", whatever the review says."""
+    b = bl_open(it["name"]) if it and it.get("source") == "huggingface" else None
+    if it and not it.get("params") and b and b["params_b"]:
+        it = {**it, "params": b["params_b"] * 1e9}
     if it and (it.get("params") or 0) > 1e11 and i.get("verdict") == "worth":
         return {"verdict": "maybe", "reason": f"Strong, but at {size_name(it['params'])} parameters it needs data-centre GPUs; most teams use it through a hosted API."}
     return {}
@@ -1447,6 +1717,10 @@ def cycle():
         added += discover(errors)  # what people are showing on Hacker News and Lobsters
     except Exception as e:
         errors.append(f"discover: {e}")
+    try:
+        benchlm_refresh()
+    except Exception as e:
+        errors.append(f"benchlm: {e}")
     read, worded = work(READS_PER_HOUR, words_per_hour())
     try:
         classify_uses(llm_endpoint())  # the reviews written before use cases existed get theirs from the model
