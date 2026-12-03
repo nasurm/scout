@@ -1,0 +1,18 @@
+{
+  "id": "gh:dani-garcia/vaultwarden",
+  "what": "A small self-hosted server that works with the official Bitwarden apps and browser extensions.",
+  "who": "IT admins and small teams that want to host their own passwords",
+  "business": "Avoids per-seat password manager fees, but you now own uptime, backups and security of every password.",
+  "technical": "Rust, runs in Docker. Needs HTTPS (reverse proxy advised). AGPL-3.0 licence, copyleft. Unofficial, not made by Bitwarden.",
+  "effort": "medium",
+  "verdict": "maybe",
+  "reason": "Cheap and light, but running a password vault means HTTPS, backups and patching are on you.",
+  "run": [
+    "docker pull vaultwarden/server:latest",
+    "docker run --detach --name vaultwarden --env DOMAIN=\"https://vw.domain.tld\" --volume /vw-data/:/data/ --restart unless-stopped --publish 127.0.0.1:8000:80 vaultwarden/server:latest"
+  ],
+  "run_note": "Put an HTTPS reverse proxy in front; the web vault will not work without a secure connection.",
+  "uses": [
+    "security"
+  ]
+}

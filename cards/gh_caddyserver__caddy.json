@@ -1,0 +1,19 @@
+{
+  "id": "gh:caddyserver/caddy",
+  "what": "A web server and reverse proxy that gets and renews HTTPS certificates automatically, configured with a short text file.",
+  "who": "Developers and admins hosting websites or APIs",
+  "business": "Removes manual certificate renewals and shortens server setup compared with older servers.",
+  "technical": "Go, Apache-2.0. Download a single binary from GitHub Releases, or build with Go 1.26+. Ports 80 and 443 may need extra permissions.",
+  "effort": "easy",
+  "verdict": "worth",
+  "reason": "Automatic HTTPS and a simple config save real time; binaries are free and ready to download.",
+  "run": [
+    "git clone \"https://github.com/caddyserver/caddy.git\"",
+    "cd caddy/cmd/caddy/",
+    "go build"
+  ],
+  "run_note": "Needs Go 1.26+. Easier: download a binary from GitHub Releases, then follow the Getting Started guide.",
+  "uses": [
+    "automation"
+  ]
+}

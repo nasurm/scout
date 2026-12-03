@@ -1,0 +1,15 @@
+{
+  "id": "gh:kaomei/stickman-video-director",
+  "what": "An agent skill that turns an idea or script into a stickman explainer video with voiceover, captions and sound effects.",
+  "who": "Faceless YouTube and TikTok creators",
+  "business": "Cuts video-tool subscriptions, but you still pay for your AI agent plan and any image or voice API such as Gemini or ElevenLabs.",
+  "technical": "Skill (Markdown plus helper scripts); needs a coding agent and Node.js. Image and voice tools may cost money. MIT; bundled audio has its own licences.",
+  "effort": "medium",
+  "verdict": "maybe",
+  "reason": "Free skill, but real costs sit in the agent plan and voice or image services; results vary by agent. Check asset licences before monetising.",
+  "run": [],
+  "run_note": "README has no install command: paste the repo link into your agent and ask it to install the skill.",
+  "uses": [
+    "content"
+  ]
+}

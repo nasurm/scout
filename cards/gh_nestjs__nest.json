@@ -1,0 +1,19 @@
+{
+  "id": "gh:nestjs/nest",
+  "what": "A TypeScript framework for building Node.js backend APIs, with modules and dependency injection built in.",
+  "who": "Backend developers building APIs or services",
+  "business": "Gives a team one shared structure for backend code, which helps larger teams keep it maintainable.",
+  "technical": "TypeScript on Node.js with Express, Fastify or node:http. MIT licence. Has a learning curve around decorators and modules.",
+  "effort": "medium",
+  "verdict": "worth",
+  "reason": "Mature, free and gives clear structure for Node backends, at the cost of learning its conventions.",
+  "run": [
+    "npx @nestjs/cli new my-api",
+    "cd my-api",
+    "npm run start:dev"
+  ],
+  "run_note": "Needs Node.js. The app listens on port 3000 by default.",
+  "uses": [
+    "coding"
+  ]
+}

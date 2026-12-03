@@ -1,0 +1,18 @@
+{
+  "id": "gh:m-bain/whisperX",
+  "what": "Transcribes audio with word-level timestamps and labels who is speaking, using Whisper models.",
+  "who": "Developers, researchers and media teams transcribing recordings",
+  "business": "Cuts manual transcript and subtitle work, with speaker labels for meetings and interviews.",
+  "technical": "Python and PyTorch. GPU with CUDA 12.8 recommended (under 8 GB for large-v2); CPU works slowly. Speaker labels need a free Hugging Face token. BSD-2-Clause.",
+  "effort": "medium",
+  "verdict": "maybe",
+  "reason": "Good results, but fast use wants an NVIDIA GPU, and speaker labels need a Hugging Face account and token.",
+  "run": [
+    "pip install whisperx",
+    "whisperx path/to/audio.wav"
+  ],
+  "run_note": "May need ffmpeg. Add --compute_type int8 --device cpu to run without a GPU.",
+  "uses": [
+    "content"
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "id": "hf:inworld/voice-isolator",
+  "what": "Two small models that separate a speaker's voice from background noise, for recordings or live audio.",
+  "who": "Developers cleaning recordings or building voice features.",
+  "business": "Saves manual audio cleanup before publishing or training; it does not pick one speaker or restore damaged audio.",
+  "technical": "64M-parameter offline and 58M realtime models; runs on CPU, CUDA or Apple Metal. Tested on A100-class GPUs and CPU only. Apache-2.0. Created Nov 2026, so young.",
+  "effort": "easy",
+  "verdict": "worth",
+  "reason": "Small, permissively licensed and one pip install, though it is only weeks old and smaller GPUs are untested.",
+  "run": [
+    "pip install inworld-voice-isolation",
+    "curl -LO https://raw.githubusercontent.com/inworld-ai/voice-isolator/main/demo/examples/sample_14.wav",
+    "voice-isolate sample_14.wav sample_14_clean.wav"
+  ],
+  "run_note": "Downloads the model on first use; writes the clean voice and the removed background as two files.",
+  "uses": [
+    "content"
+  ]
+}

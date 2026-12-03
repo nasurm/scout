@@ -1,0 +1,15 @@
+{
+  "id": "gh:poteto/hiring-without-whiteboards",
+  "what": "A community list of companies whose interviews use real work, such as pairing or take-homes, instead of puzzles.",
+  "who": "Engineers job hunting and managers designing interviews.",
+  "business": "Gives hiring managers real examples of practical interviews; entries are self-reported and can be out of date.",
+  "technical": "A Markdown list on GitHub, nothing to run. MIT. Company details are not verified.",
+  "effort": "easy",
+  "verdict": "maybe",
+  "reason": "Useful for ideas, but entries are unchecked and go stale, so verify before relying on one.",
+  "run": [],
+  "run_note": "Nothing to run; read the list on GitHub.",
+  "uses": [
+    "knowledge"
+  ]
+}

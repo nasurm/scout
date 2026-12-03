@@ -1,0 +1,15 @@
+{
+  "id": "gh:hesreallyhim/awesome-claude-code",
+  "what": "A hand-picked list of skills, agents, status lines and tools for Claude Code, as a README to browse.",
+  "who": "Developers who use Claude Code",
+  "business": "Saves search time when looking for Claude Code add-ons, but each linked tool needs its own vetting.",
+  "technical": "Markdown list with nothing to install. Licence is CC BY-NC-ND 4.0: no commercial use, no modified copies.",
+  "effort": "easy",
+  "verdict": "worth",
+  "reason": "A free reading list with no setup. Linked projects are third-party code, so check each before running it.",
+  "run": [],
+  "run_note": "Nothing to run. Read the README on GitHub; the clone and pip steps are for contributors.",
+  "uses": [
+    "coding"
+  ]
+}

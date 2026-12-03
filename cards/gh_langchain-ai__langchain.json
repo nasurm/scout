@@ -1,0 +1,17 @@
+{
+  "id": "gh:langchain-ai/langchain",
+  "what": "Python framework for building apps and agents on top of language models, with ready-made parts for models, tools and data.",
+  "who": "Python developers adding AI features to a product.",
+  "business": "Saves writing glue code for model calls, but real use needs a model provider account and usually paid API keys.",
+  "technical": "Python library, installed with uv. MIT. Quickstart calls an OpenAI model, so it needs a provider API key. There is a separate JS/TS version.",
+  "effort": "medium",
+  "verdict": "maybe",
+  "reason": "Fine for developers, but needs paid model access and a developer to keep up with a fast-changing library.",
+  "run": [
+    "uv add langchain"
+  ],
+  "run_note": "Run inside a uv Python project; set your model provider's API key first.",
+  "uses": [
+    "coding"
+  ]
+}

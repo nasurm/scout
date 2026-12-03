@@ -1,0 +1,18 @@
+{
+  "id": "gh:mem0ai/mem0",
+  "what": "Memory layer for AI assistants: stores facts about users and recalls them in later chats.",
+  "who": "Developers building chatbots or AI agents",
+  "business": "Support bots can remember past tickets and preferences, so customers repeat themselves less.",
+  "technical": "Python or Node SDK. Needs an LLM; defaults to OpenAI gpt-5-mini and OpenAI embeddings, so an API key and usage cost. Apache-2.0.",
+  "effort": "medium",
+  "verdict": "maybe",
+  "reason": "Useful idea, but it needs an LLM provider and you must run and tune a vector store; benchmarks are from its paid platform.",
+  "run": [
+    "pip install mem0ai"
+  ],
+  "run_note": "Needs Python and an LLM key (OpenAI by default). The README has no one-line start.",
+  "uses": [
+    "knowledge",
+    "support"
+  ]
+}

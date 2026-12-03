@@ -1,0 +1,18 @@
+{
+  "id": "gh:DavidHDev/react-bits",
+  "what": "Library of 215+ animated React components and backgrounds that you copy into your own project.",
+  "who": "Frontend developers building React or Next.js sites",
+  "business": "Saves time on animated hero sections and effects. Components are copied in as source, so no runtime dependency.",
+  "technical": "React, JS or TS, CSS or Tailwind. Licence is MIT plus Commons Clause: fine in your products, not for reselling the components. Paid Pro tier exists.",
+  "effort": "easy",
+  "verdict": "worth",
+  "reason": "Free, active and easy to try one component at a time. Check the Commons Clause if you sell UI kits or templates.",
+  "run": [
+    "npx shadcn@latest add @react-bits/SplitText-TS-TW",
+    "npx jsrepo@latest add https://reactbits.dev/r/SplitText-TS-TW"
+  ],
+  "run_note": "Run in an existing React project; each line adds the SplitText component (either tool works). Swap the name for others.",
+  "uses": [
+    "coding"
+  ]
+}

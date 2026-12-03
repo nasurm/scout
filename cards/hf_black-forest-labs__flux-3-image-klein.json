@@ -1,0 +1,15 @@
+{
+  "id": "hf:black-forest-labs/flux-3-image-klein",
+  "what": "A 5.5B-parameter image generation and editing model from Black Forest Labs, loaded with the diffusers library.",
+  "who": "Developers adding image generation or editing to apps",
+  "business": "Gives apps image editing on a single GPU, but the licence may restrict commercial use.",
+  "technical": "5.5B parameters, about 11 GB of weights in BF16 plus a text encoder. Gated: needs a Hugging Face login and licence acceptance. FLUX Kommunity License.",
+  "effort": "medium",
+  "verdict": "maybe",
+  "reason": "Model card is gated so terms could not be read. Read the FLUX Kommunity License before any commercial use.",
+  "run": [],
+  "run_note": "Gated repo: accept the licence on Hugging Face first. The model card shows the loading code; I could not read it.",
+  "uses": [
+    "content"
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "id": "hf:google/embeddinggemma-2",
+  "what": "A 740M-parameter embedding model that maps text, images, audio and video into one vector space for search and retrieval.",
+  "who": "Developers building search, RAG or similarity features",
+  "business": "Runs on your own machine, so no per-call embedding fees and your documents stay in-house.",
+  "technical": "Young (Sept 2026). 740M parameters; vision and audio encoders can be left unloaded to save memory. sentence-transformers. Apache-2.0, not gated.",
+  "effort": "easy",
+  "verdict": "worth",
+  "reason": "Small, openly licensed and loads with one pip package; check retrieval quality on your own documents before committing.",
+  "run": [
+    "pip install -U sentence-transformers transformers",
+    "from sentence_transformers import SentenceTransformer",
+    "model = SentenceTransformer(\"google/embeddinggemma-2\")",
+    "query_emb = model.encode(\"What causes the northern lights?\", prompt_name=\"SearchQuery\")"
+  ],
+  "run_note": "The last three lines are Python; use prompt_name=\"Document\" for the texts you search over.",
+  "uses": [
+    "knowledge"
+  ]
+}

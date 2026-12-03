@@ -1,0 +1,18 @@
+{
+  "id": "gh:coollabsio/coolify",
+  "what": "Installs on your own Linux server and lets you deploy apps, databases and services from a web dashboard, like Heroku or Vercel.",
+  "who": "Developers and small teams renting their own servers",
+  "business": "Replaces monthly hosting-platform fees with a server you pay for directly, but you now own uptime, updates and backups.",
+  "technical": "PHP app run via Docker on a Linux server over SSH. Apache-2.0. Installer is a curl-to-bash script; read it first.",
+  "effort": "medium",
+  "verdict": "maybe",
+  "reason": "Saves hosting fees, but a server you must patch and back up is the cost; fine if you already run servers.",
+  "run": [
+    "curl -fsSL https://cdn.coollabs.io/coolify/install.sh | bash"
+  ],
+  "run_note": "Needs a supported Linux server; the README links requirements and the script to review.",
+  "uses": [
+    "automation",
+    "coding"
+  ]
+}

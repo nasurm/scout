@@ -1,0 +1,17 @@
+{
+  "id": "gh:langchain-ai/langgraph",
+  "what": "Python library for building AI agents as step-by-step graphs that keep state, can pause for a human and resume after failures.",
+  "who": "Developers building multi-step AI agents",
+  "business": "Gives developers ready-made state, retry and approval handling for long-running agent flows, instead of hand-coding it.",
+  "technical": "Python library, MIT. Needs your own LLM provider key to do anything useful. LangSmith monitoring and hosting are separate paid products.",
+  "effort": "medium",
+  "verdict": "worth",
+  "reason": "Free, widely used and easy to install, but it is a developer toolkit, not a finished agent.",
+  "run": [
+    "pip install -U langgraph"
+  ],
+  "run_note": "Library only. The README points to docs for a quickstart.",
+  "uses": [
+    "automation"
+  ]
+}

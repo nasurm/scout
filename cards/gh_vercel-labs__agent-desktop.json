@@ -1,0 +1,19 @@
+{
+  "id": "gh:vercel-labs/agent-desktop",
+  "what": "Command-line tool that lets an AI agent read and click through desktop apps using the operating system's accessibility tree, on macOS, Windows and Linux.",
+  "who": "Developers building agents that operate desktop apps.",
+  "business": "Lets an agent drive apps that have no API, but it can see anything on screen, including private data.",
+  "technical": "Rust CLI and C library, installed via npm. No model inside; you bring your own agent. Apache-2.0. README warns snapshots can hold private content.",
+  "effort": "medium",
+  "verdict": "maybe",
+  "reason": "Clear idea, but you must supply and supervise the agent, and it can read private desktop content.",
+  "run": [
+    "npm install -g agent-desktop",
+    "agent-desktop status",
+    "agent-desktop snapshot --app Finder -i"
+  ],
+  "run_note": "On macOS it needs the Accessibility permission (agent-desktop permissions --guide).",
+  "uses": [
+    "automation"
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "id": "hfd:google/physical-engineerings-last-exam",
+  "what": "A benchmark of long engineering tasks (drawings, calculations, CAD) for testing AI agents; this release is the dev set.",
+  "who": "AI researchers evaluating agents",
+  "business": "Helps judge whether an AI agent can handle engineering work before you rely on it.",
+  "technical": "Under 1,000 rows, Parquet. Gated: needs a Hugging Face account and access approval. CC-BY-4.0. Tasks assume an agent harness with tools.",
+  "effort": "medium",
+  "verdict": "maybe",
+  "reason": "Useful only if you evaluate agents; access is gated and tasks need an agent setup, not just a download.",
+  "run": [
+    "pip install -U huggingface_hub",
+    "hf download google/physical-engineerings-last-exam --repo-type dataset --local-dir physical-engineerings-last-exam"
+  ],
+  "run_note": "Log in to Hugging Face and accept the access terms first, or the download is refused.",
+  "uses": [
+    "data"
+  ]
+}

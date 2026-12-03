@@ -1,0 +1,15 @@
+{
+  "id": "gh:TheAlgorithms/Python",
+  "what": "A big collection of common algorithms written in plain Python for learning.",
+  "who": "Students and developers learning algorithms",
+  "business": "Little direct business value; useful as a study and training reference only.",
+  "technical": "Plain Python files, MIT licence. The README says they are for learning and may be slower than the standard library.",
+  "effort": "easy",
+  "verdict": "maybe",
+  "reason": "Good to read and study, but not meant for production use, so it helps teaching more than shipping.",
+  "run": [],
+  "run_note": "Nothing to install: clone the repo and read the files; see DIRECTORY.md for an index.",
+  "uses": [
+    "coding"
+  ]
+}

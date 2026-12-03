@@ -1,0 +1,20 @@
+{
+  "id": "gh:reactive-resume/reactive-resume",
+  "what": "A free resume and cover letter builder with live preview and PDF, Word and JSON export, hosted or self-hosted.",
+  "who": "Job seekers, or HR teams who want to host it themselves.",
+  "business": "Gives staff a free resume builder without third-party tracking; self-hosting means running a database and storage.",
+  "technical": "TypeScript app with PostgreSQL, Redis and SeaweedFS via Docker Compose. Needs two secrets in .env. MIT. Optional AI uses your own provider.",
+  "effort": "medium",
+  "verdict": "maybe",
+  "reason": "Polished and free, but self-hosting means running four containers for a small gain when a hosted app already exists.",
+  "run": [
+    "git clone --depth=1 https://github.com/reactive-resume/reactive-resume.git reactive-resume",
+    "cd reactive-resume",
+    "cp .env.example .env",
+    "docker compose up -d --build"
+  ],
+  "run_note": "Set AUTH_SECRET and ENCRYPTION_SECRET in .env first (openssl rand -hex 32 each); opens at http://localhost:3000.",
+  "uses": [
+    "content"
+  ]
+}

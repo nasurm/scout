@@ -1,0 +1,17 @@
+{
+  "id": "gh:unslothai/unsloth",
+  "what": "Desktop app to run, fine-tune and train open language, image and audio models on your own machine.",
+  "who": "AI engineers and tinkerers with a capable GPU",
+  "business": "Can cut cloud GPU bills for fine-tuning, if you already own suitable hardware.",
+  "technical": "Windows, macOS or Linux; NVIDIA, AMD, Intel GPUs or CPU. Core Apache-2.0; Studio UI parts are AGPL-3.0 (copyleft).",
+  "effort": "medium",
+  "verdict": "maybe",
+  "reason": "Handy for local model work, but useful speed needs a good GPU, and the AGPL parts matter if you ship it.",
+  "run": [
+    "curl -fsSL https://unsloth.ai/install.sh | sh"
+  ],
+  "run_note": "macOS, Linux or WSL. Runs a script from the web; Windows uses irm ... | iex or winget.",
+  "uses": [
+    "coding"
+  ]
+}

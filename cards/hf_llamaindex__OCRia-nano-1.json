@@ -1,0 +1,19 @@
+{
+  "id": "hf:llamaindex/OCRia-nano-1",
+  "what": "Small 8.1M-parameter OCR and table-layout models that run on CPU inside LiteParse, turning scans and PDFs into Markdown.",
+  "who": "Developers parsing scanned documents for search or RAG",
+  "business": "Reads scanned PDFs locally with no cloud OCR fees. Commercial use is free only below $2M revenue and funding.",
+  "technical": "ONNX models used through LiteParse (pip, npm or cargo), 60-75 MB download. Not a standalone model. Custom licence, not Apache. Young (Nov 2026).",
+  "effort": "easy",
+  "verdict": "maybe",
+  "reason": "Light and CPU-only, but the licence limits larger companies and competing parsing services. Check terms first.",
+  "run": [
+    "pip install liteparse",
+    "lit models pull ocria-nano",
+    "lit parse scan.pdf --format markdown"
+  ],
+  "run_note": "Replace scan.pdf with your file. Needs LiteParse; the model files are not run on their own.",
+  "uses": [
+    "data"
+  ]
+}

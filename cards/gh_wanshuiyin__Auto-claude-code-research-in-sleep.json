@@ -1,0 +1,21 @@
+{
+  "id": "gh:wanshuiyin/Auto-claude-code-research-in-sleep",
+  "what": "A set of agent skills that run research loops in Claude Code: find ideas, run experiments, review and rewrite papers.",
+  "who": "ML researchers using Claude Code.",
+  "business": "Can run review and rewrite cycles overnight, but long unattended agent runs use many tokens and need checking.",
+  "technical": "Markdown skills plus Python helper scripts. MIT. Reviews call GPT through Codex CLI, so a ChatGPT login is needed.",
+  "effort": "medium",
+  "verdict": "maybe",
+  "reason": "Rich workflow, but needs two AI accounts and heavy token use, and drafts still need human checking.",
+  "run": [
+    "git clone https://github.com/wanshuiyin/Auto-claude-code-research-in-sleep.git",
+    "bash Auto-claude-code-research-in-sleep/tools/install_aris.sh ~/your-project",
+    "npm install -g @openai/codex && codex login",
+    "claude"
+  ],
+  "run_note": "Replace ~/your-project with your folder. Reviewer link: README's claude mcp add codex step.",
+  "uses": [
+    "coding",
+    "automation"
+  ]
+}

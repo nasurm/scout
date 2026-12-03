@@ -1,0 +1,15 @@
+{
+  "id": "gh:chatwoot/chatwoot",
+  "what": "Self-hosted customer support inbox: live chat, email and social channels in one place, with a help centre and an AI agent.",
+  "who": "Support teams that want to own their customer data",
+  "business": "Can replace a paid help desk like Intercom or Zendesk, but you run the servers and updates.",
+  "technical": "Ruby on Rails with PostgreSQL and Redis. MIT, except an enterprise/ folder under a separate licence.",
+  "effort": "medium",
+  "verdict": "maybe",
+  "reason": "Mature and free to self-host, but you maintain the stack and set up each channel; the hosted plan costs money.",
+  "run": [],
+  "run_note": "README has no install steps; see the docs at chatwoot.com/help-center. One-click Heroku and DigitalOcean deploys are linked.",
+  "uses": [
+    "support"
+  ]
+}

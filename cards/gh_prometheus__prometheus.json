@@ -1,0 +1,17 @@
+{
+  "id": "gh:prometheus/prometheus",
+  "what": "A monitoring system that collects numbers from your servers and apps, stores them over time and sends alerts.",
+  "who": "DevOps engineers and sysadmins",
+  "business": "Shows outages and slowdowns early, but needs targets, alert rules and storage planned and maintained.",
+  "technical": "Go, Apache-2.0. Runs from a binary or Docker image. Pull-based; apps need exporters or metrics endpoints. Needs disk for data.",
+  "effort": "medium",
+  "verdict": "worth",
+  "reason": "Free, mature standard for metrics; setup takes work but the benefit is clear for anyone running servers.",
+  "run": [
+    "docker run --name prometheus -d -p 127.0.0.1:9090:9090 prom/prometheus"
+  ],
+  "run_note": "Opens at http://localhost:9090. Add a config file listing what to scrape.",
+  "uses": [
+    "data"
+  ]
+}

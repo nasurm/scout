@@ -1,0 +1,18 @@
+{
+  "id": "gh:lexmount/moli",
+  "what": "Headless browser written in Rust for AI agents, to fetch pages as Markdown, search and run browser automation.",
+  "who": "Engineers building web-fetching or browser agents.",
+  "business": "Uses far less memory than Chrome in the project's own tests, but fewer pages work.",
+  "technical": "Rust binary, prebuilt installers for Linux, macOS, Windows. Apache-2.0. No pixel-exact rendering; no WebGL or media playback. About 4 months old.",
+  "effort": "medium",
+  "verdict": "maybe",
+  "reason": "Its own benchmark shows 81.9% task success against Chrome's 99.8%, so test your sites first.",
+  "run": [
+    "curl --proto '=https' --tlsv1.2 -fsSL https://github.com/lexmount/moli/releases/latest/download/moli-installer.sh | sh",
+    "moli fetch --dump markdown --wait done https://example.com"
+  ],
+  "run_note": "Windows: use the PowerShell installer in the README. moli serve starts an automation server.",
+  "uses": [
+    "automation"
+  ]
+}

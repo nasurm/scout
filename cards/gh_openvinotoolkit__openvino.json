@@ -1,0 +1,17 @@
+{
+  "id": "gh:openvinotoolkit/openvino",
+  "what": "Intel's toolkit for converting and running trained AI models fast on CPUs, GPUs and NPUs.",
+  "who": "ML engineers deploying models",
+  "business": "Can cut inference hardware costs by running models on existing Intel machines.",
+  "technical": "C++ core with Python package; Apache-2.0. Works best on Intel hardware. Mature since 2018 and updated daily.",
+  "effort": "medium",
+  "verdict": "worth",
+  "reason": "Free, mature, easy to install, and useful if you serve models on CPUs or Intel hardware.",
+  "run": [
+    "pip install -U openvino"
+  ],
+  "run_note": "Needs Python; README shows a verify step afterward.",
+  "uses": [
+    "coding"
+  ]
+}

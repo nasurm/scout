@@ -1,0 +1,20 @@
+{
+  "id": "gh:browser-use/browser-use",
+  "what": "A Python library where an AI model drives a real Chrome browser to finish tasks you describe in plain words.",
+  "who": "Developers automating web tasks or data entry",
+  "business": "Can replace manual browser chores, but each run pays for model use and, by default, a cloud browser.",
+  "technical": "Python 3.11+. Default setup needs a Browser Use Cloud API key (paid usage). Telemetry on by default. 1.0 broke 0.x APIs; pin the version. MIT.",
+  "effort": "medium",
+  "verdict": "maybe",
+  "reason": "Strong adoption, but the default path needs an account and paid usage; local Chromium with your own model works. Pin the version.",
+  "run": [
+    "uv init --python 3.12 my-agent && cd my-agent",
+    "uv add 'browser-use==1.0.11'",
+    "uv run browser-use login"
+  ],
+  "run_note": "Sign-in creates a Browser Use key; set ANONYMIZED_TELEMETRY=false to opt out of stats.",
+  "uses": [
+    "automation",
+    "data"
+  ]
+}

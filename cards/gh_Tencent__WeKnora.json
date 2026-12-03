@@ -1,0 +1,22 @@
+{
+  "id": "gh:Tencent/WeKnora",
+  "what": "A self-hosted platform that answers questions from your documents with citations, plus agents that can use tools and web search.",
+  "who": "Teams building an internal knowledge assistant.",
+  "business": "Puts company documents behind one searchable chat; needs an LLM and embedding model, hosted or local, which adds cost.",
+  "technical": "Go with Docker Compose, several services. MIT. Needs a configured LLM (API key or local Ollama). Release notes list breaking changes.",
+  "effort": "medium",
+  "verdict": "maybe",
+  "reason": "Broad and active, but a multi-service Docker stack with model setup and frequent upgrade notes; plan for ongoing care.",
+  "run": [
+    "git clone https://github.com/Tencent/WeKnora.git",
+    "cd WeKnora",
+    "cp .env.example .env",
+    "docker compose pull",
+    "docker compose up -d"
+  ],
+  "run_note": "Needs Docker. Opens at http://localhost; add your model keys in .env first.",
+  "uses": [
+    "knowledge",
+    "support"
+  ]
+}

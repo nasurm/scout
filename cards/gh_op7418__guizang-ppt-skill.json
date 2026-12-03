@@ -1,0 +1,17 @@
+{
+  "id": "gh:op7418/guizang-ppt-skill",
+  "what": "An agent skill that makes single-file HTML slide decks, slide images and covers in two design styles.",
+  "who": "Presenters and marketers who use Claude Code or Codex.",
+  "business": "Saves slide design time, but the AGPL licence is copyleft and the skill's docs are mainly in Chinese.",
+  "technical": "Markdown skill plus assets, not a package. Needs Node.js for the installer and an agent like Claude Code. AGPL-3.0 (copyleft).",
+  "effort": "easy",
+  "verdict": "maybe",
+  "reason": "Handy for quick decks, but AGPL licensing needs a check before commercial use and it depends on an AI agent.",
+  "run": [
+    "npx skills add https://github.com/op7418/guizang-ppt-skill --skill guizang-ppt-skill"
+  ],
+  "run_note": "Then ask your agent for a deck; an English README exists.",
+  "uses": [
+    "content"
+  ]
+}

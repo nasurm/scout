@@ -1,0 +1,19 @@
+{
+  "id": "gh:HKUDS/nanobot",
+  "what": "Self-hosted personal AI agent with a browser interface and terminal interface, which can also connect to chat apps such as Telegram.",
+  "who": "Developers and small teams wanting their own AI assistant",
+  "business": "Gives a team a private assistant that can read and write files, instead of using a hosted bot. You still pay your AI provider.",
+  "technical": "Python 3.11+. Needs an account or API key with an AI model provider (or a local model). MIT. Agent can access files you grant it.",
+  "effort": "medium",
+  "verdict": "maybe",
+  "reason": "Active and easy to install, but it needs a model provider and file access. Start with a restricted practice folder.",
+  "run": [
+    "curl -fsSL https://raw.githubusercontent.com/HKUDS/nanobot/main/scripts/install.sh | sh",
+    "nanobot webui"
+  ],
+  "run_note": "Add a provider key under Settings > Models. Windows has a PowerShell installer instead.",
+  "uses": [
+    "automation",
+    "support"
+  ]
+}

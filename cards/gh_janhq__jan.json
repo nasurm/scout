@@ -1,0 +1,16 @@
+{
+  "id": "gh:janhq/jan",
+  "what": "Desktop chat app that downloads and runs open language models on your computer, and can also connect to cloud models.",
+  "who": "Anyone wanting private local AI chat, from developers to office staff",
+  "business": "Keeps chats on your machine and avoids subscriptions for local use; speed depends on your hardware.",
+  "technical": "Tauri desktop app (Rust and TypeScript) for Windows, macOS, Linux. Apache-2.0. Local models need enough RAM or GPU memory for the size you pick.",
+  "effort": "easy",
+  "verdict": "worth",
+  "reason": "Free installer, no account needed, and local models are optional; bigger models need a stronger machine.",
+  "run": [],
+  "run_note": "Download the installer for your system from jan.ai or the README's links (Microsoft Store and Flathub also listed).",
+  "uses": [
+    "knowledge",
+    "coding"
+  ]
+}

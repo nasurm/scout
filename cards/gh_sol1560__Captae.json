@@ -1,0 +1,16 @@
+{
+  "id": "gh:sol1560/Captae",
+  "what": "A desktop app that downloads online videos to a searchable local library, and lets AI assistants use it through MCP.",
+  "who": "Editors, researchers and power users saving video.",
+  "business": "Saves time collecting and transcribing footage; downloading others' videos can breach site terms or copyright.",
+  "technical": "Rust and Tauri desktop app for Windows, macOS, Linux. AGPL-3.0. Installers unsigned. Speech-to-text adds a 480 MB model. Young, created last week.",
+  "effort": "medium",
+  "verdict": "maybe",
+  "reason": "Interesting local tool, but a week old, unsigned installers and legal exposure from the downloading itself.",
+  "run": [],
+  "run_note": "Install from the Releases page; the README has no install commands, only developer steps.",
+  "uses": [
+    "content",
+    "data"
+  ]
+}

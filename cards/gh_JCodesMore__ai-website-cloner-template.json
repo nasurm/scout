@@ -1,0 +1,20 @@
+{
+  "id": "gh:JCodesMore/ai-website-cloner-template",
+  "what": "A Next.js project template with an agent skill that rebuilds an existing website as editable code from its URL.",
+  "who": "Web developers using Claude Code, Codex or Cursor.",
+  "business": "Can rebuild your own old site on a modern stack; copying other people's sites risks legal and brand problems.",
+  "technical": "MIT. Next.js 16, Node 24+ or Docker, plus an AI coding agent with browser access; the README recommends Claude Code with Opus.",
+  "effort": "medium",
+  "verdict": "maybe",
+  "reason": "Useful for migrating a site you own, but it needs a paid coding agent and results depend on the agent's output.",
+  "run": [
+    "git clone https://github.com/JCodesMore/ai-website-cloner-template.git",
+    "cd ai-website-cloner-template",
+    "docker compose up dev --build"
+  ],
+  "run_note": "Dev mode opens on port 3001. Then run /clone-website with a URL in your agent.",
+  "uses": [
+    "coding",
+    "content"
+  ]
+}

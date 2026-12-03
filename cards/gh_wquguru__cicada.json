@@ -1,0 +1,16 @@
+{
+  "id": "gh:wquguru/cicada",
+  "what": "App that shows live translated subtitles and meeting notes for calls and streams, and can speak your translation into a call.",
+  "who": "Remote teams on multilingual calls",
+  "business": "Cuts language barriers and note-taking; audio recognition runs on device on Apple silicon Macs.",
+  "technical": "Mac, Windows, Linux, Android, iOS. Windows, Linux, Android, Intel Mac need a paid AI key (Ling). Apache-2.0. Created Nov 2026.",
+  "effort": "medium",
+  "verdict": "maybe",
+  "reason": "Handy on Apple silicon Macs without a key; other platforms need a paid AI service key and the app is only a month old.",
+  "run": [],
+  "run_note": "Download installers from the Releases page; the README gives no install command.",
+  "uses": [
+    "support",
+    "content"
+  ]
+}

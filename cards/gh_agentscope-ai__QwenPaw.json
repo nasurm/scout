@@ -1,0 +1,20 @@
+{
+  "id": "gh:agentscope-ai/QwenPaw",
+  "what": "A self-hosted personal AI assistant with memory, skills and plugins that can also answer in chat apps like Discord, Telegram and DingTalk.",
+  "who": "Developers who want a self-hosted assistant instead of a hosted one",
+  "business": "Keeps assistant data on your machine; cloud models still cost API fees, and local models need your own hardware.",
+  "technical": "Python 3.11 to 3.13. Cloud models need a provider API key; local models or Ollama need none. init --defaults accepts anonymous telemetry. Apache-2.0.",
+  "effort": "medium",
+  "verdict": "maybe",
+  "reason": "Active, but a broad fast-moving product with many parts to secure and keep updated, plus telemetry accepted by default on --defaults.",
+  "run": [
+    "pip install qwenpaw",
+    "qwenpaw init --defaults",
+    "qwenpaw app"
+  ],
+  "run_note": "Opens at http://127.0.0.1:8088/ to pick a model; run qwenpaw init without --defaults to decline telemetry.",
+  "uses": [
+    "automation",
+    "support"
+  ]
+}

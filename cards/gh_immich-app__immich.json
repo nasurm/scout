@@ -1,0 +1,15 @@
+{
+  "id": "gh:immich-app/immich",
+  "what": "Self-hosted photo and video backup with mobile apps, search by faces and objects, shared albums and multiple users.",
+  "who": "Teams or families wanting private photo storage",
+  "business": "Replaces paid photo-cloud storage with your own server. You take on running it, upgrades and backups.",
+  "technical": "AGPL-3.0 (copyleft). Runs as a Docker stack on your own server; face search uses machine learning, so plan CPU and RAM and disk.",
+  "effort": "medium",
+  "verdict": "maybe",
+  "reason": "Strong tool, but you must run a server and keep your own backups; the README itself warns to keep a 3-2-1 backup.",
+  "run": [],
+  "run_note": "The README has no install commands; follow the install guide at docs.immich.app (Docker Compose).",
+  "uses": [
+    "content"
+  ]
+}

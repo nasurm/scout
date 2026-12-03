@@ -1,0 +1,16 @@
+{
+  "id": "gh:lucide-icons/lucide",
+  "what": "A set of consistent open-source vector icons with packages for JavaScript, React, Vue, Svelte and more.",
+  "who": "Frontend developers and designers",
+  "business": "Free icon set, so no stock-icon licence fees.",
+  "technical": "ISC licence (permissive). Install the npm package for your framework, such as lucide-react. Packages are versioned independently.",
+  "effort": "easy",
+  "verdict": "worth",
+  "reason": "Free, permissive and widely used; adding it is one package install.",
+  "run": [],
+  "run_note": "README lists npm packages (lucide, lucide-react and others) but gives no install command; see lucide.dev docs.",
+  "uses": [
+    "coding",
+    "content"
+  ]
+}

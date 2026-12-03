@@ -1,0 +1,17 @@
+{
+  "id": "gh:dockur/windows",
+  "what": "Docker container that downloads and runs a Windows virtual machine, viewable in your browser on port 8006.",
+  "who": "Developers and IT staff who need a Windows machine for testing",
+  "business": "Gives you a disposable Windows VM without buying hardware. Windows itself is a separate Microsoft product, so check licensing.",
+  "technical": "Shell and Docker. Needs KVM: a Linux host or Docker Desktop on Windows 11 with nested virtualization. 2 GB RAM minimum, 64 GB disk, MIT.",
+  "effort": "medium",
+  "verdict": "maybe",
+  "reason": "Handy for testing if your host supports KVM, but it downloads a full Windows image and has licensing questions.",
+  "run": [
+    "docker run -it --rm --name windows -e \"VERSION=11\" -p 8006:8006 --device=/dev/kvm --device=/dev/net/tun --cap-add NET_ADMIN -v \"${PWD:-.}/windows:/storage\" --stop-timeout 120 docker.io/dockurr/windows"
+  ],
+  "run_note": "Opens at localhost:8006. Windows 11 Pro download is about 8 GB; Mac and Windows 10 hosts are not supported.",
+  "uses": [
+    "coding"
+  ]
+}

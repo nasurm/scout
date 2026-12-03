@@ -1,0 +1,15 @@
+{
+  "id": "gh:cli/cli",
+  "what": "GitHub's official command-line tool (gh) for pull requests, issues and workflow runs.",
+  "who": "Developers using GitHub",
+  "business": "Saves trips to the browser for common GitHub tasks and helps script them.",
+  "technical": "Go binary, MIT licence. Needs a GitHub account and sign-in. Installers for Mac, Linux and Windows.",
+  "effort": "easy",
+  "verdict": "worth",
+  "reason": "Official, free tool with package-manager installs; only useful if your team works on GitHub.",
+  "run": [],
+  "run_note": "Install with Homebrew, WinGet or a Linux package; see the README links. Then run gh auth login.",
+  "uses": [
+    "coding"
+  ]
+}

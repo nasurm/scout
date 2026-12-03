@@ -1,0 +1,17 @@
+{
+  "id": "gh:marktext/marktext",
+  "what": "A desktop Markdown editor with live preview in the same window, for Windows, macOS and Linux.",
+  "who": "Writers and developers who write documentation in Markdown",
+  "business": "Free editor for notes and docs. No account or subscription.",
+  "technical": "MIT. Electron desktop app. Windows 10/11 or macOS 13+. Install by installer download or a package manager.",
+  "effort": "easy",
+  "verdict": "worth",
+  "reason": "Free MIT editor with simple installers; low cost to try and replace.",
+  "run": [
+    "brew install --cask mark-text"
+  ],
+  "run_note": "macOS via Homebrew. Windows: winget install marktext, or download the installer.",
+  "uses": [
+    "content"
+  ]
+}

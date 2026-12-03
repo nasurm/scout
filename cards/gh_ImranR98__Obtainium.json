@@ -1,0 +1,15 @@
+{
+  "id": "gh:ImranR98/Obtainium",
+  "what": "Android app that installs and updates apps straight from their release pages (GitHub, GitLab, F-Droid and others) and notifies you of new versions.",
+  "who": "Android users who side-load apps",
+  "business": "Skips app-store gatekeeping for apps you choose, but scraping-based sources can break and you vet each app yourself.",
+  "technical": "Flutter (Dart) app for Android only. GPL-3.0 (copyleft). Install the APK from GitHub Releases, IzzyOnDroid or F-Droid.",
+  "effort": "easy",
+  "verdict": "maybe",
+  "reason": "Handy for hobbyists; for a team fleet, side-loading and scraping-based sources add risk you must manage.",
+  "run": [],
+  "run_note": "Download the APK from the README's Releases, IzzyOnDroid or F-Droid links on an Android phone.",
+  "uses": [
+    "automation"
+  ]
+}

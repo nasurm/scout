@@ -1,0 +1,20 @@
+{
+  "id": "gh:beautifulrem/tdl-next",
+  "what": "A command-line and terminal tool, written in Rust, for downloading, uploading and exporting Telegram files with resumable transfers.",
+  "who": "Power users and admins who move large files in Telegram",
+  "business": "Makes bulk Telegram media backups and exports scriptable and restartable, saving manual work.",
+  "technical": "Rust single binary or npm install. Needs a Telegram login. AGPL-3.0, a copyleft licence. Young, created November 2026.",
+  "effort": "medium",
+  "verdict": "maybe",
+  "reason": "Does a clear job, but it is under a month old, AGPL, and works through your own Telegram account.",
+  "run": [
+    "curl -fsSL https://raw.githubusercontent.com/beautifulrem/tdl-next/main/scripts/install.sh | sh",
+    "tdln login -T desktop",
+    "tdln dl -u https://t.me/telegram/458 -d ./downloads --group"
+  ],
+  "run_note": "macOS and Linux. You sign in to Telegram first; Windows and npm installs are in the README.",
+  "uses": [
+    "data",
+    "content"
+  ]
+}

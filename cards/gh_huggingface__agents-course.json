@@ -1,0 +1,15 @@
+{
+  "id": "gh:huggingface/agents-course",
+  "what": "Free online course, with source files here, on building AI agents using smolagents, LlamaIndex and LangGraph.",
+  "who": "Developers learning to build LLM agents",
+  "business": "Builds in-house agent skills at no cost; your time is the main spend.",
+  "technical": "Course text in MDX, read at hf.co/learn/agents-course. Exercises use Python and Hugging Face services. Apache 2.0.",
+  "effort": "easy",
+  "verdict": "worth",
+  "reason": "Free, practical and current. Some exercises need a Hugging Face account and may call hosted models.",
+  "run": [],
+  "run_note": "Nothing to install; read it at hf.co/learn/agents-course (free sign-up).",
+  "uses": [
+    "coding"
+  ]
+}

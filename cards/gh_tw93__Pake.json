@@ -1,0 +1,18 @@
+{
+  "id": "gh:tw93/Pake",
+  "what": "A command-line tool that packages any website into a small desktop app for Windows, macOS or Linux.",
+  "who": "Developers making desktop shortcuts for web apps.",
+  "business": "Gives staff a dedicated app window for an internal web tool; saves little time and does not add offline use.",
+  "technical": "Node and pnpm; first build installs Rust and Tauri tooling. GPL-3.0 for the tool; apps you build stay yours.",
+  "effort": "easy",
+  "verdict": "maybe",
+  "reason": "Works as described, but the first build is slow and heavy, and the gain over a browser shortcut is small.",
+  "run": [
+    "pnpm install -g pake-cli",
+    "pake https://github.com --name GitHub"
+  ],
+  "run_note": "First build sets up the environment and takes a while. Needs Node 22.12 or newer.",
+  "uses": [
+    "automation"
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "id": "hf:kyutai/pocket-tts",
+  "what": "Text-to-speech model that reads text aloud in English, French, German, Portuguese, Italian and Spanish.",
+  "who": "Developers adding voice output to an app.",
+  "business": "Free voices with no per-call API bill, but you host it and must follow the terms you accept.",
+  "technical": "Safetensors weights, CC-BY-4.0. Gated: needs a Hugging Face account and accepting terms that ban voice cloning without consent. Run via the pocket-tts library.",
+  "effort": "medium",
+  "verdict": "maybe",
+  "reason": "Free to use, but the card is behind a login gate and I could not read its setup steps.",
+  "run": [],
+  "run_note": "Log in to Hugging Face, accept the terms, then follow the model card for the code.",
+  "uses": [
+    "content"
+  ]
+}

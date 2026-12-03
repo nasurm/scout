@@ -1,0 +1,18 @@
+{
+  "id": "gh:herdrdev/herdr",
+  "what": "Terminal multiplexer that keeps coding agents like Claude Code and Codex running in the background and shows which one is stuck.",
+  "who": "Developers running several AI coding agents",
+  "business": "Agent sessions survive closed laptops and dropped SSH links, so long runs are not lost and you spot blocked agents sooner.",
+  "technical": "Single Rust binary, Apache-2.0. Windows install is marked beta. Created March 2026.",
+  "effort": "easy",
+  "verdict": "worth",
+  "reason": "Small install, clear fix for lost agent sessions; only useful if you already run agents in terminals.",
+  "run": [
+    "curl -fsSL https://herdr.dev/install.sh | sh",
+    "herdr"
+  ],
+  "run_note": "Mac or Linux. Ctrl+B then Q detaches; run herdr again to reattach.",
+  "uses": [
+    "coding"
+  ]
+}

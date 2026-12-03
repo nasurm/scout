@@ -1,0 +1,20 @@
+{
+  "id": "gh:Mintplex-Labs/anything-llm",
+  "what": "A chat app that answers questions about your own documents, with agents and a choice of local or hosted AI models.",
+  "who": "Teams wanting a self-hosted document chat tool",
+  "business": "Keeps documents on your own machine or server; cost depends on the model you pick.",
+  "technical": "Node.js app; Docker or desktop app. MIT. Sends anonymous usage telemetry by default (opt out with DISABLE_TELEMETRY). Needs a model: local hardware or an API key.",
+  "effort": "medium",
+  "verdict": "maybe",
+  "reason": "Useful and active, but telemetry is on by default and you must supply a model, local or paid API.",
+  "run": [
+    "export STORAGE_LOCATION=$HOME/anythingllm",
+    "mkdir -p $STORAGE_LOCATION",
+    "touch \"$STORAGE_LOCATION/.env\"",
+    "docker run -d --rm -p 3001:3001 --cap-add SYS_ADMIN -v ${STORAGE_LOCATION}:/app/server/storage -v ${STORAGE_LOCATION}/.env:/app/server/.env -e STORAGE_DIR=\"/app/server/storage\" mintplexlabs/anythingllm"
+  ],
+  "run_note": "Needs Docker (from its Docker guide); opens at http://localhost:3001. A desktop app also exists.",
+  "uses": [
+    "knowledge"
+  ]
+}

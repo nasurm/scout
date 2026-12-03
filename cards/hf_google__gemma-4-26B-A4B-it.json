@@ -1,0 +1,17 @@
+{
+  "id": "hf:google/gemma-4-26B-A4B-it",
+  "what": "Google's instruction-tuned Gemma 4 model with 25.2B parameters (3.8B active per token) that reads text and images and writes text.",
+  "who": "AI engineers running a model on their own GPU servers",
+  "business": "Keeps prompts and images on your own hardware instead of a paid API, but needs a large GPU and engineering time.",
+  "technical": "Transformers with torch; weights alone are likely 50 GB or more at full precision (our estimate), so plan a big GPU or quantisation. Apache-2.0.",
+  "effort": "hard",
+  "verdict": "maybe",
+  "reason": "Open weights with a clear licence, but the hardware bill makes it a fit only for teams that already run GPUs.",
+  "run": [
+    "pip install -U transformers torch accelerate"
+  ],
+  "run_note": "The model card has the Python code to load and prompt it.",
+  "uses": [
+    "coding"
+  ]
+}

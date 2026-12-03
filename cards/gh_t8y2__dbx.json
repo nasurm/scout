@@ -1,0 +1,17 @@
+{
+  "id": "gh:t8y2/dbx",
+  "what": "A small desktop and web client for browsing and querying 100+ kinds of databases, with an optional AI assistant and MCP server.",
+  "who": "Developers and data teams working with several databases",
+  "business": "One light tool replaces several database clients, so less switching and fewer installs.",
+  "technical": "Rust desktop app (about 25 MB), Docker web version, CLI. Apache-2.0. AI assistant needs your own model API key. Under 8 months old.",
+  "effort": "easy",
+  "verdict": "worth",
+  "reason": "Easy install on Mac, Windows and Linux; AI features are optional and database passwords stay local.",
+  "run": [
+    "brew install --cask dbx"
+  ],
+  "run_note": "macOS install; Windows uses winget install t8y2.dbx. Opens as a desktop app.",
+  "uses": [
+    "data"
+  ]
+}

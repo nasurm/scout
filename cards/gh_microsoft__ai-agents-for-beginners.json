@@ -1,0 +1,22 @@
+{
+  "id": "gh:microsoft/ai-agents-for-beginners",
+  "what": "A lesson-by-lesson course with Python notebooks that teaches how to build AI agents.",
+  "who": "Developers new to AI agents",
+  "business": "Gives engineers a shared starting course on agents, but the code samples need a Microsoft Azure account.",
+  "technical": "Python 3.12+ notebooks. Needs Azure CLI, an Azure subscription and a Foundry project with a deployed model (paid usage). MIT licence.",
+  "effort": "medium",
+  "verdict": "maybe",
+  "reason": "Good material, but running the samples needs an Azure sign-in and a paid model deployment.",
+  "run": [
+    "git clone --filter=blob:none --sparse https://github.com/microsoft/ai-agents-for-beginners.git",
+    "cd ai-agents-for-beginners",
+    "git sparse-checkout set --no-cone '/*' '!translations' '!translated_images'",
+    "python -m venv venv",
+    "source venv/bin/activate",
+    "pip install -r requirements.txt"
+  ],
+  "run_note": "Needs Python 3.12+, Azure CLI and an Azure login (az login); open the notebooks in VS Code or Jupyter.",
+  "uses": [
+    "coding"
+  ]
+}

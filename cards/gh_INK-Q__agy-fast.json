@@ -1,0 +1,17 @@
+{
+  "id": "gh:INK-Q/agy-fast",
+  "what": "A local plugin for Google Antigravity that batches searches and edits into fewer model calls to save tokens and time.",
+  "who": "Developers already using Google Antigravity",
+  "business": "May cut agent runtime and token quota use; the savings figures are the author's own benchmarks.",
+  "technical": "Node.js 20+, no runtime dependencies, MIT. Created November 2026, so young. The default install pipes a script into sh.",
+  "effort": "easy",
+  "verdict": "maybe",
+  "reason": "Only useful with Antigravity, is weeks old, and the savings claims are unverified.",
+  "run": [
+    "npx -y agy-fast install"
+  ],
+  "run_note": "Works on any OS; restart Antigravity and enable it under Customizations.",
+  "uses": [
+    "coding"
+  ]
+}

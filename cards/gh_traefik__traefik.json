@@ -1,0 +1,15 @@
+{
+  "id": "gh:traefik/traefik",
+  "what": "A reverse proxy and load balancer that reads Docker, Kubernetes or file config and routes web traffic to your services automatically.",
+  "who": "Teams running several web services on Docker or Kubernetes",
+  "business": "Cuts manual route and HTTPS certificate upkeep when services change often; a misconfigured proxy exposes your services.",
+  "technical": "Single Go binary or official Docker image; Docker, Swarm, Kubernetes, ECS or file providers. Let's Encrypt support. MIT. v3 migration has breaking changes.",
+  "effort": "medium",
+  "verdict": "worth",
+  "reason": "Mature, widely used proxy that suits Docker or Kubernetes setups; skip it if you run one or two sites on a single server.",
+  "run": [],
+  "run_note": "README has no commands; its 5-minute quickstart in the docs needs Docker. Do not expose the dashboard publicly.",
+  "uses": [
+    "automation"
+  ]
+}

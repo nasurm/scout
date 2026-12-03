@@ -1,0 +1,18 @@
+{
+  "id": "gh:patch-gg/pixelfx",
+  "what": "A library of 244 pixel-art effects (fire, explosions, magic, UI) written as code, plus a Claude Code skill that makes new ones.",
+  "who": "Developers making browser games or retro-style visuals",
+  "business": "Saves time on game visual effects: drop ready-made effects in, or export sprite sheets for other engines.",
+  "technical": "JavaScript with no dependencies, installed from GitHub with npm. The skill is Markdown for Claude Code. MIT. Young, created October 2026.",
+  "effort": "easy",
+  "verdict": "maybe",
+  "reason": "Good for game builders, but it is about five weeks old and only useful if you make pixel-art games.",
+  "run": [
+    "npm i github:patch-gg/pixelfx"
+  ],
+  "run_note": "Library for browser games. For the Claude Code skill: /plugin marketplace add patch-gg/pixelfx, then /plugin install pixelfx@pixelfx.",
+  "uses": [
+    "coding",
+    "content"
+  ]
+}

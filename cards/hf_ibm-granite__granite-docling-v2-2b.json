@@ -1,0 +1,18 @@
+{
+  "id": "hf:ibm-granite/granite-docling-v2-2b",
+  "what": "A 2B vision model that turns a page image into structured text with headings, tables, formulas and layout.",
+  "who": "Teams converting scanned or PDF documents to Markdown or JSON",
+  "business": "Cuts manual retyping of tables and forms, but needs a GPU server for volume work.",
+  "technical": "2B parameters, Apache-2.0, needs transformers 5.23+ and a CUDA GPU (or Apple silicon via MLX). vLLM needs a nightly build. Released Nov 2026.",
+  "effort": "medium",
+  "verdict": "maybe",
+  "reason": "Useful for document conversion, but it is two weeks old and needs a GPU and pre-release software for speed.",
+  "run": [
+    "pip install \"transformers>=5.23.0\" torch torchvision pillow docling-core"
+  ],
+  "run_note": "Then run the Python snippet from the model card; it loads the model on a CUDA GPU.",
+  "uses": [
+    "data",
+    "content"
+  ]
+}

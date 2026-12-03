@@ -1,0 +1,17 @@
+{
+  "id": "gh:Raphire/Win11Debloat",
+  "what": "A PowerShell script that removes preinstalled Windows apps, turns off telemetry and ads, and tweaks settings.",
+  "who": "IT admins and power users setting up Windows PCs",
+  "business": "Saves manual clicking when preparing many PCs and cuts Windows ads and tracking.",
+  "technical": "PowerShell on Windows 10/11, run as administrator. Edits system settings and removes apps. MIT. Author says use at your own risk.",
+  "effort": "easy",
+  "verdict": "maybe",
+  "reason": "Handy and widely used, but it changes system settings as admin; test on one machine before rolling out.",
+  "run": [
+    "& ([scriptblock]::Create((irm \"https://debloat.raphi.re/\")))"
+  ],
+  "run_note": "Open PowerShell as administrator and read the on-screen options. The command downloads and runs a remote script.",
+  "uses": [
+    "automation"
+  ]
+}

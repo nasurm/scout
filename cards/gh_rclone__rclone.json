@@ -1,0 +1,16 @@
+{
+  "id": "gh:rclone/rclone",
+  "what": "Command-line tool that copies, syncs and mounts files between your computer and dozens of cloud storage services.",
+  "who": "Sysadmins and developers moving or backing up files",
+  "business": "Scripts backups and cloud-to-cloud moves with no extra service fee; each storage account still needs its own setup.",
+  "technical": "Go binary, MIT licence. Each cloud remote needs its own credentials, set up with rclone config.",
+  "effort": "medium",
+  "verdict": "worth",
+  "reason": "Free, long-running and covers many providers; the setup per provider takes some care.",
+  "run": [],
+  "run_note": "The README has no commands; it points to rclone.org/install. Download a binary or use a package manager.",
+  "uses": [
+    "automation",
+    "data"
+  ]
+}

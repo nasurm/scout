@@ -1,0 +1,18 @@
+{
+  "id": "gh:paperless-ngx/paperless-ngx",
+  "what": "Document manager that scans, reads (OCR) and files paper and digital documents into a searchable archive.",
+  "who": "Small offices and teams buried in paper or PDFs",
+  "business": "Finding a contract or invoice takes a search instead of digging through folders.",
+  "technical": "Docker Compose stack (app plus supporting services). GPL-3.0 (copyleft). Needs your own server and backups.",
+  "effort": "medium",
+  "verdict": "worth",
+  "reason": "Mature and widely used; the install script sets up Docker Compose, but you run backups and updates.",
+  "run": [
+    "bash -c \"$(curl -L https://raw.githubusercontent.com/paperless-ngx/paperless-ngx/main/install-paperless-ngx.sh)\""
+  ],
+  "run_note": "Needs Docker with Compose. The script asks setup questions; the docs give the web address.",
+  "uses": [
+    "content",
+    "knowledge"
+  ]
+}

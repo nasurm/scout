@@ -1,0 +1,18 @@
+{
+  "id": "gh:QuantumNous/new-api",
+  "what": "A self-hosted gateway that puts many AI providers behind one API, with keys, quotas, routing and usage tracking.",
+  "who": "Teams sharing several AI providers across people or apps.",
+  "business": "One place to issue keys, cap spend and see usage; you still pay each provider and must run and secure the service.",
+  "technical": "Go and React; Docker with SQLite, or Postgres and Redis. AGPL-3.0 (copyleft) with extra attribution terms. Needs provider keys.",
+  "effort": "medium",
+  "verdict": "maybe",
+  "reason": "Handy for multi-provider billing, but AGPL with extra terms and a service that holds all your API keys.",
+  "run": [
+    "mkdir -p data",
+    "docker run --name new-api -d --restart unless-stopped -p 127.0.0.1:3000:3000 -e TZ=Asia/Shanghai -v \"$(pwd)/data:/data\" calciumion/new-api:latest"
+  ],
+  "run_note": "Opens at http://localhost:3000; create the admin account in the setup wizard.",
+  "uses": [
+    "automation"
+  ]
+}

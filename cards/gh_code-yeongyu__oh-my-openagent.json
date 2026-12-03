@@ -1,0 +1,19 @@
+{
+  "id": "gh:code-yeongyu/oh-my-openagent",
+  "what": "Command-line coding agent (omo) that runs several AI models and tools together to do coding and research jobs.",
+  "who": "Developers comfortable paying for AI model access",
+  "business": "May save developer time on bigger jobs, but model costs add up and the tool changes fast.",
+  "technical": "Native binary run by a curl|bash script. Needs a model login or keys (Claude, ChatGPT, Kimi or GLM). Licence SUL-1.0, not OSI open source.",
+  "effort": "medium",
+  "verdict": "maybe",
+  "reason": "Active and popular, but needs paid model access, pipes a script into bash, and uses a source-available licence. Read it before commercial use.",
+  "run": [
+    "curl -fsSL https://get.omo.dev/install.sh | bash",
+    "omo"
+  ],
+  "run_note": "Linux/macOS; Windows uses an install.ps1 line. Sign in with /login inside omo.",
+  "uses": [
+    "coding",
+    "automation"
+  ]
+}

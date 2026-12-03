@@ -1,0 +1,18 @@
+{
+  "id": "gh:headroomlabs-ai/headroom",
+  "what": "Compresses tool output, logs, files and chat history before an AI agent sends them to the model, to use fewer tokens.",
+  "who": "Developers who pay for LLM API tokens or run coding agents",
+  "business": "Can lower token bills on log-heavy agent work; the project's own tests report 21 to 57 percent fewer input tokens, little on prose.",
+  "technical": "Python (3.13 via uv) or pip; npm SDK needs the Python proxy. Runs a local proxy. Anonymous telemetry beacon on by default. Apache-2.0.",
+  "effort": "medium",
+  "verdict": "maybe",
+  "reason": "Savings are the project's own numbers and it sits between your agent and the API. Telemetry is on until you turn it off.",
+  "run": [
+    "uv tool install --python 3.13 \"headroom-ai[all]\"",
+    "headroom wrap claude"
+  ],
+  "run_note": "Wraps a coding agent in a local proxy. Set HEADROOM_TELEMETRY=off or DO_NOT_TRACK=1 to stop the beacon.",
+  "uses": [
+    "coding"
+  ]
+}

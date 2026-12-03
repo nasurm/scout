@@ -1,0 +1,17 @@
+{
+  "id": "gh:latent-spaces/brag",
+  "what": "An agent skill (Markdown instructions) that turns your project into a short launch video with music and share copy.",
+  "who": "Indie founders and developer-relations teams using an AI coding agent",
+  "business": "Gets a draft launch video without a video editor, at the cost of agent usage and some trial and error.",
+  "technical": "Skill pack for Claude Code, Codex and similar agents. Full version needs Node.js 22+, FFmpeg and the Hyperframes CLI. MIT.",
+  "effort": "medium",
+  "verdict": "maybe",
+  "reason": "Nice-to-have for a launch; needs an agent subscription and FFmpeg, and results depend on your project.",
+  "run": [
+    "npx skills add https://github.com/latent-spaces/brag --skill brag-slim"
+  ],
+  "run_note": "Then tell your agent: let's /brag. The full /brag needs Node.js 22+, FFmpeg and npx hyperframes.",
+  "uses": [
+    "content"
+  ]
+}

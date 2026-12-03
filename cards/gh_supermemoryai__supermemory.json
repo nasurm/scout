@@ -1,0 +1,19 @@
+{
+  "id": "gh:supermemoryai/supermemory",
+  "what": "Memory layer for AI apps that stores facts from conversations and files and serves them back, with a hosted API or a local server.",
+  "who": "Developers building AI products or adding memory to coding agents",
+  "business": "Lets an assistant remember past context without you building search yourself; local use needs your own model key or Ollama.",
+  "technical": "TypeScript; local server is one binary on port 6767 with local embeddings. Needs an LLM provider key or Ollama. MIT. Telemetry on; set SUPERMEMORY_DISABLE_TELEMETRY=1.",
+  "effort": "medium",
+  "verdict": "maybe",
+  "reason": "Useful idea with an easy local install, but you need a model provider and must decide what data it stores.",
+  "run": [
+    "curl -fsSL https://supermemory.ai/install | bash",
+    "supermemory-server"
+  ],
+  "run_note": "First start runs a wizard for your model key and prints an API key; the local API is on http://localhost:6767.",
+  "uses": [
+    "knowledge",
+    "coding"
+  ]
+}

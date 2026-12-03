@@ -1,0 +1,15 @@
+{
+  "id": "gh:shadcn-ui/ui",
+  "what": "A set of React UI components you copy into your own project and edit, styled with Tailwind CSS.",
+  "who": "Frontend developers building React web apps",
+  "business": "Your team owns the component code, so there is no library to wait on or upgrade, and designs can match your brand.",
+  "technical": "TypeScript, React, Tailwind CSS. Components are copied into your repo. MIT licence.",
+  "effort": "easy",
+  "verdict": "worth",
+  "reason": "Low cost to try and you keep full control of the code; the README only points to the docs for setup.",
+  "run": [],
+  "run_note": "Setup is in the docs at ui.shadcn.com/docs; the README has no install command.",
+  "uses": [
+    "coding"
+  ]
+}

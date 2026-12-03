@@ -1,0 +1,19 @@
+{
+  "id": "gh:microsoft/playwright",
+  "what": "Drives Chromium, Firefox and WebKit from code to run browser tests and automate web pages.",
+  "who": "Developers and QA testers",
+  "business": "Catches broken web flows before customers see them, with tests that run the same in three browsers.",
+  "technical": "Node.js (TypeScript/JavaScript); downloads browser builds on install. Apache-2.0. Also has CLI and MCP options for AI agents.",
+  "effort": "medium",
+  "verdict": "worth",
+  "reason": "Free, widely used and actively maintained; cost to start is a few commands, and tests need ongoing upkeep.",
+  "run": [
+    "npm init playwright@latest",
+    "npx playwright test"
+  ],
+  "run_note": "Run inside your web project; needs Node.js.",
+  "uses": [
+    "automation",
+    "coding"
+  ]
+}

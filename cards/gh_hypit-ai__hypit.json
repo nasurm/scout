@@ -1,0 +1,17 @@
+{
+  "id": "gh:hypit-ai/hypit",
+  "what": "A skill for AI coding agents (Claude Code, Codex) that lets them clone, write and render videos from a text-based workflow.",
+  "who": "Video makers and marketers who already use a coding agent",
+  "business": "Lets an agent produce many video variants, but your agent and any generation models bill separately.",
+  "technical": "Node 22.15+, TypeScript, installed as an agent skill. Apache-2.0 with extra conditions: no hosted multi-tenant service, no resale, keep the logo.",
+  "effort": "medium",
+  "verdict": "maybe",
+  "reason": "Free to run for your own team, but the licence is not plain Apache, and you pay for your agent and any video models.",
+  "run": [
+    "npx skills add hypit-ai/hypit -g"
+  ],
+  "run_note": "Needs a coding agent account. On first use the agent prepares the Hypit tool itself.",
+  "uses": [
+    "content"
+  ]
+}

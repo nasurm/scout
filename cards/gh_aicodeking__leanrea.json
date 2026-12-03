@@ -1,0 +1,18 @@
+{
+  "id": "gh:aicodeking/leanrea",
+  "what": "A single 8 KB Markdown skill file that tells an AI agent which command-line tools to use when reverse-engineering apps and binaries.",
+  "who": "Engineers who audit binaries or desktop apps with an AI agent",
+  "business": "Cuts the token cost and setup of binary analysis versus an MCP server, by the author's own small benchmark.",
+  "technical": "Markdown skill, no code or server. Agent runs your installed tools (otool, jadx, Ghidra and so on). MIT. Young, created October 2026.",
+  "effort": "easy",
+  "verdict": "maybe",
+  "reason": "Cheap to try, but it is seven weeks old, narrow in audience, and the benchmark is the author's own with 3 runs per case.",
+  "run": [
+    "npx skills add aicodeking/leanrea"
+  ],
+  "run_note": "Asks which agent to install for. Then use /leanrea in your agent.",
+  "uses": [
+    "security",
+    "coding"
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "id": "gh:sharkdp/bat",
+  "what": "A cat replacement for the terminal that adds syntax highlighting, line numbers and git change marks.",
+  "who": "Developers and sysadmins",
+  "business": "Small time saver when reading files and logs in a terminal.",
+  "technical": "Single Rust binary; packaged for brew, apt and cargo. Old and stable; MIT or Apache-2.0 (dual licence).",
+  "effort": "easy",
+  "verdict": "worth",
+  "reason": "One-line install, no accounts, nothing to maintain; low risk even if it only saves seconds.",
+  "run": [
+    "sudo apt install bat"
+  ],
+  "run_note": "Debian/Ubuntu; the command may be called batcat. Other systems: brew install bat.",
+  "uses": [
+    "coding"
+  ]
+}

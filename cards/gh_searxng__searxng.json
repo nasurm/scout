@@ -1,0 +1,15 @@
+{
+  "id": "gh:searxng/searxng",
+  "what": "Self-hosted metasearch engine: it forwards your search to many other search sites and returns combined results without tracking you.",
+  "who": "Teams and individuals who want private search on their own server",
+  "business": "Keeps staff searches off a single search provider's profile. You run and update a server, and results depend on the upstream engines.",
+  "technical": "Python app with a Docker setup in the repo. AGPL-3.0, a copyleft licence. Needs a server you maintain.",
+  "effort": "medium",
+  "verdict": "maybe",
+  "reason": "Good fit if you want private search and can host it. Hosting and upkeep fall on you.",
+  "run": [],
+  "run_note": "The README only links to an installation guide at docs.searxng.org. It is not an npm project.",
+  "uses": [
+    "knowledge"
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "id": "gh:rohitg00/ai-engineering-from-scratch",
+  "what": "A free course of 542 lessons with runnable code, from math basics to agents, in Python, TypeScript, Rust, Julia and Go.",
+  "who": "Developers and students learning AI engineering",
+  "business": "Gives a team a self-paced, no-cost training path with exercises. No licence or tool spend.",
+  "technical": "MIT. Python 3.10+ for most labs; some lessons need Node.js 22.18+ or Rust. Aged about 8 months.",
+  "effort": "easy",
+  "verdict": "worth",
+  "reason": "Free MIT course with runnable lessons and a setup check; the only cost is learner time.",
+  "run": [
+    "git clone https://github.com/rohitg00/ai-engineering-from-scratch.git",
+    "cd ai-engineering-from-scratch",
+    "python3 phases/00-setup-and-tooling/01-dev-environment/code/verify.py --route beginner"
+  ],
+  "run_note": "Needs Python 3. Lessons are read on the website or run from the repo root.",
+  "uses": [
+    "coding"
+  ]
+}

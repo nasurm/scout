@@ -1,0 +1,17 @@
+{
+  "id": "gh:huggingface/transformers",
+  "what": "Python library that defines and runs pretrained AI models for text, images, audio and video, on top of PyTorch.",
+  "who": "Python developers using or fine-tuning open models",
+  "business": "Gives access to thousands of open models without writing model code, so you avoid per-call API fees.",
+  "technical": "Python, PyTorch. Small models run on CPU; large ones need GPUs. Apache 2.0. Very active, so versions move quickly.",
+  "effort": "easy",
+  "verdict": "worth",
+  "reason": "The standard way to run open models in Python. Install is easy; model hardware needs depend on the model you pick.",
+  "run": [
+    "uv pip install \"transformers[torch]\""
+  ],
+  "run_note": "Needs uv and Python; the README then shows a pipeline() example that downloads a model on first use.",
+  "uses": [
+    "coding"
+  ]
+}

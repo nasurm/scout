@@ -1,0 +1,21 @@
+{
+  "id": "gh:CapSoftware/Cap",
+  "what": "An open-source screen recorder like Loom: record, edit and share video links, with optional self-hosting.",
+  "who": "Product, support and engineering teams.",
+  "business": "Replaces a paid Loom plan if you self-host; the web part needs servers and upkeep, otherwise it uses Cap's hosted cloud.",
+  "technical": "Rust desktop app, Next.js web app with MySQL and Docker. Mostly AGPL-3.0 (copyleft), some parts MIT. Hosted use needs an account.",
+  "effort": "medium",
+  "verdict": "maybe",
+  "reason": "Good Loom alternative, but self-hosting is real ops work and the hosted route needs a Cap account.",
+  "run": [
+    "git clone https://github.com/CapSoftware/Cap.git",
+    "cd Cap",
+    "docker compose up -d",
+    "docker compose logs cap-web"
+  ],
+  "run_note": "Self-host web app only. Opens at http://localhost:3000; login links show in cap-web logs. Desktop app is a separate download.",
+  "uses": [
+    "content",
+    "support"
+  ]
+}

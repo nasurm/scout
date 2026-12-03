@@ -1,0 +1,15 @@
+{
+  "id": "gh:awesome-dsh-plugin/awesome-dsh-plugin",
+  "what": "A curated list of community plugins for DeepSeek Harness, an open-source coding agent, each installable with one dsh command.",
+  "who": "Developers who use DeepSeek Harness",
+  "business": "Saves search time when extending that agent. Useless if you use another agent; plugins are third-party code to vet.",
+  "technical": "A README list, not software; nothing to install or run. Young (Aug 2026). CC0-1.0. Each listed plugin has its own licence and risk.",
+  "effort": "easy",
+  "verdict": "maybe",
+  "reason": "A link list that only matters if you run DeepSeek Harness, and its plugins are unvetted third-party code.",
+  "run": [],
+  "run_note": "No install: browse the README and use dsh plugin add for a plugin you pick.",
+  "uses": [
+    "coding"
+  ]
+}

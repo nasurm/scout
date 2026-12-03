@@ -1,0 +1,15 @@
+{
+  "id": "gh:AprilNEA/OpenLogi",
+  "what": "A desktop app that replaces Logitech Options+ for configuring Logitech mice, keyboards and webcams on Mac, Windows and Linux.",
+  "who": "Owners of Logitech devices",
+  "business": "A small convenience for individual desks; little effect on a team's money or risk.",
+  "technical": "Rust app for macOS 13+, Windows 11, Linux. MIT or Apache-2.0. The README warns it is under active development and not stable.",
+  "effort": "easy",
+  "verdict": "maybe",
+  "reason": "Handy if you dislike Options+, but the README warns features and config may still change.",
+  "run": [
+    "brew install --cask openlogi"
+  ],
+  "run_note": "macOS install; quit Logi Options+ first and grant Accessibility and Input Monitoring.",
+  "uses": []
+}

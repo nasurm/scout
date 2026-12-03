@@ -1,0 +1,18 @@
+{
+  "id": "gh:aaif-goose/goose",
+  "what": "An open-source AI agent with a desktop app and CLI that edits files, runs commands and tests, using the model you choose.",
+  "who": "Developers wanting a model-agnostic coding agent",
+  "business": "Hands routine coding and debugging to an agent without locking you to one vendor.",
+  "technical": "Rust; Apache-2.0; Linux Foundation project. Needs an account or API key for an LLM provider, which may be paid.",
+  "effort": "medium",
+  "verdict": "maybe",
+  "reason": "Solid project, but you still need an LLM provider and must supervise an agent that runs commands on your machine.",
+  "run": [
+    "curl -fsSL https://github.com/aaif-goose/goose/releases/download/stable/download_cli.sh | bash"
+  ],
+  "run_note": "Installs the CLI; a desktop app download is also listed. Then connect a model provider.",
+  "uses": [
+    "coding",
+    "automation"
+  ]
+}

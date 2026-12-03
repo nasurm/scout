@@ -1,0 +1,18 @@
+{
+  "id": "hf:google/gemma-4-31B-it",
+  "what": "Google's 31B open-weights chat model that reads text and images, with a 256K-token context window.",
+  "who": "Teams with a GPU server who want a self-hosted model",
+  "business": "Keeps prompts on your own hardware and removes per-token API fees, but you pay for GPUs and upkeep.",
+  "technical": "31B dense model (roughly 62 GB in 16-bit; quantised is smaller). Needs a large GPU or workstation. Apache 2.0. Audio is not supported on this size.",
+  "effort": "hard",
+  "verdict": "maybe",
+  "reason": "Strong open model with a permissive licence, but the hardware cost is high. Smaller Gemma 4 sizes suit most small teams.",
+  "run": [
+    "pip install -U transformers torch accelerate"
+  ],
+  "run_note": "Then load google/gemma-4-31B-it with the Python code on the model card; the weights download on first run.",
+  "uses": [
+    "content",
+    "coding"
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "id": "gh:CherryHQ/cherry-studio",
+  "what": "Desktop app for chatting with many AI models and agents from one window.",
+  "who": "People who use several AI providers day to day.",
+  "business": "Puts several model providers in one app; you still pay each provider for keys or usage.",
+  "technical": "TypeScript desktop app for Windows, macOS and Linux. AGPL-3.0 (copyleft; commercial licence on request). Most features need provider API keys.",
+  "effort": "easy",
+  "verdict": "maybe",
+  "reason": "Handy client, but needs your own model keys and the AGPL matters if you modify or host it.",
+  "run": [],
+  "run_note": "Download the desktop app from cherryai.com/download; the README commands are for developers.",
+  "uses": [
+    "automation"
+  ]
+}

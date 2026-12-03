@@ -1,0 +1,15 @@
+{
+  "id": "gh:readest/readest",
+  "what": "Open-source ebook reader for desktop, phone and web, supporting EPUB, PDF, MOBI and other formats, with notes and sync.",
+  "who": "Readers and researchers with large ebook libraries",
+  "business": "Free app for reading and annotating books across devices; minor team impact.",
+  "technical": "Tauri and Next.js app. Install a prebuilt app from readest.com or GitHub Releases. AGPL-3.0 (copyleft), which matters only if you modify and host it.",
+  "effort": "easy",
+  "verdict": "worth",
+  "reason": "Free, actively updated reader that installs like any app. AGPL is fine for personal use.",
+  "run": [],
+  "run_note": "Download the installer from readest.com or GitHub Releases (App Store on Apple devices).",
+  "uses": [
+    "knowledge"
+  ]
+}

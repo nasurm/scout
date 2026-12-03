@@ -1,0 +1,18 @@
+{
+  "id": "gh:Stirling-Tools/Stirling-PDF",
+  "what": "Self-hosted app with 50+ PDF tools: edit, merge, split, sign, redact, convert and OCR, in the browser or desktop.",
+  "who": "Teams that must keep PDFs off third-party sites",
+  "business": "Documents stay on your own server, so no per-seat PDF subscription and less data leaving the company.",
+  "technical": "Docker. Open-core: mostly MIT, some folders under other licences; SSO, auditing and similar are paid plans.",
+  "effort": "easy",
+  "verdict": "worth",
+  "reason": "One Docker command gives a working PDF toolbox; just check which features sit in the paid plan.",
+  "run": [
+    "docker run -p 8080:8080 docker.stirlingpdf.com/stirlingtools/stirling-pdf"
+  ],
+  "run_note": "Needs Docker. Opens at http://localhost:8080.",
+  "uses": [
+    "content",
+    "security"
+  ]
+}

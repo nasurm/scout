@@ -1,0 +1,18 @@
+{
+  "id": "gh:KeygraphHQ/shannon",
+  "what": "An AI pentester that reads a web app's source, then runs real exploits against the running app and reports proven flaws.",
+  "who": "Security engineers and teams that ship web apps",
+  "business": "Gives frequent security testing between yearly pentests. It attacks live apps, so a mistake can cause damage.",
+  "technical": "AGPL-3.0 (copyleft). Needs Docker, Node.js 22+ and paid AI provider credentials or a subscription. Aged about 14 months. Not for production.",
+  "effort": "hard",
+  "verdict": "maybe",
+  "reason": "Useful on staging apps you own, but it runs real exploits, needs Docker and paid LLM access, and the cyber safeguards of AI providers may interrupt scans.",
+  "run": [
+    "npx @keygraph/shannon@latest setup",
+    "npx @keygraph/shannon@latest start -u https://your-app.com -r /path/to/your/repo"
+  ],
+  "run_note": "Only test systems you own or are authorized in writing to test. Replace the URL and repo path.",
+  "uses": [
+    "security"
+  ]
+}

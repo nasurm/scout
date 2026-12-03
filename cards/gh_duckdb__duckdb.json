@@ -1,0 +1,15 @@
+{
+  "id": "gh:duckdb/duckdb",
+  "what": "Analytical SQL database that runs inside your program or command line, reading files such as CSV and Parquet.",
+  "who": "Analysts and developers working with large data files",
+  "business": "Lets you query big files with SQL on one machine, without running a database server.",
+  "technical": "C++ engine with CLI and Python, R, Java and other clients. No server needed. MIT licence.",
+  "effort": "easy",
+  "verdict": "worth",
+  "reason": "Mature, free and installs in minutes; a quick way to query local files without a server.",
+  "run": [],
+  "run_note": "The README points to duckdb.org/docs/installation; there is no install command in the README.",
+  "uses": [
+    "data"
+  ]
+}

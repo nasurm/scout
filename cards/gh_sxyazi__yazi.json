@@ -1,0 +1,15 @@
+{
+  "id": "gh:sxyazi/yazi",
+  "what": "A terminal file manager written in Rust that previews files and images and loads folders without freezing.",
+  "who": "Developers and power users who live in the terminal",
+  "business": "Faster file browsing and bulk renames for individuals; no team-level effect.",
+  "technical": "Rust, MIT licence, Lua plugins. README calls it a public beta and warns of breaking changes. Image previews need a supported terminal.",
+  "effort": "easy",
+  "verdict": "maybe",
+  "reason": "Fast and capable, but the README calls it beta with breaking changes and the gain is personal.",
+  "run": [],
+  "run_note": "README links to the installation docs (yazi-rs.github.io/docs/installation) instead of listing commands.",
+  "uses": [
+    "coding"
+  ]
+}

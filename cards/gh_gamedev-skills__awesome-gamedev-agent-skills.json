@@ -1,0 +1,17 @@
+{
+  "id": "gh:gamedev-skills/awesome-gamedev-agent-skills",
+  "what": "A pack of 79 game-development skills for AI coding agents, plus a router that loads the right ones for your engine.",
+  "who": "Game developers who already use an AI coding agent.",
+  "business": "Gives the agent engine-specific guidance up front, which may cut wrong-API mistakes; the test results it cites are its own.",
+  "technical": "Markdown skill files, not a Python package. Needs Node.js 22.20+ and an existing agent. Apache-2.0. Created June 2026.",
+  "effort": "easy",
+  "verdict": "worth",
+  "reason": "Free, light to install and easy to remove; useful if you build games with an AI agent, pointless if you do not.",
+  "run": [
+    "npx skills add gamedev-skills/awesome-gamedev-agent-skills"
+  ],
+  "run_note": "Installs into the agent you already use; with many skills installed, add only the router and your engine.",
+  "uses": [
+    "coding"
+  ]
+}

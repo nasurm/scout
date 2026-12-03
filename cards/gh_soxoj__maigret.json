@@ -1,0 +1,18 @@
+{
+  "id": "gh:soxoj/maigret",
+  "what": "Command line tool that searches thousands of sites for accounts under a given username and builds a report.",
+  "who": "Security researchers, journalists and investigators",
+  "business": "Speeds up checking where a username appears online; use must follow privacy law such as GDPR.",
+  "technical": "Python 3.10+, no API keys needed. Optional AI summary needs an OpenAI-compatible key. MIT. Author says for lawful use only.",
+  "effort": "easy",
+  "verdict": "maybe",
+  "reason": "Does what it says, but it profiles people, so legal and ethical limits apply; site checks also break over time.",
+  "run": [
+    "pip install maigret",
+    "maigret YOUR_USERNAME"
+  ],
+  "run_note": "Needs Python 3.10+. Results print to the terminal; report flags are in the README.",
+  "uses": [
+    "security"
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "id": "gh:AstrBotDevs/AstrBot",
+  "what": "A self-hosted chatbot platform that connects an LLM agent to chat apps such as Telegram, Slack, Discord, Feishu, QQ and WeChat.",
+  "who": "Developers and small teams building chat bots",
+  "business": "One bot setup serves several chat apps, but you run the server and pay for the model behind it.",
+  "technical": "Python app, installed with uv, Docker also supported. You connect a model provider and each chat app. AGPL-3.0, a copyleft licence.",
+  "effort": "medium",
+  "verdict": "maybe",
+  "reason": "Active and broad, but AGPL, you operate the server and model costs, and its 3000 plugins are third-party code.",
+  "run": [
+    "curl -fsSL https://docs.astrbot.app/install.sh | bash"
+  ],
+  "run_note": "macOS, Linux or WSL. Windows has a PowerShell installer in the README. Upgrade with uv tool upgrade astrbot --python 3.12.",
+  "uses": [
+    "support",
+    "automation"
+  ]
+}

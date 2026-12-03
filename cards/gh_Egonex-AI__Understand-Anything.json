@@ -1,0 +1,21 @@
+{
+  "id": "gh:Egonex-AI/Understand-Anything",
+  "what": "Agent plugin that scans a codebase and builds a clickable graph of files, functions and dependencies, with plain-English explanations.",
+  "who": "Developers new to a large, unfamiliar codebase.",
+  "business": "Cuts the time a new engineer spends reading code blind, but the first scan burns AI tokens.",
+  "technical": "TypeScript plugin for Claude Code, Codex and others. Needs an AI agent with a token plan or local model. MIT. Git LFS only for graphs over 10 MB.",
+  "effort": "medium",
+  "verdict": "maybe",
+  "reason": "Useful for onboarding, but the first full scan can use many tokens on a big project, and you need a paid or local AI agent.",
+  "run": [
+    "/plugin marketplace add Egonex-AI/Understand-Anything",
+    "/plugin install understand-anything",
+    "/understand",
+    "/understand-dashboard"
+  ],
+  "run_note": "Run inside Claude Code in your project; other agents use install.sh. The dashboard opens in the browser.",
+  "uses": [
+    "coding",
+    "knowledge"
+  ]
+}

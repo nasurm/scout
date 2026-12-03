@@ -1,0 +1,18 @@
+{
+  "id": "gh:Infisical/infisical",
+  "what": "A self-hostable platform that stores and syncs secrets, rotates credentials, scans code for leaked keys, and manages certificates and access.",
+  "who": "DevOps and security teams managing app secrets",
+  "business": "Replaces secrets scattered in .env files and chats, cutting leak risk and audit effort.",
+  "technical": "TypeScript app run with Docker Compose. Licence is MIT except ee folders, which need a paid Infisical licence. Free hosted cloud also exists.",
+  "effort": "hard",
+  "verdict": "maybe",
+  "reason": "Strong and active, but self-hosting means you run and back up the service that holds your secrets. The hosted cloud avoids that.",
+  "run": [
+    "git clone https://github.com/Infisical/infisical && cd \"$(basename $_ .git)\" && cp .env.example .env && docker compose -f docker-compose.prod.yml up"
+  ],
+  "run_note": "Linux and macOS, needs Git and Docker. Then create an account at http://localhost:80.",
+  "uses": [
+    "security",
+    "coding"
+  ]
+}

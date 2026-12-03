@@ -1,0 +1,20 @@
+{
+  "id": "gh:unclecode/crawl4ai",
+  "what": "Python crawler that loads web pages in a real browser and returns clean Markdown for AI tools and search pipelines.",
+  "who": "Developers feeding web content to AI apps",
+  "business": "Saves writing and maintaining your own scraper to get readable text from websites. A paid hosted cloud exists but is optional.",
+  "technical": "Python library; setup downloads a Chromium browser. Optional Docker server needs an API token. Apache-2.0.",
+  "effort": "easy",
+  "verdict": "worth",
+  "reason": "Free library, simple install and active releases. Respect each site's scraping terms.",
+  "run": [
+    "pip install -U crawl4ai",
+    "crawl4ai-setup",
+    "crawl4ai-doctor"
+  ],
+  "run_note": "setup installs the browser once; the README then shows a short Python example that prints a page as Markdown.",
+  "uses": [
+    "data",
+    "automation"
+  ]
+}

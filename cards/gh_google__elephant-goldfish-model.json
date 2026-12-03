@@ -1,0 +1,18 @@
+{
+  "id": "gh:google/elephant-goldfish-model",
+  "what": "A plugin for AI coding assistants that drafts a software spec with project context, then has fresh reviewers check it without that context.",
+  "who": "Developers writing design specs with Claude Code, Codex or similar",
+  "business": "Adds a second-opinion review step to specs before coding starts, at the price of extra agent runs and your time.",
+  "technical": "Plugin for Claude Code, Codex or Antigravity; needs a session that can start subagents. Apache-2.0. Young: created Sept 2026.",
+  "effort": "easy",
+  "verdict": "maybe",
+  "reason": "Install is two commands, but it is under three months old and adds a review process your team must adopt.",
+  "run": [
+    "claude plugin marketplace add google/elephant-goldfish-model",
+    "claude plugin install egm@egm"
+  ],
+  "run_note": "Claude Code route. Start a new session, then try /egm:egm-review on a design doc.",
+  "uses": [
+    "coding"
+  ]
+}

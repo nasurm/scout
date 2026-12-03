@@ -1,0 +1,17 @@
+{
+  "id": "gh:ohmyzsh/ohmyzsh",
+  "what": "Add-on setup for the Zsh terminal shell with many plugins and themes, installed by one script.",
+  "who": "Developers who live in the terminal on macOS or Linux",
+  "business": "Small daily time saver through shortcuts and git hints in the terminal. No effect on customers or costs.",
+  "technical": "Shell scripts. Needs zsh, git and curl or wget. MIT. The installer renames your existing .zshrc to .zshrc.pre-oh-my-zsh.",
+  "effort": "easy",
+  "verdict": "worth",
+  "reason": "Long-lived, free and quick to install. Skip it if you do not use zsh.",
+  "run": [
+    "sh -c \"$(curl -fsSL https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/master/tools/install.sh)\""
+  ],
+  "run_note": "Back up your .zshrc first. The README suggests reading the script before running it.",
+  "uses": [
+    "coding"
+  ]
+}

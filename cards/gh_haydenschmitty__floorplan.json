@@ -1,0 +1,19 @@
+{
+  "id": "gh:haydenschmitty/floorplan",
+  "what": "A Claude Code and Codex plugin that draws an interactive map of your codebase, with a health check for exposed keys and weak endpoints.",
+  "who": "Builders and teams who rely on AI-written code",
+  "business": "Helps new people understand an app and spots some security slips; findings still need human review.",
+  "technical": "Node 18+, no dependencies, MIT. Runs on your Claude or Codex plan with no extra key. Version 0.11.0, young: created Oct 2026.",
+  "effort": "easy",
+  "verdict": "maybe",
+  "reason": "Easy to try, but it is five weeks old and pre-1.0; treat its health check as a hint.",
+  "run": [
+    "claude plugin marketplace add haydenschmitty/floorplan",
+    "claude plugin install floorplan@floorplan"
+  ],
+  "run_note": "Needs Claude Code and Node 18+; start a new session, then ask for a floorplan.",
+  "uses": [
+    "coding",
+    "security"
+  ]
+}

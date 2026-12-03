@@ -1,0 +1,15 @@
+{
+  "id": "gh:grafana/grafana",
+  "what": "A dashboard and alerting tool that charts metrics and logs from many data sources.",
+  "who": "Operations and engineering teams",
+  "business": "Puts system health in one place, so problems show up sooner and downtime shrinks.",
+  "technical": "Go and TypeScript. Install by package, binary or Docker. AGPL-3.0, a copyleft licence (matters if you modify it and offer it as a service).",
+  "effort": "medium",
+  "verdict": "worth",
+  "reason": "Widely used and easy to install; effort goes into connecting data sources and keeping dashboards tidy.",
+  "run": [],
+  "run_note": "README has no install commands; see grafana.com/get for packages and Docker.",
+  "uses": [
+    "data"
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "id": "gh:zed-industries/zed",
+  "what": "Fast desktop code editor from the makers of Atom, with built-in live collaboration so teammates can edit together.",
+  "who": "Developers who want a quick editor and live pair coding.",
+  "business": "No server to run; each developer installs the app and can drop it at any time.",
+  "technical": "Rust, native on macOS, Linux and Windows; no web version. Mostly GPL-3.0-or-later (copyleft), some Apache-2.0 parts.",
+  "effort": "easy",
+  "verdict": "worth",
+  "reason": "Free download with no setup; the GPL only matters if you modify and redistribute the editor itself.",
+  "run": [],
+  "run_note": "Download from zed.dev/download or use your package manager; the README lists no commands.",
+  "uses": [
+    "coding"
+  ]
+}

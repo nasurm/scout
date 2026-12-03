@@ -1,0 +1,15 @@
+{
+  "id": "gh:VoltAgent/awesome-agent-skills",
+  "what": "A curated list of agent skills from engineering teams and the community, for Claude Code, Codex, Cursor and similar tools.",
+  "who": "Developers using AI coding assistants",
+  "business": "Saves hunting for ready-made skills; each skill is third-party instructions you should read before use.",
+  "technical": "A Markdown list, nothing to run. MIT licence. Lists 1,497+ skills, with sponsor ads in the README.",
+  "effort": "easy",
+  "verdict": "worth",
+  "reason": "Free, well-kept index with no setup; read any skill before installing it.",
+  "run": [],
+  "run_note": "A list: read it on GitHub, nothing to install.",
+  "uses": [
+    "coding"
+  ]
+}

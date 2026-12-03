@@ -1,0 +1,19 @@
+{
+  "id": "gh:Adkid-Zephyr/anti-defensive-writing-Skill",
+  "what": "A Markdown skill and prompt that tells an AI to rewrite paper drafts around the strongest result and drop self-doubting phrases.",
+  "who": "Researchers and academic writers using an AI assistant",
+  "business": "Tightens abstracts and conclusions. Its advice avoids stating weaker results, which can hide limits a reviewer expects.",
+  "technical": "MIT. Markdown skill files, no code or dependencies. Chinese-first README; an English skill is included. Aged about 4 months.",
+  "effort": "easy",
+  "verdict": "maybe",
+  "reason": "Small, free and easy to try, but the advice to downplay weak results needs human judgment on honesty.",
+  "run": [
+    "git clone https://github.com/Adkid-Zephyr/anti-defensive-writing-Skill.git",
+    "cd anti-defensive-writing-Skill",
+    "cp -r skills/anti-defensive-writing-en ~/.claude/skills/"
+  ],
+  "run_note": "Copies the English skill into Claude Code. Or paste prompts/quick-prompt-en.txt into any chat.",
+  "uses": [
+    "content"
+  ]
+}

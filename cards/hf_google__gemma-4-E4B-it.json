@@ -1,0 +1,17 @@
+{
+  "id": "hf:google/gemma-4-E4B-it",
+  "what": "Instruction-tuned model that takes text, images, video and audio and writes text; one of Google's smaller Gemma 4 sizes.",
+  "who": "Developers adding local AI to apps or devices",
+  "business": "Runs on your own machine instead of a paid cloud API, which cuts per-call cost and keeps data local.",
+  "technical": "4.5B effective, 8B with embeddings. 128K context; audio max 30s. Transformers, torch. Apache-2.0. Created March 2026.",
+  "effort": "medium",
+  "verdict": "maybe",
+  "reason": "Open licence and no gating, but you must host it and size hardware yourself; the card gives no memory figure.",
+  "run": [
+    "pip install -U transformers torch accelerate"
+  ],
+  "run_note": "Needs Python and a GPU or plenty of RAM. The model card then shows the loading code.",
+  "uses": [
+    "coding"
+  ]
+}

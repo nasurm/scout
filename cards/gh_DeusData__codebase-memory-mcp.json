@@ -1,0 +1,17 @@
+{
+  "id": "gh:DeusData/codebase-memory-mcp",
+  "what": "Indexes your code into a local graph and serves it to coding agents over MCP, so they search less.",
+  "who": "Developers using AI coding agents",
+  "business": "May cut tokens and time agents spend re-reading files; benchmarks are the project's own.",
+  "technical": "Native C binary, MIT. Installer edits config for the agents it finds and turns on hooks by default. Index stays local, no API key.",
+  "effort": "easy",
+  "verdict": "maybe",
+  "reason": "Easy and local, but the installer pipes a script into bash and edits agent settings; review before running.",
+  "run": [
+    "curl -fsSL https://raw.githubusercontent.com/DeusData/codebase-memory-mcp/main/install.sh | bash"
+  ],
+  "run_note": "macOS/Linux; Windows uses install.ps1. Restart agent sessions afterward.",
+  "uses": [
+    "coding"
+  ]
+}

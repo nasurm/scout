@@ -1,0 +1,13 @@
+{
+  "id": "gh:ossu/computer-science",
+  "what": "A free, self-paced computer science degree path built from online university courses, ordered like a four-year curriculum.",
+  "who": "Self-taught learners and career changers",
+  "business": "Gives a team member a structured, no-tuition route into CS fundamentals, but expect about two years at 20 hours a week.",
+  "technical": "A reading list, no software. MIT licence. Some linked courses charge for graded work. Active, updated November 2026.",
+  "effort": "hard",
+  "verdict": "worth",
+  "reason": "Clear, free, well-kept roadmap for learners; the cost is your time, not money or setup.",
+  "run": [],
+  "run_note": "A guide: read it on GitHub and follow the course links; nothing to install.",
+  "uses": []
+}

@@ -1,0 +1,18 @@
+{
+  "id": "gh:github/awesome-copilot",
+  "what": "Community collection of agents, instructions, skills and plugins for GitHub Copilot, with a searchable website.",
+  "who": "Developers who use GitHub Copilot",
+  "business": "Lets a team reuse ready-made Copilot instructions instead of writing their own.",
+  "technical": "Markdown and config files, installed as Copilot CLI plugins. Needs a GitHub Copilot plan. Content is third-party. MIT.",
+  "effort": "easy",
+  "verdict": "worth",
+  "reason": "Free and low risk if you inspect each item before installing; useful only if you already use Copilot.",
+  "run": [
+    "copilot plugin marketplace add github/awesome-copilot",
+    "copilot plugin install <plugin-name>@awesome-copilot"
+  ],
+  "run_note": "Replace <plugin-name> with a plugin from the list. Read it first; items come from third parties.",
+  "uses": [
+    "coding"
+  ]
+}

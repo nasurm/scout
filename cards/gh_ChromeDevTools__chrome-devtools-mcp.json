@@ -1,0 +1,19 @@
+{
+  "id": "gh:ChromeDevTools/chrome-devtools-mcp",
+  "what": "Lets an AI coding agent open Chrome, click through pages, read the console and network, and record performance traces.",
+  "who": "Developers using Claude, Cursor or Copilot for web debugging.",
+  "business": "Lets the agent check its own frontend fixes in a real browser, cutting back-and-forth on bugs and slow pages.",
+  "technical": "Node.js LTS, npm, current Chrome. Apache-2.0. Google usage statistics are on by default (opt out with a flag).",
+  "effort": "easy",
+  "verdict": "worth",
+  "reason": "Official Google project with low setup cost; turn off usage statistics and remember the agent can see everything in that browser.",
+  "run": [
+    "npm i chrome-devtools-mcp@latest -g",
+    "chrome-devtools navigate_page 1 --url \"https://developers.chrome.com\""
+  ],
+  "run_note": "Needs Node.js and Chrome. For agent use, add the npx config from the README to your MCP client.",
+  "uses": [
+    "coding",
+    "automation"
+  ]
+}

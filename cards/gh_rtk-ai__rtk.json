@@ -1,0 +1,19 @@
+{
+  "id": "gh:rtk-ai/rtk",
+  "what": "Shortens the output of commands like git and test runs before your AI coding agent reads it, so it uses fewer tokens.",
+  "who": "Developers using AI coding agents such as Claude Code",
+  "business": "Cuts the command output your agent reads, which lowers token use; the README notes this is only part of the total bill.",
+  "technical": "Single Rust binary. Apache-2.0 plus BUSL-1.1 engine (free for production use, not for resale). Telemetry off by default.",
+  "effort": "easy",
+  "verdict": "worth",
+  "reason": "One install and a hook command, no account, free to use; savings depend on how much command output your agent reads.",
+  "run": [
+    "brew install rtk",
+    "rtk init -g"
+  ],
+  "run_note": "Homebrew on macOS or Linux; rtk init -g sets up Claude Code, then restart the agent. Other installs are in the README.",
+  "uses": [
+    "coding",
+    "automation"
+  ]
+}

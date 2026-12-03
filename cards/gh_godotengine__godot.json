@@ -1,0 +1,15 @@
+{
+  "id": "gh:godotengine/godot",
+  "what": "A free 2D and 3D game engine with an editor, exporting to desktop, mobile, web and consoles.",
+  "who": "Game developers and small studios",
+  "business": "No licence fees or royalties on games you ship, so cost stays at zero as sales grow.",
+  "technical": "C++ engine, MIT licence. Download a ready-made editor binary; building from source is optional and slower.",
+  "effort": "easy",
+  "verdict": "worth",
+  "reason": "Mature, permissive licence and ready-made downloads; no cost to try.",
+  "run": [],
+  "run_note": "Download the editor from godotengine.org/download. The README gives no install commands.",
+  "uses": [
+    "content"
+  ]
+}

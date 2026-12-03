@@ -1,0 +1,16 @@
+{
+  "id": "hf:Zyphra/ZONOS3-Mini",
+  "what": "Open text-to-speech model with voice cloning in 43 languages; about 100M active parameters (800M total).",
+  "who": "Teams adding voice to apps, games or narration",
+  "business": "Can cut cloud text-to-speech fees; voice cloning needs consent and care.",
+  "technical": "800M-parameter MoE. Runs in a WebGPU browser, via SGLang-Omni on an NVIDIA GPU, or Zyphra's native runtimes. Apache-2.0. Young.",
+  "effort": "medium",
+  "verdict": "maybe",
+  "reason": "Easy to try in the browser, but it is under a month old and server use needs GPU setup.",
+  "run": [],
+  "run_note": "Try it in a WebGPU browser at Zonos Voice Studio (link in the model card). The server route needs SGLang-Omni installed first.",
+  "uses": [
+    "content",
+    "support"
+  ]
+}

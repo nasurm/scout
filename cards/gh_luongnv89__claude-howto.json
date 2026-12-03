@@ -1,0 +1,20 @@
+{
+  "id": "gh:luongnv89/claude-howto",
+  "what": "A guide with tutorials and copy-paste templates for Claude Code: slash commands, memory files, skills, hooks and MCP.",
+  "who": "Developers and team leads adopting Claude Code",
+  "business": "Shortens the learning period for Claude Code and gives ready templates, but only helps if you already use it.",
+  "technical": "Markdown guides and config templates, MIT licence. Needs Claude Code installed, which requires an Anthropic account.",
+  "effort": "easy",
+  "verdict": "maybe",
+  "reason": "Handy learning material, but only useful to people who already pay for or use Claude Code.",
+  "run": [
+    "git clone https://github.com/luongnv89/claude-howto.git",
+    "cd claude-howto",
+    "mkdir -p /path/to/your-project/.claude/commands",
+    "cp 01-slash-commands/optimize.md /path/to/your-project/.claude/commands/"
+  ],
+  "run_note": "Replace /path/to/your-project, then type /optimize in Claude Code.",
+  "uses": [
+    "coding"
+  ]
+}

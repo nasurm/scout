@@ -1,0 +1,22 @@
+{
+  "id": "gh:promptfoo/promptfoo",
+  "what": "A CLI and library to test, compare and red-team LLM prompts and apps with repeatable evals.",
+  "who": "Teams building LLM features",
+  "business": "Catches prompt regressions and some safety holes before release; can run in CI.",
+  "technical": "Node.js CLI, MIT. Evals run locally, but most model providers need your own API key, which costs money.",
+  "effort": "easy",
+  "verdict": "worth",
+  "reason": "Free, local and quick to start; you pay only for the model calls your tests make.",
+  "run": [
+    "npm install -g promptfoo",
+    "promptfoo init --example getting-started",
+    "cd getting-started",
+    "promptfoo eval",
+    "promptfoo view"
+  ],
+  "run_note": "Set a provider key first, for example OPENAI_API_KEY.",
+  "uses": [
+    "coding",
+    "security"
+  ]
+}

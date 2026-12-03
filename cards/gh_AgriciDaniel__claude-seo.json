@@ -1,0 +1,21 @@
+{
+  "id": "gh:AgriciDaniel/claude-seo",
+  "what": "A Claude Code plugin that audits a website for SEO and AI-search readiness and returns a prioritised fix list.",
+  "who": "Founders and marketers who already use Claude Code.",
+  "business": "Can replace a first-pass paid SEO audit, but each run uses many Claude agents, so it costs Claude usage.",
+  "technical": "Claude Code 1.0.33+, Python 3.11-3.14, Node.js; installs its own headless browser. MIT. Optional paid extras (DataForSEO). Google data needs your own keys.",
+  "effort": "medium",
+  "verdict": "maybe",
+  "reason": "Free and open, but it needs Claude Code and uses up to 18 agents per audit, so the real cost is Claude usage.",
+  "run": [
+    "/plugin marketplace add AgriciDaniel/claude-seo",
+    "/plugin install claude-seo@agricidaniel-claude-seo",
+    "/seo setup",
+    "/seo audit https://example.com"
+  ],
+  "run_note": "Type these inside Claude Code; the audit takes roughly 10 to 15 minutes.",
+  "uses": [
+    "sales",
+    "content"
+  ]
+}

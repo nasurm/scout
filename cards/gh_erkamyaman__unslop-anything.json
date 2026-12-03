@@ -1,0 +1,19 @@
+{
+  "id": "gh:erkamyaman/unslop-anything",
+  "what": "A skill pack and checker that has your coding agent review an app's UI for generic AI-made patterns and fix them.",
+  "who": "Developers shipping AI-assisted web or mobile UIs",
+  "business": "Gives a quick design review of an app before release, which may cut obvious UI complaints.",
+  "technical": "Node 18+ installer, no dependencies, MIT. Installs skills into Claude Code, Codex, Cursor and others. Young: created Nov 2026.",
+  "effort": "easy",
+  "verdict": "maybe",
+  "reason": "Cheap to try, but it is a month old and its claims come from its own study.",
+  "run": [
+    "npx unslop-anything",
+    "npx unslop-anything detect src/"
+  ],
+  "run_note": "Then tell your agent: /unslop-anything review my app",
+  "uses": [
+    "coding",
+    "content"
+  ]
+}

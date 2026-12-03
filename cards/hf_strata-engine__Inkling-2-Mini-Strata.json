@@ -1,0 +1,18 @@
+{
+  "id": "hf:strata-engine/Inkling-2-Mini-Strata",
+  "what": "Compressed packs of Thinking Machines Lab's Inkling 2 Mini (26.4B parameters, text and images) for the Strata local runner.",
+  "who": "Developers wanting a large local model on a single consumer GPU",
+  "business": "Runs a 26B model without per-token API fees, but you download 10 to 19 GB and trust a one-person runner app.",
+  "technical": "Needs the third-party Strata app; works from a 4 GiB GPU with spill into RAM, 12 to 24 GiB fits the packs. Apache-2.0. Young: created Nov 2026.",
+  "effort": "medium",
+  "verdict": "maybe",
+  "reason": "Runs on modest GPUs, but it is days old and depends on an unvetted installer script from an individual's repo.",
+  "run": [
+    "curl -fsSL --connect-timeout 15 --max-time 120 https://github.com/Niko1221/Strata/releases/latest/download/install.sh -o install.sh && sh install.sh",
+    "strata launch"
+  ],
+  "run_note": "Linux or Mac; Windows has a PowerShell command in the README. Pick a pack that matches your GPU memory.",
+  "uses": [
+    "coding"
+  ]
+}

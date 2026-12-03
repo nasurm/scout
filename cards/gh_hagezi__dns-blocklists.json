@@ -1,0 +1,15 @@
+{
+  "id": "gh:hagezi/dns-blocklists",
+  "what": "Lists of domains for DNS servers and ad blockers to block ads, trackers, malware, phishing and scams.",
+  "who": "IT admins and home or office network owners",
+  "business": "Can cut ad, tracker and malware traffic network-wide, at no cost, though stricter lists may block sites people need.",
+  "technical": "Plain-text lists in many formats, updated often. GPL-3.0 (copyleft). Needs a DNS server or blocker such as Pi-hole.",
+  "effort": "easy",
+  "verdict": "worth",
+  "reason": "Free and well kept; start with the milder lists, since stricter ones can break sites.",
+  "run": [],
+  "run_note": "A set of lists, not an app: pick the format for your DNS tool from the README.",
+  "uses": [
+    "security"
+  ]
+}

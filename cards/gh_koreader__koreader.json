@@ -1,0 +1,13 @@
+{
+  "id": "gh:koreader/koreader",
+  "what": "A document and ebook reader for e-ink devices (Kindle, Kobo, PocketBook), Android and Linux. It opens PDF, EPUB, DjVu and more.",
+  "who": "People reading ebooks and PDFs on e-readers or tablets",
+  "business": "Personal tool with no real team impact; a free, customisable reader for existing devices.",
+  "technical": "Lua app, installed per device by following that device's guide. AGPL-3.0. Volunteer-run and actively developed.",
+  "effort": "medium",
+  "verdict": "worth",
+  "reason": "Free, mature and widely used on e-readers. Install steps differ by device, so follow your model's guide.",
+  "run": [],
+  "run_note": "No commands in the README. Pick your device's guide in the Installation section, or use the Releases page.",
+  "uses": []
+}

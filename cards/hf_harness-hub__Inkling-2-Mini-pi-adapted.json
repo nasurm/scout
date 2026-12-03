@@ -1,0 +1,20 @@
+{
+  "id": "hf:harness-hub/Inkling-2-Mini-pi-adapted",
+  "what": "A LoRA adapter that makes Inkling-2-Mini work better as the model behind the pi coding agent, with fewer steps and tokens.",
+  "who": "AI engineers running local coding agents",
+  "business": "Can cut tool calls and output tokens; per the card the gain is mainly under a time limit, not in raw accuracy.",
+  "technical": "Needs the base model (about 26B parameters), a vLLM nightly and a large GPU; Node.js 22.19+ for pi. Apache-2.0. Young; some card sections untested.",
+  "effort": "hard",
+  "verdict": "maybe",
+  "reason": "Heavy hardware and a nightly vLLM build; results are the authors' own and the gain fades with generous time.",
+  "run": [
+    "hf download harness-hub/Inkling-2-Mini-pi-adapted --include \"vllm/*\" --local-dir inkling-pi",
+    "vllm serve thinkingmachines/Inkling-2-Mini --enable-lora --max-lora-rank 32 --lora-modules inkling-pi=./inkling-pi/vllm --enable-auto-tool-choice --tool-call-parser inkling --reasoning-parser inkling --max-model-len 131072",
+    "npm install -g --ignore-scripts @earendil-works/pi-coding-agent"
+  ],
+  "run_note": "Needs vLLM nightly b976fff and a model entry in ~/.pi/agent/models.json (see README), then run pi against it.",
+  "uses": [
+    "coding",
+    "automation"
+  ]
+}

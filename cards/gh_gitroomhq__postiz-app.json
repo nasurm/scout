@@ -1,0 +1,16 @@
+{
+  "id": "gh:gitroomhq/postiz-app",
+  "what": "Social media scheduling tool: plan, post and analyse content across many networks, with optional AI helpers.",
+  "who": "Marketing teams and agencies that want to self-host",
+  "business": "Replaces a paid scheduler's subscription, but you take on hosting, upgrades and backups.",
+  "technical": "Pnpm monorepo: Next.js, NestJS, Prisma/Postgres, Redis, Temporal. AGPL-3.0 (copyleft). Needs your own developer app on each social network.",
+  "effort": "hard",
+  "verdict": "maybe",
+  "reason": "Free to host, but each network's app approval can take weeks (Meta, YouTube, TikTok); AI features need your own keys.",
+  "run": [],
+  "run_note": "README has no install commands; follow the Quick Start at docs.postiz.com. Postiz Cloud is the paid hosted option.",
+  "uses": [
+    "sales",
+    "automation"
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "id": "gh:redis/redis",
+  "what": "An in-memory data store used as a cache, database, message broker and search index.",
+  "who": "Developers who need a fast cache or queue",
+  "business": "Cuts database load and page response times by keeping hot data in memory.",
+  "technical": "C server, easiest as a Docker image. Version 8 is licensed as RSALv2, SSPLv1 or AGPLv3 at your choice; 7.2 and older are BSD.",
+  "effort": "medium",
+  "verdict": "worth",
+  "reason": "Standard, proven cache that starts in one command. Check the licence choice if you offer Redis as a service; running it for your own apps is fine.",
+  "run": [
+    "docker run -d -p 6379:6379 redis:latest"
+  ],
+  "run_note": "Needs Docker. Listens on port 6379. Add persistence and memory limits before relying on it.",
+  "uses": [
+    "data"
+  ]
+}

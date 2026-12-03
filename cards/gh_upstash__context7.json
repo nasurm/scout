@@ -1,0 +1,17 @@
+{
+  "id": "gh:upstash/context7",
+  "what": "A service and command-line tool that fetches current library documentation for your AI coding agent.",
+  "who": "Developers using AI coding assistants.",
+  "business": "Reduces answers based on outdated library docs, so less time fixing wrong code; the agent's questions go to Context7's hosted service.",
+  "technical": "Node.js 22.13+. Setup signs you in with OAuth and creates an API key; a free key is recommended for higher limits. MIT.",
+  "effort": "easy",
+  "verdict": "maybe",
+  "reason": "Easy and useful, but it needs an account sign-in and sends your documentation queries to a hosted service.",
+  "run": [
+    "npx ctx7 setup"
+  ],
+  "run_note": "Opens an OAuth sign-in, then installs a skill or MCP config for your agent.",
+  "uses": [
+    "coding"
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "id": "gh:magicuidesign/magicui",
+  "what": "A library of animated React interface components that you copy into your own project.",
+  "who": "Front-end developers and designers.",
+  "business": "Saves time building polished landing pages; you own the copied code but must maintain it.",
+  "technical": "React and Tailwind components added one at a time through the shadcn CLI per its docs. MIT.",
+  "effort": "easy",
+  "verdict": "worth",
+  "reason": "Free, permissive and low risk, if your project already uses React and Tailwind.",
+  "run": [],
+  "run_note": "The README has no commands; see magicui.design/docs for the shadcn-based install.",
+  "uses": [
+    "coding",
+    "content"
+  ]
+}

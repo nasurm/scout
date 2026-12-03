@@ -1,0 +1,19 @@
+{
+  "id": "gh:TauricResearch/TradingAgents",
+  "what": "A terminal chat tool where AI agents research companies and markets, citing sources for each figure. It does not place trades.",
+  "who": "Analysts and investors who want AI-assisted research",
+  "business": "Cuts hours of reading filings and news into a sourced answer, but you still check the numbers yourself.",
+  "technical": "Terminal app installed by a curl-to-shell script or npm. Needs a Tauric API key or another provider's LLM key. Apache-2.0.",
+  "effort": "medium",
+  "verdict": "maybe",
+  "reason": "Useful for research, but the quick start needs a Tauric account and API key, or a paid LLM key, and pipes a script into your shell.",
+  "run": [
+    "curl -fsSL https://tauric.ai/tradingagents/install.sh | sh",
+    "tradingagents"
+  ],
+  "run_note": "Get a Tauric API key first, or sign in with another model provider. Runs in the terminal.",
+  "uses": [
+    "data",
+    "knowledge"
+  ]
+}

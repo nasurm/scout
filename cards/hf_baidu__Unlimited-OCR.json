@@ -1,0 +1,16 @@
+{
+  "id": "hf:baidu/Unlimited-OCR",
+  "what": "Vision-language model that reads documents and images, including multi-page PDFs, and outputs the text.",
+  "who": "Teams with an NVIDIA GPU needing document OCR",
+  "business": "Can replace manual retyping of scanned documents, if you have GPU servers to host it.",
+  "technical": "NVIDIA GPU, CUDA 12.9, Python 3.12, pinned torch 2.10; needs trust_remote_code. MIT licence. Created June 2026.",
+  "effort": "hard",
+  "verdict": "maybe",
+  "reason": "Needs an NVIDIA GPU and pinned versions, and the model runs custom code; fine for a GPU team, heavy for others.",
+  "run": [],
+  "run_note": "The README shows pinned requirements and Python code, plus vLLM and SGLang setups; no single install command.",
+  "uses": [
+    "data",
+    "content"
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "id": "gh:mifi/lossless-cut",
+  "what": "Desktop app that trims and cuts video and audio files without re-encoding, using FFmpeg underneath.",
+  "who": "Video creators and anyone cutting large camera files",
+  "business": "Cuts big recordings in seconds without quality loss. No rendering time or subscription.",
+  "technical": "GPL-2.0 (copyleft). Electron app wrapping FFmpeg for Windows, macOS, Linux. Free from GitHub; store versions are a way to pay the author.",
+  "effort": "easy",
+  "verdict": "worth",
+  "reason": "Free, long-running tool that does one job well; GPL only matters if you redistribute it.",
+  "run": [],
+  "run_note": "README has no install commands: download from the GitHub releases page, or use an app store.",
+  "uses": [
+    "content"
+  ]
+}

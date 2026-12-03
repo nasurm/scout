@@ -1,0 +1,19 @@
+{
+  "id": "gh:microsoft/TokenEconomizer",
+  "what": "An agent plugin that learns how your repo works and trims unused tools to cut coding-agent token use.",
+  "who": "Teams paying for Claude Code, Codex or Copilot CLI",
+  "business": "May lower agent spend; the authors report 18-31% savings on their own benchmark, not yet checked by others.",
+  "technical": "Python 3.10+, standard library only, MIT. Uses your agent login, no extra key. Young: created Oct 2026. Stores learned data in ~/.tokeneconomizer.",
+  "effort": "medium",
+  "verdict": "maybe",
+  "reason": "Promising and from Microsoft Research, but only weeks old and its savings come from the authors' own tests.",
+  "run": [
+    "git clone https://github.com/microsoft/TokenEconomizer.git",
+    "claude plugin marketplace add \"$PWD/TokenEconomizer\"",
+    "claude plugin install tokeneconomizer@tokeneconomizer"
+  ],
+  "run_note": "Claude Code steps; keep the clone in place, then run /tokeneconomizer:status in a new session.",
+  "uses": [
+    "coding"
+  ]
+}

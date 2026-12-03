@@ -1,0 +1,15 @@
+{
+  "id": "hfd:fka/prompts.chat",
+  "what": "A CSV of community-written prompts for ChatGPT, Claude and other chat models, mirrored from the prompts.chat site.",
+  "who": "Anyone looking for starter prompts or prompt training data",
+  "business": "Gives a free list of prompts to browse and adapt instead of writing from scratch; quality varies and it is a mirror.",
+  "technical": "Dataset of CSV files. CC0-1.0 public domain. The card says the live version is on prompts.chat.",
+  "effort": "easy",
+  "verdict": "maybe",
+  "reason": "Free and public domain, but it is a loose prompt list and the live site is more current.",
+  "run": [],
+  "run_note": "The card has no commands. Browse the files on Hugging Face or use the prompts.chat site.",
+  "uses": [
+    "content"
+  ]
+}

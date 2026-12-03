@@ -1,0 +1,17 @@
+{
+  "id": "gh:oven-sh/bun",
+  "what": "JavaScript runtime that also bundles a package manager, test runner and bundler in one program, as an alternative to Node.js.",
+  "who": "JavaScript and TypeScript developers.",
+  "business": "Can shorten installs and test runs; swapping out Node in an existing project needs a compatibility check.",
+  "technical": "Single binary for Linux, macOS and Windows. Bun is MIT; the bundled JavaScriptCore engine is LGPL-2. Very active releases.",
+  "effort": "easy",
+  "verdict": "worth",
+  "reason": "Free, one-line install and easy to try beside Node; test your own app before switching.",
+  "run": [
+    "curl -fsSL https://bun.com/install | bash"
+  ],
+  "run_note": "On Windows: powershell -c \"irm bun.sh/install.ps1 | iex\".",
+  "uses": [
+    "coding"
+  ]
+}

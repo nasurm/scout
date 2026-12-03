@@ -1,0 +1,20 @@
+{
+  "id": "gh:zubair-trabzada/geo-seo-claude",
+  "what": "A Claude Code skill pack that audits a website for AI-search visibility and SEO, with commands like /geo audit and /geo report.",
+  "who": "SEO and content teams, digital agencies",
+  "business": "Speeds up site audits and client reports aimed at AI search. Its market statistics are the author's claims.",
+  "technical": "MIT. Needs Claude Code CLI, Python 3.10+, Git. The installer writes files to ~/.claude/skills/geo and creates a Python venv there.",
+  "effort": "medium",
+  "verdict": "maybe",
+  "reason": "Works only inside Claude Code, which is a paid tool, and the installer edits your Claude folder; review the script first.",
+  "run": [
+    "git clone https://github.com/zubair-trabzada/geo-seo-claude.git",
+    "cd geo-seo-claude",
+    "./install.sh"
+  ],
+  "run_note": "macOS/Linux shown; Windows uses ./install-win.sh in Git Bash. Then run /geo audit <url> in Claude Code.",
+  "uses": [
+    "content",
+    "sales"
+  ]
+}

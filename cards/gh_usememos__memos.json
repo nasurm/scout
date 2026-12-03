@@ -1,0 +1,17 @@
+{
+  "id": "gh:usememos/memos",
+  "what": "Self-hosted note-taking app with a timeline, Markdown, tags and sharing controls.",
+  "who": "Individuals and small teams wanting private notes",
+  "business": "Keeps notes on your own server instead of a paid note service.",
+  "technical": "Go app; one Docker container, data in one folder (~/.memos). MIT licence.",
+  "effort": "easy",
+  "verdict": "worth",
+  "reason": "One Docker command gets a working notes server; back up one folder and you are covered.",
+  "run": [
+    "docker run -d --name memos -p 5230:5230 -v ~/.memos:/var/opt/memos neosmemo/memos:stable"
+  ],
+  "run_note": "Needs Docker. Open http://localhost:5230 and create the first account.",
+  "uses": [
+    "knowledge"
+  ]
+}

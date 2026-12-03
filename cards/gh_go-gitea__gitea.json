@@ -1,0 +1,15 @@
+{
+  "id": "gh:go-gitea/gitea",
+  "what": "Self-hosted Git service with code review, issues, project boards, a package registry and CI that reuses GitHub Actions.",
+  "who": "Teams that want to host their own code",
+  "business": "Cuts hosting fees and keeps code on your own servers; you handle updates and backups.",
+  "technical": "Single Go program for Linux, macOS, Windows and more; official Docker image. MIT.",
+  "effort": "medium",
+  "verdict": "worth",
+  "reason": "Mature, light on resources and MIT; fine if someone owns upgrades and backups.",
+  "run": [],
+  "run_note": "README gives no install commands; see docs.gitea.com or the official Docker image. Building from source is for developers.",
+  "uses": [
+    "coding"
+  ]
+}

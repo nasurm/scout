@@ -1,0 +1,15 @@
+{
+  "id": "gh:xevrion/hatchzip",
+  "what": "Archive extractor that unpacks huge ZIP, 7z, RAR and tar files in place, cutting the archive as it goes to save disk space.",
+  "who": "People unpacking very large archives on nearly full disks",
+  "business": "Avoids buying disk space just to unpack a big download; the archive is consumed during extraction.",
+  "technical": "Rust desktop app and CLI. MIT or Apache-2.0. Young (created Oct 2026); Windows builds are not code-signed yet.",
+  "effort": "easy",
+  "verdict": "maybe",
+  "reason": "Solves a narrow problem, but it is young and eats the archive as it extracts. Keep a copy of important files.",
+  "run": [
+    "curl -fsSL https://raw.githubusercontent.com/xevrion/hatchzip/main/install.sh | sh"
+  ],
+  "run_note": "Linux/macOS CLI install; Windows users can run the setup .exe from Releases and right-click an archive.",
+  "uses": []
+}

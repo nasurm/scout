@@ -1,0 +1,22 @@
+{
+  "id": "gh:HarnessMD/munder-difflin",
+  "what": "A desktop app that runs a team of AI coding and research agents as an office, each in its own terminal and folder.",
+  "who": "Engineers and solo founders running several agents at once",
+  "business": "Puts several agent sessions in one window; each agent uses a subscription or API key you already pay for, so spend can climb.",
+  "technical": "Electron app built from source: Node 22, C/C++ toolchain for node-pty, plus at least one signed-in agent CLI. MIT; bundled art needs credit. Paid Pro edition exists.",
+  "effort": "medium",
+  "verdict": "maybe",
+  "reason": "Interesting orchestration idea, but you build it yourself, need existing agent subscriptions, and it runs autonomous agents that can burn tokens.",
+  "run": [
+    "git clone https://github.com/HarnessMD/munder-difflin.git",
+    "cd munder-difflin",
+    "nvm use",
+    "npm install",
+    "npm run dev"
+  ],
+  "run_note": "Needs Node 22 and a build toolchain; first run opens a setup walkthrough.",
+  "uses": [
+    "automation",
+    "coding"
+  ]
+}

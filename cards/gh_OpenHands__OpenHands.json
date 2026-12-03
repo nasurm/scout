@@ -1,0 +1,19 @@
+{
+  "id": "gh:OpenHands/OpenHands",
+  "what": "Agent Canvas: a self-hosted web app for starting and scheduling AI coding agents such as OpenHands, Claude Code and Codex.",
+  "who": "Engineering teams that want to run several coding agents from one place.",
+  "business": "Can hand routine tasks like issue triage and reports to agents, but you supply the model access and the agents act on your code.",
+  "technical": "Node.js 24+ and uv, or Docker. MIT. You bring your own LLM or agent account. No-sandbox mode gives agents full file access.",
+  "effort": "medium",
+  "verdict": "maybe",
+  "reason": "Capable and active, but agents get wide access to your machine and you need your own model account and a secure setup.",
+  "run": [
+    "npm install -g @openhands/agent-canvas",
+    "agent-canvas"
+  ],
+  "run_note": "Runs agents directly on your machine; the Docker option in the README sandboxes them.",
+  "uses": [
+    "coding",
+    "automation"
+  ]
+}

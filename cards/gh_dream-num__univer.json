@@ -1,0 +1,17 @@
+{
+  "id": "gh:dream-num/univer",
+  "what": "A JavaScript SDK for putting spreadsheet, document and slide editors inside your own web app.",
+  "who": "Product teams building web apps with editing features",
+  "business": "Saves building a spreadsheet editor from scratch, but collaboration and file import/export are sold separately.",
+  "technical": "TypeScript, runs in the browser, Apache-2.0 for the open-source packages. Server SDK and some modules are commercial and licensed separately.",
+  "effort": "medium",
+  "verdict": "maybe",
+  "reason": "Strong for embedding a sheet editor; real-time collaboration and Office file import/export need a paid licence.",
+  "run": [
+    "pnpm add @univerjs/presets @univerjs/preset-sheets-core"
+  ],
+  "run_note": "Add to a bundler app such as Vite, then paste the README snippet into a page with a div id app.",
+  "uses": [
+    "content"
+  ]
+}

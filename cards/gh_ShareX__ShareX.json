@@ -1,0 +1,16 @@
+{
+  "id": "gh:ShareX/ShareX",
+  "what": "A free Windows tool for screenshots, screen recording, annotation and uploading files with hotkeys.",
+  "who": "Windows users, support, QA and documentation teams.",
+  "business": "Saves time on bug reports and how-to docs; no account needed.",
+  "technical": "C# Windows desktop app. GPL-3.0 (copyleft, fine for internal use). Installer, portable build, Microsoft Store or Steam.",
+  "effort": "easy",
+  "verdict": "worth",
+  "reason": "Free, mature Windows capture tool with no account or ads, if your team works on Windows.",
+  "run": [],
+  "run_note": "Download the installer from getsharex.com/downloads; the README has no commands.",
+  "uses": [
+    "content",
+    "support"
+  ]
+}

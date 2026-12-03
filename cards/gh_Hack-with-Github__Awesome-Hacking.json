@@ -1,0 +1,15 @@
+{
+  "id": "gh:Hack-with-Github/Awesome-Hacking",
+  "what": "A collection of links to other curated lists on hacking, pentesting and security research, grouped by topic.",
+  "who": "Security students and pentesters looking for tools and learning material",
+  "business": "Gives a team one starting page for security references, so less time hunting for tools and guides.",
+  "technical": "Markdown list of links to other repos; nothing to install. CC0-1.0 (public domain). Many linked tools are offensive.",
+  "effort": "easy",
+  "verdict": "worth",
+  "reason": "Free, no setup, updated recently; quality depends on the linked lists, so vet each tool.",
+  "run": [],
+  "run_note": "A list: read it on GitHub, nothing to install.",
+  "uses": [
+    "security"
+  ]
+}

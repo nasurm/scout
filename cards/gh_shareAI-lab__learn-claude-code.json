@@ -1,0 +1,21 @@
+{
+  "id": "gh:shareAI-lab/learn-claude-code",
+  "what": "A 17-lesson Python course that builds a small coding-agent harness: an agent loop, tools, permissions and context compaction.",
+  "who": "Developers learning how AI coding agents work",
+  "business": "Builds team knowledge for writing custom agents. Running the lessons costs paid model calls.",
+  "technical": "MIT. Python with pip requirements. Needs an ANTHROPIC_API_KEY, which is a paid API account.",
+  "effort": "easy",
+  "verdict": "maybe",
+  "reason": "Clear teaching code, but the lessons will not run without a paid Anthropic API key.",
+  "run": [
+    "git clone https://github.com/shareAI-lab/learn-claude-code",
+    "cd learn-claude-code",
+    "pip install -r requirements.txt",
+    "cp .env.example .env",
+    "python s01_agent_loop/code.py"
+  ],
+  "run_note": "Put your ANTHROPIC_API_KEY in .env first. Later lessons: s08_context_compact, s17_goal_loop.",
+  "uses": [
+    "coding"
+  ]
+}

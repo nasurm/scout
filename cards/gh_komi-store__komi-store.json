@@ -1,0 +1,18 @@
+{
+  "id": "gh:komi-store/komi-store",
+  "what": "Desktop and Android app store that finds and installs releases from GitHub, Codeberg and other Git hosting sites.",
+  "who": "Developers and power users who install many open-source apps",
+  "business": "Saves time finding and updating open-source apps. Risk: it installs files nobody has vetted.",
+  "technical": "Apache-2.0. Kotlin Multiplatform; Windows, macOS, Android. README says it does not check installers for safety; macOS build is not notarized.",
+  "effort": "easy",
+  "verdict": "maybe",
+  "reason": "Handy, but it installs unreviewed downloads and the README disclaims any safety checking. Use only with trusted sources.",
+  "run": [
+    "brew tap komi-store/komi-store",
+    "brew install --cask komi-store"
+  ],
+  "run_note": "macOS via Homebrew; Windows uses Scoop or WinGet. macOS may show an unverified-app warning.",
+  "uses": [
+    "coding"
+  ]
+}

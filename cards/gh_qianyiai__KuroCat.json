@@ -1,0 +1,15 @@
+{
+  "id": "gh:qianyiai/KuroCat",
+  "what": "A desktop pet cat that sits on screen, reacts to your typing, and can show AI agent progress.",
+  "who": "Desktop users who want a novelty pet.",
+  "business": "No business gain; it hooks into global keyboard input and runs a local server, which adds a small security risk.",
+  "technical": "Rust and Tauri v2, about 76 MB RAM. Needs OS input-monitoring permission. MIT. Created Nov 2026, so young. README warns of a fake trojan site.",
+  "effort": "easy",
+  "verdict": "not",
+  "reason": "A weeks-old novelty app that reads global keystrokes and has copycat-site warnings; the risk outweighs the fun.",
+  "run": [
+    "brew install --cask qianyiai/tap/kurocat"
+  ],
+  "run_note": "macOS only; Windows and Linux installers are on its releases page.",
+  "uses": []
+}

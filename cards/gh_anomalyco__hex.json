@@ -1,0 +1,17 @@
+{
+  "id": "gh:anomalyco/hex",
+  "what": "Voice dictation app for Mac, Windows and Linux: hold a key, speak, and the text is pasted into the app you are in.",
+  "who": "Writers, developers and anyone who types a lot",
+  "business": "Faster than typing for notes and messages, and speech is transcribed on the device, not sent out.",
+  "technical": "Desktop app. Downloads a speech model on first run, then works offline. Has a local API and MCP server. MIT licence.",
+  "effort": "easy",
+  "verdict": "worth",
+  "reason": "Free, runs locally and installs like any desktop app; the optional OpenCode rewrite is the only outside link.",
+  "run": [
+    "brew install --cask anomalyco/tap/hex"
+  ],
+  "run_note": "macOS shown; Windows and Linux have installers listed in the README. A speech model downloads on first run.",
+  "uses": [
+    "content"
+  ]
+}

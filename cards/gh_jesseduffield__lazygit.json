@@ -1,0 +1,18 @@
+{
+  "id": "gh:jesseduffield/lazygit",
+  "what": "Terminal screen for git that lets you stage, commit, branch and rebase with keystrokes instead of typed commands.",
+  "who": "Developers who use git daily in the terminal.",
+  "business": "Makes git chores quicker; nothing to host and easy to drop.",
+  "technical": "Go command-line tool for macOS, Linux and Windows. MIT.",
+  "effort": "easy",
+  "verdict": "worth",
+  "reason": "Free, MIT, long running and low risk to try on any git repo.",
+  "run": [
+    "brew install lazygit",
+    "lazygit"
+  ],
+  "run_note": "Run lazygit inside a git repository. Windows: winget install -e --id=JesseDuffield.lazygit.",
+  "uses": [
+    "coding"
+  ]
+}

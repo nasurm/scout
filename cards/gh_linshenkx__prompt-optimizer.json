@@ -1,0 +1,17 @@
+{
+  "id": "gh:linshenkx/prompt-optimizer",
+  "what": "Web app, desktop app and Chrome extension that rewrite AI prompts, compare models side by side and save the best prompts.",
+  "who": "Developers and teams who write many AI prompts",
+  "business": "Gives a team one place to test and save prompt versions instead of scattered notes. Model calls cost whatever your provider charges.",
+  "technical": "TypeScript app, Docker image on port 8081. Needs your own LLM API key or local model. AGPL-3.0, a copyleft licence.",
+  "effort": "medium",
+  "verdict": "maybe",
+  "reason": "Handy if prompts are central to your work. Needs a model provider, and AGPL matters if you modify and host it for others.",
+  "run": [
+    "docker run -d -p 8081:80 --restart unless-stopped --name prompt-optimizer linshen/prompt-optimizer"
+  ],
+  "run_note": "Opens at localhost:8081. Add a model key in Model Manager. A hosted online version also exists.",
+  "uses": [
+    "coding"
+  ]
+}

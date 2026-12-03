@@ -1,0 +1,21 @@
+{
+  "id": "hf:speridlabs/idol",
+  "what": "Turns one photo of an object into a 3D Gaussian splat (.ply file), including sides the photo never showed.",
+  "who": "3D, AR and game teams with an NVIDIA GPU",
+  "business": "Can replace hours of manual 3D modelling for simple objects, if the output quality fits your needs.",
+  "technical": "Python 3.10+, PyTorch 2.5+, NVIDIA GPU with CUDA, 7.2 GB VRAM. Needs a Hugging Face login and two gated models. Apache-2.0. Young.",
+  "effort": "medium",
+  "verdict": "maybe",
+  "reason": "Needs gated model access (incl. FLUX.2-dev VAE; check its terms) and an NVIDIA GPU; the model is only five weeks old.",
+  "run": [
+    "hf auth login",
+    "git clone https://github.com/speridlabs/idol-sdk.git",
+    "cd idol-sdk",
+    "pip install -e .",
+    "python -m idol.sample --image photo.jpg --mode real"
+  ],
+  "run_note": "Accept the two gated models' terms on Hugging Face first; about 3 GB of weights download on first run.",
+  "uses": [
+    "content"
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "id": "gh:FFmpeg/FFmpeg",
+  "what": "Libraries and command-line tools to convert, stream, trim and inspect audio, video and subtitle files.",
+  "who": "Developers and anyone processing media files in bulk",
+  "business": "Handles video and audio conversion on your own machines with no per-minute fees, but the command line has a learning curve.",
+  "technical": "C libraries and CLI tools. Mainly LGPL 2.1+; some optional parts are GPL, which can affect how you ship it.",
+  "effort": "medium",
+  "verdict": "worth",
+  "reason": "Free, long-established and does nearly any media conversion; check the LGPL/GPL terms before bundling it.",
+  "run": [],
+  "run_note": "The README has no install steps. Most people use a package manager or a prebuilt binary from ffmpeg.org.",
+  "uses": [
+    "content",
+    "data"
+  ]
+}

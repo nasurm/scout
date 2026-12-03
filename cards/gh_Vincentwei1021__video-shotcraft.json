@@ -1,0 +1,18 @@
+{
+  "id": "gh:Vincentwei1021/video-shotcraft",
+  "what": "A Claude Code and Codex skill that captures your product pages and builds an editable animated promo video with Remotion.",
+  "who": "Product marketers and developers who want a promo video without an editor",
+  "business": "Cuts agency cost for a product promo; the output is code you can keep editing. Needs an AI coding agent and some render time.",
+  "technical": "Skill (Markdown) plus Remotion templates; Node.js, npm, FFmpeg. No API key. Apache-2.0, but Remotion may need a paid licence for companies.",
+  "effort": "medium",
+  "verdict": "maybe",
+  "reason": "Fine for individuals; the Remotion licence may cost a company money, and results depend on your coding agent. Mostly tested on macOS.",
+  "run": [
+    "npx skills add Vincentwei1021/video-shotcraft"
+  ],
+  "run_note": "Then ask your agent to make a promo; Remotion downloads its own Chrome on first render.",
+  "uses": [
+    "content",
+    "sales"
+  ]
+}

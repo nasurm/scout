@@ -1,0 +1,20 @@
+{
+  "id": "gh:XinaTian/MROffice",
+  "what": "Source code of five browser editors (documents, spreadsheets, slides, PDF, code) with an AI assistant, plus a desktop shell.",
+  "who": "Developers embedding office-style editors in their own app",
+  "business": "Can save licence fees for an in-app editor, but Word, Excel and PowerPoint files need the hosted service or the desktop app.",
+  "technical": "TypeScript and React, built with npm; Electron for desktop. AGPL-3.0 plus attribution terms (copyleft). AI has a free daily limit, then paid. Young, created November 2026.",
+  "effort": "hard",
+  "verdict": "maybe",
+  "reason": "Not a drop-in Microsoft Office replacement: the open editors use their own file formats and the AGPL applies to modified network use.",
+  "run": [
+    "npm install",
+    "npm run fonts",
+    "npm run build",
+    "npm run preview"
+  ],
+  "run_note": "Run inside the cloned repo. Opens at http://localhost:5178.",
+  "uses": [
+    "content"
+  ]
+}

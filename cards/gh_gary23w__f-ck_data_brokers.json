@@ -1,0 +1,19 @@
+{
+  "id": "gh:gary23w/f-ck_data_brokers",
+  "what": "Python script that writes and tracks opt-out and deletion letters to data brokers, run from your own computer.",
+  "who": "Individuals who want their data removed from broker lists",
+  "business": "Cuts the manual work of asking hundreds of brokers to delete you. Letters go out under your name, so you own the result.",
+  "technical": "Python 3.8+, no dependencies, MIT. Needs your email; auto-send needs an email app password. Young (created Nov 2026).",
+  "effort": "medium",
+  "verdict": "maybe",
+  "reason": "Useful idea, but a week-old project that emails brokers in your name; some brokers need manual forms. Review letters first.",
+  "run": [
+    "pip install fuck-data-brokers",
+    "fuck-data-brokers"
+  ],
+  "run_note": "Opens a menu; it asks for your name, email and city. README also offers downloading the single .py file.",
+  "uses": [
+    "security",
+    "automation"
+  ]
+}

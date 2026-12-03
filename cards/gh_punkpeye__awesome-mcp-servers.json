@@ -1,0 +1,16 @@
+{
+  "id": "gh:punkpeye/awesome-mcp-servers",
+  "what": "A curated list of Model Context Protocol servers, grouped by what they connect to.",
+  "who": "Developers connecting AI assistants to tools and data",
+  "business": "Saves research time finding MCP integrations; each listed server still needs its own vetting.",
+  "technical": "A Markdown list, nothing to run. MIT licence. Listed servers are third-party code with varied quality and permissions.",
+  "effort": "easy",
+  "verdict": "worth",
+  "reason": "Free, active index; review each server's code and permissions before connecting it.",
+  "run": [],
+  "run_note": "A list: read it on GitHub, nothing to install.",
+  "uses": [
+    "automation",
+    "coding"
+  ]
+}

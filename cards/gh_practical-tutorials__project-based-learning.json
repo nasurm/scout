@@ -1,0 +1,15 @@
+{
+  "id": "gh:practical-tutorials/project-based-learning",
+  "what": "A list of links to tutorials where you build a real application step by step, grouped by programming language.",
+  "who": "Junior developers and leads picking practice projects",
+  "business": "Gives new hires a ready list of build-it-yourself projects, so no one has to write a training plan from scratch.",
+  "technical": "Plain Markdown list of links, nothing to install. MIT. The linked tutorials are third-party and vary in age and quality.",
+  "effort": "easy",
+  "verdict": "worth",
+  "reason": "Free to use and clearly useful for learners. Check each linked tutorial is still current before assigning it.",
+  "run": [],
+  "run_note": "Nothing to install. Read the list on GitHub.",
+  "uses": [
+    "coding"
+  ]
+}

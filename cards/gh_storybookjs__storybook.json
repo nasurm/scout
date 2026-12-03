@@ -1,0 +1,17 @@
+{
+  "id": "gh:storybookjs/storybook",
+  "what": "Tool for building, testing and documenting UI components on their own, outside the full app.",
+  "who": "Frontend teams with a component library or design system",
+  "business": "Catches UI bugs earlier and gives designers and developers one place to review components.",
+  "technical": "Added to an existing JS project (React, Vue, Angular and more) via Node/npm. MIT licence. Very active, with frequent major versions.",
+  "effort": "medium",
+  "verdict": "worth",
+  "reason": "Mature, free, and standard for component work. Upgrades between major versions take some effort.",
+  "run": [
+    "npm create storybook@latest"
+  ],
+  "run_note": "Run at the root of an existing project; it configures Storybook for you.",
+  "uses": [
+    "coding"
+  ]
+}

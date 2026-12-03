@@ -1,0 +1,18 @@
+{
+  "id": "gh:junegunn/fzf",
+  "what": "A command-line tool that lets you search any list, such as files or shell history, by typing part of a name.",
+  "who": "Developers and sysadmins who work in a terminal",
+  "business": "Saves small amounts of time many times a day finding files and past commands.",
+  "technical": "Single Go binary, MIT licence. Works with Bash, Zsh, Fish and Vim. Shell key bindings need a one-time setup.",
+  "effort": "easy",
+  "verdict": "worth",
+  "reason": "One small free binary with no accounts and an obvious daily time saving for terminal users.",
+  "run": [
+    "git clone --depth 1 https://github.com/junegunn/fzf.git ~/.fzf",
+    "~/.fzf/install"
+  ],
+  "run_note": "Or brew install fzf. The install script offers shell key bindings.",
+  "uses": [
+    "coding"
+  ]
+}

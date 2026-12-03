@@ -1,0 +1,17 @@
+{
+  "id": "gh:BurntSushi/ripgrep",
+  "what": "Command-line search tool that finds text patterns across folders quickly and skips files your .gitignore excludes.",
+  "who": "Developers searching large codebases.",
+  "business": "Saves developers waiting on slow searches; nothing to host.",
+  "technical": "Rust command-line tool, packaged for macOS, Windows and Linux. Unlicense (public domain).",
+  "effort": "easy",
+  "verdict": "worth",
+  "reason": "Free, tiny, long established and easy to remove; a safe upgrade over plain grep.",
+  "run": [
+    "brew install ripgrep"
+  ],
+  "run_note": "On Windows use winget install BurntSushi.ripgrep.MSVC. Then run rg PATTERN.",
+  "uses": [
+    "coding"
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "id": "gh:reacher-z/Awesome-REA",
+  "what": "A curated list of tools, case studies and papers on reverse engineering websites, games, apps, binaries, firmware and protocols.",
+  "who": "Security researchers and developers studying how software works",
+  "business": "Collects reverse-engineering resources in one searchable place. Reverse engineering proprietary software can raise legal questions.",
+  "technical": "MIT. A link and data collection with a website, not software to install. Young: created under 2 months ago.",
+  "effort": "easy",
+  "verdict": "maybe",
+  "reason": "Useful as a reading list, but it is new and its large resource counts are the author's own claims.",
+  "run": [],
+  "run_note": "Nothing to install; browse awesomerea.org or the README.",
+  "uses": [
+    "security",
+    "coding"
+  ]
+}

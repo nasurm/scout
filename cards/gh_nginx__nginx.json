@@ -1,0 +1,22 @@
+{
+  "id": "gh:nginx/nginx",
+  "what": "Source code of the NGINX web server, reverse proxy, load balancer and content cache.",
+  "who": "Teams that host websites or APIs on their own servers",
+  "business": "Free, widely used front door for your sites; you handle config, TLS certificates and security updates yourself.",
+  "technical": "C; build needs gcc, make, PCRE and zlib headers. BSD 2-clause licence. Most users install prebuilt packages instead.",
+  "effort": "medium",
+  "verdict": "worth",
+  "reason": "Mature, free and well documented. Use the packaged binaries unless you need a custom build.",
+  "run": [
+    "sudo apt install gcc make",
+    "sudo apt install libpcre3-dev zlib1g-dev",
+    "git clone https://github.com/nginx/nginx.git",
+    "cd nginx",
+    "auto/configure",
+    "make",
+    "sudo make install",
+    "sudo /usr/local/nginx/sbin/nginx"
+  ],
+  "run_note": "Builds from source on Debian/Ubuntu; installs to /usr/local/nginx and serves on port 80.",
+  "uses": []
+}

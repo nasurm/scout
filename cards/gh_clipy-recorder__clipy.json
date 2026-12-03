@@ -1,0 +1,19 @@
+{
+  "id": "gh:clipy-recorder/clipy",
+  "what": "Open-source screen recorder and Claude Code plugins that turn a video or recording into a transcript and screenshots an agent can read.",
+  "who": "Developers who send bug reports or demos to coding agents",
+  "business": "Saves typing out bugs and walkthroughs for an AI agent; the plugin runs on your machine with no account.",
+  "technical": "Young (Nov 2026). Plugins need Claude Code; Node 18.17+ and ffmpeg. Building the desktop app needs Rust 1.88+, Node 20.19+, pnpm. Apache-2.0.",
+  "effort": "easy",
+  "verdict": "maybe",
+  "reason": "The /watch plugin is quick to try, but the project is under two weeks old and the full recorder app has to be built from source.",
+  "run": [
+    "/plugin marketplace add clipy-recorder/clipy",
+    "/plugin install watch@clipy",
+    "/watch ./demo.mov summarize this"
+  ],
+  "run_note": "Run inside Claude Code; the screen recorder app is a separate source build.",
+  "uses": [
+    "coding"
+  ]
+}

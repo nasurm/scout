@@ -1,0 +1,18 @@
+{
+  "id": "gh:davila7/claude-code-templates",
+  "what": "Catalog of ready-made Claude Code add-ons (agents, skills, commands, hooks, MCP servers) that you install from the terminal.",
+  "who": "Claude Code users",
+  "business": "Saves hours writing your own Claude Code setup by picking from about 1,980 shared components.",
+  "technical": "Node.js CLI run with npx, no global install. MIT. Components are community-made, so read hooks and MCP servers before installing.",
+  "effort": "easy",
+  "verdict": "worth",
+  "reason": "Free, quick to try and the install is interactive. Review what each component does, since hooks run commands.",
+  "run": [
+    "npx claude-code-templates@latest"
+  ],
+  "run_note": "Opens an interactive picker in the terminal. Needs Node.js and Claude Code.",
+  "uses": [
+    "coding",
+    "automation"
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "id": "gh:tinyhumansai/openhuman",
+  "what": "Desktop app and Rust library for running AI agents, aimed at running many agents on small servers.",
+  "who": "Developers experimenting with agent systems",
+  "business": "May lower server cost for running many agents, but the speed and cost figures are the project's own tests, not verified here.",
+  "technical": "Rust app with desktop installers. Labelled early beta. GPL-3.0, a copyleft licence. Created Feb 2026.",
+  "effort": "medium",
+  "verdict": "maybe",
+  "reason": "Interesting idea, but the README itself warns of an early beta with rough edges. Pilot it away from production.",
+  "run": [
+    "curl -fsSL https://raw.githubusercontent.com/tinyhumansai/openhuman/main/scripts/install.sh | bash"
+  ],
+  "run_note": "macOS and Linux command; Windows uses a PowerShell script or the downloadable installer.",
+  "uses": [
+    "automation",
+    "coding"
+  ]
+}

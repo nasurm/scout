@@ -1,0 +1,17 @@
+{
+  "id": "gh:storytold/filmcraft",
+  "what": "An open-source video editor written in Rust, with colour grading, titles, audio mixing and export.",
+  "who": "Video editors and developers willing to try alpha software",
+  "business": "A free editor to experiment with; the authors rate it about 56% ready for real production work.",
+  "technical": "Rust, built with cargo; GPU needed. Marked alpha, young (about two months old). MIT or Apache-2.0, your choice.",
+  "effort": "hard",
+  "verdict": "maybe",
+  "reason": "Interesting but alpha, and you build it from source; not for client work yet.",
+  "run": [
+    "cargo run --release -p filmcraft"
+  ],
+  "run_note": "Run inside a clone of the repo with the Rust toolchain installed; opens the desktop app with a demo project.",
+  "uses": [
+    "content"
+  ]
+}

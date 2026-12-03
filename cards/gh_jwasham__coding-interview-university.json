@@ -1,0 +1,15 @@
+{
+  "id": "gh:jwasham/coding-interview-university",
+  "what": "A long self-study plan of computer science topics, with links and videos, for software engineering job interviews.",
+  "who": "Self-taught developers preparing for technical interviews.",
+  "business": "Little for a team directly; useful if you coach junior hires or want a shared study list.",
+  "technical": "A Markdown reading list, nothing to install. CC-BY-SA-4.0 (share-alike). The author says it is far more than most people need.",
+  "effort": "easy",
+  "verdict": "worth",
+  "reason": "Free and zero setup, but plan on selecting topics yourself; the author admits it is too much for most.",
+  "run": [],
+  "run_note": "Read it on GitHub; the README's fork steps only track your own progress.",
+  "uses": [
+    "knowledge"
+  ]
+}

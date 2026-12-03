@@ -1,0 +1,17 @@
+{
+  "id": "gh:pmndrs/zustand",
+  "what": "Small state-management library for React apps: one hook holds shared data and re-renders only the components that read it.",
+  "who": "React front-end developers.",
+  "business": "Less boilerplate than Redux for sharing app state; adds one small dependency.",
+  "technical": "npm package with TypeScript types; used inside a React project. MIT.",
+  "effort": "easy",
+  "verdict": "worth",
+  "reason": "Small, MIT, one-line install and simple to remove; fits React apps that outgrew local state.",
+  "run": [
+    "npm install zustand"
+  ],
+  "run_note": "Add to an existing React project; import create from zustand.",
+  "uses": [
+    "coding"
+  ]
+}

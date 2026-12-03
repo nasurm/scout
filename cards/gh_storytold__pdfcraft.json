@@ -1,0 +1,20 @@
+{
+  "id": "gh:storytold/pdfcraft",
+  "what": "A native PDF reader and editor written in Rust: read, reorder, merge, split, secure and comment on PDFs.",
+  "who": "People wanting an offline PDF tool",
+  "business": "Could replace paid PDF editors and keeps files on your machine; the README says no account or telemetry.",
+  "technical": "Rust 1.95+ to build from source; releases are also offered. MIT OR Apache-2.0. Young: created Sep 2026. ArtCraft logos are trademarked.",
+  "effort": "medium",
+  "verdict": "maybe",
+  "reason": "Useful offline idea, but about two months old and the README's build path needs a Rust toolchain.",
+  "run": [
+    "git clone https://github.com/storytold/pdfcraft",
+    "cd pdfcraft",
+    "cargo xtask models",
+    "cargo run --release -p pdfcraft -- some.pdf"
+  ],
+  "run_note": "Needs Rust 1.95+; replace some.pdf with your file. Prebuilt releases are listed in the README.",
+  "uses": [
+    "content"
+  ]
+}

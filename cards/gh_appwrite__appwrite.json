@@ -1,0 +1,18 @@
+{
+  "id": "gh:appwrite/appwrite",
+  "what": "A self-hostable backend with sign-in, databases, file storage, functions and an MCP server, installed as a Docker stack.",
+  "who": "Developers and small teams building web or mobile apps",
+  "business": "Replaces building login, database and storage yourself; self-hosting means you run, back up and upgrade the stack.",
+  "technical": "Docker-based, several containers; Docker needed on the host. Cloud version is a paid service beyond free limits. BSD-3-Clause. Mature since 2019.",
+  "effort": "medium",
+  "verdict": "maybe",
+  "reason": "Proven and actively maintained, but self-hosting a multi-container backend is real ops work; the managed cloud avoids it for a fee.",
+  "run": [
+    "docker run -it --rm --publish 127.0.0.1:20080:20080 --volume /var/run/docker.sock:/var/run/docker.sock --volume \"$(pwd)\"/appwrite:/usr/src/code/appwrite:rw --entrypoint=\"install\" appwrite/appwrite:2.7.2"
+  ],
+  "run_note": "Needs Docker; open the printed setup URL, then the console at http://localhost.",
+  "uses": [
+    "coding",
+    "automation"
+  ]
+}

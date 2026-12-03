@@ -1,0 +1,15 @@
+{
+  "id": "gh:freeCodeCamp/freeCodeCamp",
+  "what": "Source code and lessons behind freeCodeCamp.org, a free site for learning web development, Python, databases and machine learning.",
+  "who": "People learning to code, and teachers",
+  "business": "Free training for staff or community members through the hosted site. No licence cost.",
+  "technical": "TypeScript. Software is BSD-3-Clause; the lessons in /curriculum are copyright freeCodeCamp, not open licence. README has no self-host steps.",
+  "effort": "hard",
+  "verdict": "maybe",
+  "reason": "The free hosted site is the useful part; running your own copy is contributor work the README does not document.",
+  "run": [],
+  "run_note": "Learn on freecodecamp.org. Setup for the code is in the contributor docs, not the README.",
+  "uses": [
+    "coding"
+  ]
+}

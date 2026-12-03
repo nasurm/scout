@@ -1,0 +1,19 @@
+{
+  "id": "gh:rustfs/rustfs",
+  "what": "An S3-compatible object storage server written in Rust, for single machines or clusters.",
+  "who": "Infrastructure teams that want self-hosted S3 storage.",
+  "business": "Can replace paid cloud storage or MinIO for files and backups; you take on disk care, upgrades and data safety.",
+  "technical": "Rust server, Docker or Linux. Apache-2.0. Runs as non-root user 10001. Pool changes follow strict rules, so plan the layout first.",
+  "effort": "medium",
+  "verdict": "maybe",
+  "reason": "Permissive licence and easy single-node start, but storage is critical data and needs backups and ops skill.",
+  "run": [
+    "mkdir -p data logs",
+    "chown -R 10001:10001 data logs",
+    "docker run -d -p 9000:9000 -p 9001:9001 -v $(pwd)/data:/data -v $(pwd)/logs:/logs rustfs/rustfs:latest"
+  ],
+  "run_note": "Needs Docker. S3 API on port 9000, web console on 9001.",
+  "uses": [
+    "data"
+  ]
+}

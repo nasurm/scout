@@ -1,0 +1,18 @@
+{
+  "id": "gh:ruvnet/ruflo",
+  "what": "Adds a set of agents, hooks, memory and an MCP server to Claude Code or Codex so several agents can work on one task.",
+  "who": "Developers experimenting with multi-agent coding workflows",
+  "business": "May speed up large refactors or reviews, but it adds many files and background parts to every project you set up.",
+  "technical": "Node.js CLI. init writes .claude/, hooks, CLAUDE.md and a daemon into your project. Needs Claude Code or Codex. MIT.",
+  "effort": "hard",
+  "verdict": "maybe",
+  "reason": "Large surface (98 agents, hooks, daemon) that changes your project setup. Try in a throwaway repo before a real one.",
+  "run": [
+    "npx ruflo@latest init"
+  ],
+  "run_note": "Run in your project folder, then open Claude Code there and give it a task.",
+  "uses": [
+    "coding",
+    "automation"
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "id": "hf:Comfy-Org/MiniMax-H3",
+  "what": "Repackaged MiniMax H3 video model files (many precisions, plus text encoders and LoRAs) to drop into ComfyUI's models folder.",
+  "who": "Teams already running ComfyUI with big GPUs",
+  "business": "Lets you generate video locally with no per-clip fees, but the hardware and licence limits are the catch.",
+  "technical": "Whole repo is about 545 GB of safetensors; 32B text encoder. Custom MiniMax licence excludes the US, EU, UK and South Korea. Needs ComfyUI.",
+  "effort": "hard",
+  "verdict": "maybe",
+  "reason": "The licence excludes the US, EU, UK and Korea, and the files need very large GPUs; check both before downloading.",
+  "run": [],
+  "run_note": "Card gives no commands; copy the files you need into the ComfyUI/models folders as its layout shows.",
+  "uses": [
+    "content"
+  ]
+}

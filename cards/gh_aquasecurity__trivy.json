@@ -1,0 +1,18 @@
+{
+  "id": "gh:aquasecurity/trivy",
+  "what": "A command-line scanner that checks container images, code and config files for known vulnerabilities and secrets.",
+  "who": "DevOps and security engineers",
+  "business": "Finds known security holes before release, for free, inside your existing build pipeline.",
+  "technical": "Single Go binary, also a Docker image. Apache-2.0. Mature and updated regularly.",
+  "effort": "easy",
+  "verdict": "worth",
+  "reason": "Free, easy to install and run, and fits straight into CI; results still need someone to triage.",
+  "run": [
+    "brew install trivy",
+    "trivy image python:3.4-alpine"
+  ],
+  "run_note": "macOS install; other options on its installation page. Prints a vulnerability report.",
+  "uses": [
+    "security"
+  ]
+}

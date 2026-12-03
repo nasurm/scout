@@ -1,0 +1,15 @@
+{
+  "id": "gh:tailwindlabs/tailwindcss",
+  "what": "A CSS framework where you style pages with small utility classes in your HTML instead of writing separate stylesheets.",
+  "who": "Front-end developers and web designers",
+  "business": "Keeps styling consistent across a site and cuts custom CSS. Switching an existing site costs rework.",
+  "technical": "MIT. Installed as an npm build tool; Node.js needed. README only links to the docs for install steps.",
+  "effort": "easy",
+  "verdict": "worth",
+  "reason": "Widely used, MIT and actively maintained; adding it to a Node project is quick.",
+  "run": [],
+  "run_note": "README has no install commands; see tailwindcss.com for setup. The old steps were for contributors.",
+  "uses": [
+    "coding"
+  ]
+}

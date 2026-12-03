@@ -1,0 +1,17 @@
+{
+  "id": "gh:PaddlePaddle/PaddleOCR",
+  "what": "Reads text, tables and layout from scanned PDFs and images in many languages and returns structured results.",
+  "who": "Teams digitising scanned documents in many languages",
+  "business": "Can cut manual retyping of scanned invoices and forms, but accuracy needs checking on your own documents.",
+  "technical": "Python on the PaddlePaddle framework; basic text recognition needs only core dependencies, document parsing needs extras. Apache-2.0.",
+  "effort": "medium",
+  "verdict": "worth",
+  "reason": "Free, widely used and actively updated; test it on your own scans first.",
+  "run": [],
+  "run_note": "The README has no install commands; it links per-pipeline docs at paddleocr.ai.",
+  "uses": [
+    "content",
+    "knowledge",
+    "automation"
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "id": "gh:nilbuild/developer-roadmap",
+  "what": "Source files for roadmap.sh: clickable learning paths for frontend, backend, DevOps, AI and other tech roles.",
+  "who": "Developers and managers planning skills or training paths.",
+  "business": "Gives a team a ready checklist of what to learn for a role; read it at roadmap.sh instead of running anything.",
+  "technical": "TypeScript site source. Licence is custom: personal use only, no reuse of the content or images elsewhere.",
+  "effort": "easy",
+  "verdict": "maybe",
+  "reason": "Good reading at roadmap.sh, but the licence bars reusing the content in your own training material or products.",
+  "run": [],
+  "run_note": "Nothing to run; read the roadmaps at roadmap.sh.",
+  "uses": [
+    "knowledge"
+  ]
+}

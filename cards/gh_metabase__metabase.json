@@ -1,0 +1,15 @@
+{
+  "id": "gh:metabase/metabase",
+  "what": "Business intelligence tool: connect a database, ask questions without SQL or with SQL, and build shared dashboards and alerts.",
+  "who": "Operations, finance and analyst teams that need dashboards from company data",
+  "business": "Lets non-technical staff answer data questions themselves instead of queuing requests to developers.",
+  "technical": "Java/Clojure server. Open-source edition is AGPL; the repo also holds paid commercial editions under a separate licence.",
+  "effort": "medium",
+  "verdict": "worth",
+  "reason": "Mature and free to self-host. Plan for a server, database access and regular updates.",
+  "run": [],
+  "run_note": "The README has no commands; it links to install guides on metabase.com. Metabase Cloud is a paid hosted option.",
+  "uses": [
+    "data"
+  ]
+}

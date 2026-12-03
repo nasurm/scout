@@ -1,0 +1,17 @@
+{
+  "id": "gh:rasbt/LLMs-from-scratch",
+  "what": "Code and notebooks for building a GPT-style language model step by step in PyTorch, companion to a book.",
+  "who": "Machine learning students and engineers",
+  "business": "Builds in-house understanding of how language models work. No licence cost, no API keys.",
+  "technical": "Apache-2.0 (the card's 'custom' was wrong). Python and PyTorch notebooks; main chapters run on a normal laptop, GPU used if present.",
+  "effort": "easy",
+  "verdict": "worth",
+  "reason": "Free Apache-2.0 course code that runs on a laptop; set up Python first using the repo's setup guide.",
+  "run": [
+    "git clone --depth 1 https://github.com/rasbt/LLMs-from-scratch.git"
+  ],
+  "run_note": "Then install Python packages as described in setup/README.md.",
+  "uses": [
+    "coding"
+  ]
+}

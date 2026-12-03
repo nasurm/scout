@@ -1,0 +1,19 @@
+{
+  "id": "gh:alirezarezvani/claude-skills",
+  "what": "A large set of Markdown skills with Python helper scripts that give coding agents task guides for engineering, product, marketing and compliance.",
+  "who": "Teams using Claude Code or similar agents",
+  "business": "Gives agents ready-made checklists for common work, so less prompt writing; quality varies across hundreds of skills.",
+  "technical": "Markdown instructions plus Python scripts that use only the standard library. Works with Claude Code and other agents. MIT.",
+  "effort": "easy",
+  "verdict": "maybe",
+  "reason": "Cheap to try and MIT licensed, but the breadth is huge and generic; install only the bundle you need and test it on real work.",
+  "run": [
+    "/plugin marketplace add alirezarezvani/claude-skills",
+    "/plugin install engineering-skills@claude-code-skills"
+  ],
+  "run_note": "Run inside Claude Code; other bundles include product-skills and marketing-skills.",
+  "uses": [
+    "coding",
+    "content"
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "id": "hf:Comfy-Org/Krea-2",
+  "what": "Krea-2 image model files (raw and turbo versions) plus nine style LoRAs, repackaged to drop into ComfyUI.",
+  "who": "Designers and developers who already run ComfyUI",
+  "business": "Lets a team generate images locally with no per-image fee. Needs a capable GPU and your own ComfyUI setup.",
+  "technical": "Safetensors files for ComfyUI, in bf16/fp8/int8 variants, plus a Qwen3-VL text encoder. Krea-2 community licence (custom); read it before commercial use.",
+  "effort": "medium",
+  "verdict": "maybe",
+  "reason": "Popular and well laid out, but you need ComfyUI, a GPU and a read of the custom licence first.",
+  "run": [],
+  "run_note": "The card only lists which ComfyUI folders each file goes in, plus workflows. Install ComfyUI first.",
+  "uses": [
+    "content"
+  ]
+}

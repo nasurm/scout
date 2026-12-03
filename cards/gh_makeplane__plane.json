@@ -1,0 +1,15 @@
+{
+  "id": "gh:makeplane/plane",
+  "what": "Project management tool for tracking work items, cycles (sprints), modules and roadmaps, with a hosted cloud or self-hosted option.",
+  "who": "Product and engineering teams wanting a Jira or Linear alternative",
+  "business": "Can replace a per-seat tracker and keep project data on your servers, but self-hosting means you run the database and upgrades.",
+  "technical": "TypeScript and Python app; self-host needs PostgreSQL, Redis, RabbitMQ and S3-style storage. AGPL-3.0 (copyleft).",
+  "effort": "hard",
+  "verdict": "maybe",
+  "reason": "Good fit if you want your own tracker, but self-hosting has several moving parts and AGPL applies if you modify and offer it.",
+  "run": [],
+  "run_note": "The README only links deployment guides (all-in-one Docker image or docs). Plane Cloud needs a sign-up.",
+  "uses": [
+    "coding"
+  ]
+}

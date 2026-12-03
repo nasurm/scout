@@ -1,0 +1,20 @@
+{
+  "id": "gh:langfuse/langfuse",
+  "what": "Records and shows what your AI app does: traces, costs, prompts and test scores, with cloud or self-hosted options.",
+  "who": "Teams building LLM apps and agents",
+  "business": "Shows where AI calls cost money or fail; self-hosting adds a stack to run and patch.",
+  "technical": "TypeScript app, self-hosted via Docker Compose. MIT except the ee folders. Self-host telemetry on by default; set TELEMETRY_ENABLED=false.",
+  "effort": "medium",
+  "verdict": "maybe",
+  "reason": "Strong fit for teams with a live LLM app; cloud is the easy path, self-hosting needs Docker and upkeep.",
+  "run": [
+    "git clone --depth=1 https://github.com/langfuse/langfuse.git",
+    "cd langfuse",
+    "docker compose up"
+  ],
+  "run_note": "Starts the self-hosted server; Langfuse Cloud avoids this but needs a sign-up.",
+  "uses": [
+    "coding",
+    "data"
+  ]
+}

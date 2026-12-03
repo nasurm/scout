@@ -1,0 +1,22 @@
+{
+  "id": "gh:bytedance/deer-flow",
+  "what": "Agent framework that splits a big task such as research or coding across sub-agents that run in a sandbox, with memory and skills.",
+  "who": "Developers building long-running AI agent workflows.",
+  "business": "Can run multi-step research and coding jobs, but costs model API fees and needs someone to run and secure it.",
+  "technical": "Python 3.12+ and Node 22+, Docker recommended. Needs a model API key. MIT. v2 is a full rewrite. README has a security notice for non-local use.",
+  "effort": "hard",
+  "verdict": "maybe",
+  "reason": "Capable, but needs Docker, paid model keys and care before exposing it beyond localhost.",
+  "run": [
+    "git clone https://github.com/bytedance/deer-flow.git",
+    "cd deer-flow",
+    "make setup",
+    "make docker-init",
+    "make docker-start"
+  ],
+  "run_note": "Needs Docker and a model API key. Opens at http://localhost:2026.",
+  "uses": [
+    "automation",
+    "coding"
+  ]
+}

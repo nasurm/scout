@@ -1,0 +1,18 @@
+{
+  "id": "gh:ajeetdsouza/zoxide",
+  "what": "A command-line directory jumper that remembers the folders you use most so you can switch to them with a few letters.",
+  "who": "Developers and anyone who lives in a terminal",
+  "business": "Saves a few seconds per folder change; no cost and no effect on customers or data.",
+  "technical": "Single Rust binary, works with bash, zsh, fish, PowerShell and others. No account or telemetry mentioned. MIT. Mature since 2020.",
+  "effort": "easy",
+  "verdict": "worth",
+  "reason": "Small, free and easy to remove; the shell line in your config is the only setup. Value is limited to terminal users.",
+  "run": [
+    "curl -sSfL https://raw.githubusercontent.com/ajeetdsouza/zoxide/main/install.sh | sh",
+    "eval \"$(zoxide init bash)\""
+  ],
+  "run_note": "Linux or macOS with bash; put the second line at the end of ~/.bashrc. Windows: winget install ajeetdsouza.zoxide.",
+  "uses": [
+    "coding"
+  ]
+}

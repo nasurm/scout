@@ -1,0 +1,19 @@
+{
+  "id": "hf:nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-4GB",
+  "what": "Small chat model from NVIDIA (8B parameters, 4-bit file) tuned for local voice and device assistants and tool use.",
+  "who": "Developers building on-device or low-latency assistants",
+  "business": "Lets you run an assistant on your own hardware with no per-call API fee. Needs an NVIDIA GPU machine.",
+  "technical": "8B parameters (4B effective), GGUF Q4_K_M, up to 64K context. README runs it via Docker llama.cpp with --gpus all (CUDA 13). OpenMDW-1.1 licence.",
+  "effort": "hard",
+  "verdict": "maybe",
+  "reason": "Promising small model, but the documented setup needs an NVIDIA GPU, Docker and CUDA 13. Test before committing.",
+  "run": [
+    "export MODEL_REPO=nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-4GB",
+    "export MODEL_FILE=Nemotron-3.5-Bolt-E4B-Q4_K_M.gguf",
+    "export MODEL_DIR=\"$PWD/bolt-models\"",
+    "hf download \"$MODEL_REPO\" \"$MODEL_FILE\" --local-dir \"$MODEL_DIR\"",
+    "docker run --rm --gpus all -p 8000:8000 -v \"$MODEL_DIR:/models:ro\" ghcr.io/ggml-org/llama.cpp:server-cuda13-b11459 -m \"/models/$MODEL_FILE\" --alias nemotron-bolt --host 0.0.0.0 --port 8000 -c 65536 -ngl 999 --jinja"
+  ],
+  "run_note": "Needs the hf CLI, Docker and an NVIDIA GPU. Serves an API on port 8000.",
+  "uses": []
+}

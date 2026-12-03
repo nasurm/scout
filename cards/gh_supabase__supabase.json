@@ -1,0 +1,15 @@
+{
+  "id": "gh:supabase/supabase",
+  "what": "An open source backend with a Postgres database, login, auto-generated APIs, file storage and functions, as a Firebase alternative.",
+  "who": "Web and mobile app teams that want a ready backend.",
+  "business": "Replaces building login, database APIs and storage from scratch; the hosted service has paid tiers, self-hosting means running many services.",
+  "technical": "Postgres plus several services. Hosted (account needed) or self-hosted with Docker. Apache-2.0.",
+  "effort": "medium",
+  "verdict": "maybe",
+  "reason": "Strong, widely used backend, but you either sign up for the hosted service or run and update a multi-service stack yourself.",
+  "run": [],
+  "run_note": "The README has no install steps: sign up at supabase.com or follow its self-hosting guide.",
+  "uses": [
+    "data"
+  ]
+}

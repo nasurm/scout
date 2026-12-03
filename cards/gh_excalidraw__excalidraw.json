@@ -1,0 +1,18 @@
+{
+  "id": "gh:excalidraw/excalidraw",
+  "what": "Whiteboard with a hand-drawn look for sketching diagrams. Use it free at excalidraw.com or embed the React component in your own app.",
+  "who": "Teams that sketch diagrams, and developers adding a whiteboard to an app",
+  "business": "Free diagramming and shared sketching with no sign-in on excalidraw.com. Paid Excalidraw+ adds team workspaces and cloud storage.",
+  "technical": "React/TypeScript npm package; needs a React app to embed it. MIT licence. The paid cloud workspace is a separate product.",
+  "effort": "medium",
+  "verdict": "worth",
+  "reason": "Mature, free and simple to try in the browser. Embedding it takes a React developer.",
+  "run": [
+    "npm install react react-dom @excalidraw/excalidraw"
+  ],
+  "run_note": "Adds the editor to your React app. To just draw, open excalidraw.com, no install.",
+  "uses": [
+    "content",
+    "coding"
+  ]
+}

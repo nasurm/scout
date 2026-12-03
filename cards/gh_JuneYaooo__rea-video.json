@@ -1,0 +1,18 @@
+{
+  "id": "gh:JuneYaooo/rea-video",
+  "what": "Breaks a video down shot by shot: filmed, AI-made or coded, with a plan to remake it. Writes an HTML report and a VIDEO.md file.",
+  "who": "Marketers and video makers studying how competitor clips are made",
+  "business": "Cuts the time spent reverse-engineering a rival's video ad. You still need your own footage or paid AI tools to remake it.",
+  "technical": "Python 3.10+ CLI plus ffmpeg, driven by Claude Code or Codex. Optional Gemini/Doubao key (paid). Apache-2.0. Young: created Oct 2026.",
+  "effort": "medium",
+  "verdict": "maybe",
+  "reason": "Useful idea, but only a month old and built to be run through an AI agent. Try it on one video first.",
+  "run": [
+    "claude plugin marketplace add JuneYaooo/rea-video",
+    "claude plugin install rea-video@rea-video"
+  ],
+  "run_note": "Needs Claude Code (or Codex), ffmpeg and Python 3.10+. Then ask the agent to break down a video file.",
+  "uses": [
+    "content"
+  ]
+}

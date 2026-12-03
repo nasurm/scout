@@ -1,0 +1,18 @@
+{
+  "id": "gh:gulucaptain/Best-Paper-Writing-Skill",
+  "what": "A Claude or Codex skill that drafts the title, abstract and introduction of an ML paper, modelled on award-winning papers.",
+  "who": "ML researchers and PhD students writing papers.",
+  "business": "Gives first drafts a clearer structure and leaves unknown numbers as TODO; you still check every claim.",
+  "technical": "Markdown skill with Python 3 helper scripts. CC-BY-4.0. About five weeks old. Benchmark claims come from the author.",
+  "effort": "easy",
+  "verdict": "maybe",
+  "reason": "Low cost to try, but young and narrow in use; the author's own test results are not independent.",
+  "run": [
+    "git clone https://github.com/gulucaptain/Best-Paper-Writing-Skill.git",
+    "cd Best-Paper-Writing-Skill && ./install.sh claude"
+  ],
+  "run_note": "Restart Claude Code, then ask it to use Best-Paper-Writing-Skill. Codex users run ./install.sh codex.",
+  "uses": [
+    "content"
+  ]
+}

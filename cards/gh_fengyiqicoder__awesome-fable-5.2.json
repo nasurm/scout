@@ -1,0 +1,15 @@
+{
+  "id": "gh:fengyiqicoder/awesome-fable-5.2",
+  "what": "A list of links to games, 3D scenes and web tools people built with Claude Fable 5.2, with video demos.",
+  "who": "Developers and hobbyists looking for ideas",
+  "business": "Shows what AI-built apps look like; nothing to adopt or run.",
+  "technical": "Markdown list, CC0-1.0. Links go to third-party sites. Young: under a month old.",
+  "effort": "easy",
+  "verdict": "maybe",
+  "reason": "Fun inspiration, not a tool. The project is weeks old and you have not vetted the linked sites.",
+  "run": [],
+  "run_note": "A list: read it on GitHub, nothing to install.",
+  "uses": [
+    "coding"
+  ]
+}

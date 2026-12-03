@@ -1,0 +1,17 @@
+{
+  "id": "gh:microsoft/AI-For-Beginners",
+  "what": "Free 12-week, 24-lesson course on AI basics with Jupyter notebooks, quizzes and labs in TensorFlow and PyTorch.",
+  "who": "Beginners and developers new to AI and machine learning",
+  "business": "Low-cost way to build AI basics across a team; costs only study time.",
+  "technical": "Jupyter notebooks in Python (TensorFlow, PyTorch). MIT licence. Runs on a laptop; Binder is available for browser use. Many translations make a full clone large.",
+  "effort": "easy",
+  "verdict": "worth",
+  "reason": "Free, structured and maintained by Microsoft. Its content is general, not specific to your business tools.",
+  "run": [
+    "git clone --filter=blob:none --sparse https://github.com/microsoft/AI-For-Beginners.git",
+    "cd AI-For-Beginners",
+    "git sparse-checkout set --no-cone '/*' '!translations' '!translated_images'"
+  ],
+  "run_note": "Clones without the translations; open the notebooks in Jupyter or use the Binder link.",
+  "uses": []
+}

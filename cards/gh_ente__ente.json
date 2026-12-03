@@ -1,0 +1,16 @@
+{
+  "id": "gh:ente/ente",
+  "what": "End-to-end encrypted photo storage, 2FA codes and document locker, with apps for all platforms and a self-hostable server.",
+  "who": "Privacy-minded individuals and small teams",
+  "business": "Keeps photos and codes out of big-tech clouds; the hosted plan is paid after 10 GB free.",
+  "technical": "Dart/Flutter apps, Go server, AGPL-3.0 (copyleft). Hosted use is simplest; self-hosting means running and backing up a server.",
+  "effort": "hard",
+  "verdict": "maybe",
+  "reason": "Good for the hosted service; self-hosting is real server work, and AGPL matters if you modify it.",
+  "run": [],
+  "run_note": "README has no install commands; use the apps at ente.com or follow the self-hosting docs.",
+  "uses": [
+    "security",
+    "content"
+  ]
+}

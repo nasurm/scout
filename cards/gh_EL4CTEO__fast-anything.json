@@ -1,0 +1,18 @@
+{
+  "id": "gh:EL4CTEO/fast-anything",
+  "what": "A command-line tool that profiles your app, has a coding agent port only the slowest functions to Rust, and replays real calls to check them.",
+  "who": "Developers with a slow hot path in Python, Node, Go or similar",
+  "business": "Can speed up one slow function without a rewrite; each port is checked and can be switched off.",
+  "technical": "Young (Nov 2026). Node/npm or cargo install; porting needs Rust and a coding agent (Claude, Codex) on a paid plan. MIT or Apache-2.0.",
+  "effort": "medium",
+  "verdict": "maybe",
+  "reason": "Reversible and tested per function, but under a month old and the speed figures are the author's own; try on a non-critical app first.",
+  "run": [
+    "npm i -g @el4cteo/fast-anything",
+    "fast-anything go --agent claude -- python app.py"
+  ],
+  "run_note": "Replace python app.py with your app's usual command; fast-anything doctor checks Rust.",
+  "uses": [
+    "coding"
+  ]
+}

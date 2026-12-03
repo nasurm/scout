@@ -1,0 +1,18 @@
+{
+  "id": "hf:ccore/Inkling-2-Mini-3D-Coder",
+  "what": "A fine-tune of Inkling 2 Mini that writes a Three.js 3D scene as one HTML file from a text description.",
+  "who": "Developers prototyping 3D web scenes.",
+  "business": "Quick 3D mockups from a sentence, but each scene uses tens of thousands of tokens and needs a large local model.",
+  "technical": "26B parameters. GGUF files from 17.5 GB (Q4) to 52 GB. Apache-2.0. Author calls it an early preview. Needs llama.cpp.",
+  "effort": "hard",
+  "verdict": "maybe",
+  "reason": "Fun result, but a 26B model needing about 18 GB or more of memory, and the author labels it a preview.",
+  "run": [
+    "llama-server -m gguf/Inkling-2-Mini-3D-Coder-Q4_K_M.gguf --mmproj mmproj-Inkling-2-Mini-BF16.gguf --jinja"
+  ],
+  "run_note": "Needs llama.cpp and the downloaded GGUF files. Use the README's system prompt, save output as index.html.",
+  "uses": [
+    "coding",
+    "content"
+  ]
+}

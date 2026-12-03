@@ -1,0 +1,19 @@
+{
+  "id": "hf:Alissonerdx/TE-PK-Minimax-H3",
+  "what": "Small adapter files that let other language models (Qwen, Gemma) feed text to the MiniMax H3 video model inside ComfyUI.",
+  "who": "ComfyUI users generating video with MiniMax H3.",
+  "business": "Lets you swap in a smaller text encoder for video generation; useful only if you already run this pipeline.",
+  "technical": "Safetensors adapters plus a ComfyUI custom node. Needs ComfyUI, the H3 video model, a separate text encoder (about 5 to 19 GB). Apache-2.0. Created last week.",
+  "effort": "hard",
+  "verdict": "maybe",
+  "reason": "Very new, niche and needs a GPU video pipeline already in place; only worth it for existing H3 users.",
+  "run": [
+    "cd ComfyUI/custom_nodes",
+    "git clone https://github.com/alisson-anjos/ComfyUI-H3-Text-Encoders.git",
+    "cd ComfyUI-H3-Text-Encoders && pip install -r requirements.txt"
+  ],
+  "run_note": "Then download an encoder and adapter into ComfyUI/models and wire the nodes as in the model card.",
+  "uses": [
+    "content"
+  ]
+}

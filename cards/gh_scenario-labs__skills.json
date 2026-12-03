@@ -1,0 +1,19 @@
+{
+  "id": "gh:scenario-labs/skills",
+  "what": "Markdown skill files that teach AI coding agents to make images, video, audio and 3D assets through the Scenario service.",
+  "who": "Game and creative teams using AI coding agents",
+  "business": "Lets an agent generate game art inside your workflow, but output depends on a paid third-party service.",
+  "technical": "Agent Skills (Markdown), not a Python package. Needs Node for npx, the Scenario MCP server and a Scenario account or API key. MIT.",
+  "effort": "medium",
+  "verdict": "maybe",
+  "reason": "Install is quick, but it only works with a Scenario account, so check that service's pricing first.",
+  "run": [
+    "npx skills add scenario-labs/skills --skill scenario",
+    "claude mcp add --transport http scenario https://mcp.scenario.com/mcp"
+  ],
+  "run_note": "Second command connects Claude Code to Scenario's MCP server; sign in with a Scenario account.",
+  "uses": [
+    "content",
+    "coding"
+  ]
+}

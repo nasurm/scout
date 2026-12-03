@@ -1,0 +1,19 @@
+{
+  "id": "hf:mistralai/Mistral-Multimodal-Embed-1B",
+  "what": "Turns images, videos and text in many languages into vectors in one space, so you can search video with a sentence.",
+  "who": "Developers building image or video search.",
+  "business": "One model for text, image and video search can replace separate pipelines; the card claims strong benchmark scores, untested here.",
+  "technical": "1.24B parameters, about 2.5 GB. Runs on CPU or NVIDIA GPU. Apache-2.0. Needs trust_remote_code=True. Released two weeks ago.",
+  "effort": "medium",
+  "verdict": "maybe",
+  "reason": "Small, permissive and official, but only two weeks old and it runs custom code shipped with the weights.",
+  "run": [
+    "uv sync",
+    "uv run python app.py"
+  ],
+  "run_note": "Run from the root of the GitHub repo mistralai/mistral-multimodal-embed (Gradio demo); needs uv.",
+  "uses": [
+    "knowledge",
+    "data"
+  ]
+}

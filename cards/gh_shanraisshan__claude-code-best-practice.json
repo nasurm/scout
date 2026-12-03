@@ -1,0 +1,15 @@
+{
+  "id": "gh:shanraisshan/claude-code-best-practice",
+  "what": "Reading list and notes on using Claude Code: features, commands, agents and workflow tips.",
+  "who": "Developers using Claude Code",
+  "business": "Can shorten the learning curve for Claude Code, but it is a third-party guide, not official documentation.",
+  "technical": "Markdown notes plus some example files, nothing to install. MIT licence. Claude Code changes quickly, so parts may go stale.",
+  "effort": "easy",
+  "verdict": "maybe",
+  "reason": "Handy index of features, but the official docs are the source of truth and this guide can lag behind.",
+  "run": [],
+  "run_note": "Read it on GitHub; nothing to install.",
+  "uses": [
+    "coding"
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "id": "gh:docling-project/docling",
+  "what": "Python library and command line tool that turns PDFs, Word, slides, HTML and more into Markdown or JSON, keeping tables and layout.",
+  "who": "Developers preparing documents for search or AI apps",
+  "business": "Cuts the manual work of cleaning documents before they go into a RAG or analysis pipeline; runs locally for private files.",
+  "technical": "Python 3.10+, pip install. Runs locally, including air-gapped setups. OCR and vision models optional. MIT.",
+  "effort": "easy",
+  "verdict": "worth",
+  "reason": "Free, runs on your own machine, MIT, actively maintained, and one command to try.",
+  "run": [
+    "pip install docling",
+    "docling https://arxiv.org/pdf/2206.01062"
+  ],
+  "run_note": "Writes a .md file in the current directory.",
+  "uses": [
+    "knowledge",
+    "data"
+  ]
+}

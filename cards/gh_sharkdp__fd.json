@@ -1,0 +1,18 @@
+{
+  "id": "gh:sharkdp/fd",
+  "what": "A fast, friendly command-line tool for finding files, as a simpler alternative to find.",
+  "who": "Developers and system administrators.",
+  "business": "Saves a little time on every file search; free and a single small program.",
+  "technical": "Rust command-line tool for Windows, macOS and Linux. Licensed MIT or Apache-2.0, at your choice.",
+  "effort": "easy",
+  "verdict": "worth",
+  "reason": "Mature, tiny, free and easy to remove; a clear everyday gain for anyone who uses a terminal.",
+  "run": [
+    "brew install fd",
+    "fd pattern"
+  ],
+  "run_note": "macOS shown; other systems use apt, scoop, winget or cargo per the README. Replace pattern with a file name.",
+  "uses": [
+    "coding"
+  ]
+}

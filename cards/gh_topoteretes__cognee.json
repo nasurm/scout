@@ -1,0 +1,20 @@
+{
+  "id": "gh:topoteretes/cognee",
+  "what": "A Python memory layer that turns documents and agent sessions into a searchable knowledge graph for AI agents.",
+  "who": "Developers building AI agents that need long-term memory.",
+  "business": "Lets agents reuse past context instead of starting cold; generated answers need an LLM key, which adds API cost.",
+  "technical": "Python 3.10-3.14. Runs locally without an LLM key using small models downloaded on first use. Better answers need an OpenAI-style key. Apache-2.0.",
+  "effort": "medium",
+  "verdict": "maybe",
+  "reason": "Active and runs locally, but you must wire it into your agents and the local demo extractor is basic.",
+  "run": [
+    "uv pip install \"cognee[gliner]\"",
+    "cognee-cli remember \"Marie Curie was born in Warsaw.\" -d local_quickstart",
+    "cognee-cli recall \"Where was Marie Curie born?\" -d local_quickstart"
+  ],
+  "run_note": "First run downloads local models; no LLM key needed for this test.",
+  "uses": [
+    "knowledge",
+    "coding"
+  ]
+}

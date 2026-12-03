@@ -1,0 +1,20 @@
+{
+  "id": "hf:inclusionAI/Ming-Image-0.2-Design",
+  "what": "A 6B text-to-image model aimed at graphic design, UI mockups and readable text inside images.",
+  "who": "Teams with GPU servers that want in-house design image generation",
+  "business": "Could replace paid image-generation services for banners and mockups, but needs expensive GPU hardware.",
+  "technical": "6B DiT model, MIT licence. README validates one CUDA GPU with 80 GiB VRAM, BF16. Created Nov 2026, so young.",
+  "effort": "hard",
+  "verdict": "maybe",
+  "reason": "MIT licence and strong design focus, but the 80 GiB GPU and the new release make it costly to adopt.",
+  "run": [
+    "git clone https://github.com/inclusionAI/Ming-Image",
+    "cd Ming-Image",
+    "pip install -r requirements.txt",
+    "python infer.py --model inclusionAI/Ming-Image-0.2-Design --task text-to-image --prompt assets/t2i_four_seasons_cabin_prompt.json --width 2048 --height 2048 --output-dir outputs/t2i"
+  ],
+  "run_note": "Needs a CUDA GPU with 80 GiB VRAM; images are written to outputs/t2i.",
+  "uses": [
+    "content"
+  ]
+}

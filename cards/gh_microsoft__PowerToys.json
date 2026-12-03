@@ -1,0 +1,17 @@
+{
+  "id": "gh:microsoft/PowerToys",
+  "what": "Free Microsoft utilities for Windows, such as window layouts, keyboard remapping, bulk rename, colour picker and a quick launcher.",
+  "who": "Windows users and IT staff in small offices.",
+  "business": "Gives staff window snapping, shortcut remaps and screen tools at no licence cost.",
+  "technical": "Windows desktop app, over 30 utilities. MIT. Logs basic diagnostic data (telemetry); see its privacy page.",
+  "effort": "easy",
+  "verdict": "worth",
+  "reason": "Free, MIT, from Microsoft and updated this week; try on one machine before rolling out.",
+  "run": [
+    "winget install Microsoft.PowerToys -s winget"
+  ],
+  "run_note": "Windows only. Also on the Microsoft Store and GitHub releases.",
+  "uses": [
+    "automation"
+  ]
+}

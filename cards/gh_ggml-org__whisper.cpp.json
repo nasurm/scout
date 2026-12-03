@@ -1,0 +1,23 @@
+{
+  "id": "gh:ggml-org/whisper.cpp",
+  "what": "Runs OpenAI's Whisper speech-to-text model locally in C/C++, with no cloud service.",
+  "who": "Developers adding offline transcription",
+  "business": "Removes per-minute transcription fees and keeps audio on your machine.",
+  "technical": "C/C++ built with CMake; MIT. Downloads a ggml model file (base.en is small). Input must be 16-bit WAV, so convert with ffmpeg.",
+  "effort": "medium",
+  "verdict": "worth",
+  "reason": "Free, mature and local; setup is a build step and audio conversion, not a click-install.",
+  "run": [
+    "git clone https://github.com/ggml-org/whisper.cpp.git",
+    "cd whisper.cpp",
+    "sh ./models/download-ggml-model.sh base.en",
+    "cmake -B build",
+    "cmake --build build -j --config Release",
+    "./build/bin/whisper-cli -f samples/jfk.wav"
+  ],
+  "run_note": "Needs a C++ compiler and CMake; bigger models are more accurate but slower.",
+  "uses": [
+    "knowledge",
+    "content"
+  ]
+}

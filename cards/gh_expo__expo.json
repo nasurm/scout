@@ -1,0 +1,15 @@
+{
+  "id": "gh:expo/expo",
+  "what": "A framework and toolset for building Android, iOS and web apps in React and JavaScript, with a CLI, router and device libraries.",
+  "who": "JavaScript and React developers building mobile apps",
+  "business": "One codebase for several platforms instead of separate native teams. Store builds can use paid hosted EAS services.",
+  "technical": "MIT. TypeScript monorepo; needs Node.js plus Android or iOS tooling. Hosted EAS build and submit services are separate and partly paid.",
+  "effort": "medium",
+  "verdict": "maybe",
+  "reason": "Good fit for React teams, but mobile toolchains, store accounts and app upgrades add real work.",
+  "run": [],
+  "run_note": "README has no install commands; follow docs.expo.dev. The cloned repo is the project's own source, not an app starter.",
+  "uses": [
+    "coding"
+  ]
+}

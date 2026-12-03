@@ -1,0 +1,15 @@
+{
+  "id": "hf:black-forest-labs/FLUX.1-dev",
+  "what": "A 12-billion-parameter text-to-image model that turns written prompts into pictures.",
+  "who": "Designers and developers who want a local image generator for non-commercial work.",
+  "business": "Saves paying per image to a hosted service, but the licence bars commercial use without a separate deal with the maker.",
+  "technical": "12B parameters (BF16), diffusers library, needs a large-memory GPU. Gated: free sign-in and licence acceptance. Non-commercial licence.",
+  "effort": "hard",
+  "verdict": "maybe",
+  "reason": "Good for testing and personal use, but the non-commercial licence rules out most business use as is.",
+  "run": [],
+  "run_note": "The model card is behind a login, so exact steps could not be checked; accept the licence on Hugging Face first.",
+  "uses": [
+    "content"
+  ]
+}

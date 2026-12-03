@@ -1,0 +1,21 @@
+{
+  "id": "gh:Wangdev0/ebti",
+  "what": "Command-line tool that turns Solana, Robinhood Chain and brokerage CSV trades into one plain-language log with hash checks.",
+  "who": "Crypto traders and people auditing trade records",
+  "business": "Makes mixed trade files readable in one list; the hash only shows a row changed, not that the trade is real.",
+  "technical": "TypeScript CLI, Node 22 or newer, no database. MIT licence. Created 30 Nov 2026, so very young.",
+  "effort": "easy",
+  "verdict": "maybe",
+  "reason": "Clear and self-contained, but only days old with rapid star growth and no track record; test on sample data first.",
+  "run": [
+    "git clone https://github.com/Wangdev0/ebti.git",
+    "cd ebti",
+    "npm install",
+    "npm run demo",
+    "npx ebti show --events out/events.jsonl"
+  ],
+  "run_note": "Needs Node 22+. The demo uses sample data and prints a readable story.",
+  "uses": [
+    "data"
+  ]
+}
