@@ -2277,6 +2277,18 @@ def fts_query(q):
     return " ".join(f'"{w}"*' for w in words)
 
 
+# words that say nothing about the job ("best repo for ui guidelines" is about "ui guidelines")
+FILLER = set("a an the for of to and or in on with by is are be best good great top recommended popular repo repos repository "
+             "repositories tool tools project projects open source opensource github hugging face library libraries framework find "
+             "me my i we want need some any how what which that this list".split())
+
+
+def fts_any(q):
+    """Any of the query's meaningful words, for when all of them together match too little."""
+    words = [w for w in re.findall(r"[\w؀-ۿ]+", q.lower()) if w not in FILLER and len(w) > 1][:8]
+    return " OR ".join(f'"{w}"*' for w in words) if len(words) > 1 else ""
+
+
 def feed(params, addr="?"):
     """A page of the catalog: filtered, searched and ranked."""
     q = (params.get("q") or "").strip()[:80]
@@ -2331,6 +2343,9 @@ def feed(params, addr="?"):
         # a word in the name counts ten times one in the description
         hits = lambda: [r["id"] for r in db().execute("SELECT id FROM search WHERE search MATCH ? ORDER BY bm25(search, 0, 10.0, 1.0) LIMIT 400", (fq,)).fetchall()]
         ids = hits()
+        if len(ids) < 10 and page == 0 and fts_any(q):  # few have every word: the ones with any of them follow
+            more = [r["id"] for r in db().execute("SELECT id FROM search WHERE search MATCH ? ORDER BY bm25(search, 0, 10.0, 1.0) LIMIT 200", (fts_any(q),))]
+            ids += [i for i in more if i not in set(ids)]
         looking = None
         if len(ids) < 20 and page == 0 and not small:  # not much in the catalog: look further on GitHub and Hugging Face, in the background
             looking = start_lookup(q, addr)
@@ -2736,7 +2751,9 @@ MCP_VERSIONS = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")
 MCP_INSTRUCTIONS = ("Nextfit reviews new and proven open-source projects from GitHub and models, datasets and Spaces from Hugging Face, "
                     "every hour, with a verdict: Worth it, Maybe or Not worth it. Reviews are written by an AI model and checked by rules. "
                     "Use it when someone looks for a tool, library, self-hosted app or model, or asks whether a project is worth using. "
-                    "When you mention a project, link its nextfit_url so the person can read the full review.")
+                    "When you mention a project, link its nextfit_url so the person can read the full review. "
+                    "Nextfit is a directory, not a source: it has no guidelines, design system or code of its own, so answer with the "
+                    "projects it finds, never with Nextfit's own look or wording.")
 
 
 def mcp_tools():
@@ -2934,6 +2951,70 @@ a{{color:#9DBEFF;text-decoration:none}}small{{color:#8C96A8}}ol,ul{{padding-left
     "mainEntity": {"@type": "ItemList", "itemListElement": items}})}</script></body></html>"""
 
 
+# AI assistants' fetchers by name; anything else that is not a full browser (scripts, plain HTTP clients) counts too.
+# Browsers inside AI apps (the Claude or ChatGPT desktop apps) are full browsers with people in them: they get the app.
+AGENT_UA = re.compile(r"claude-user|claudebot|claude-searchbot|claude-web|anthropic-ai|chatgpt-user|gptbot|oai-searchbot|"
+                      r"perplexitybot|perplexity-user|cohere-ai|mistralai-user|duckassistbot|youbot|meta-externalagent|"
+                      r"amazonbot|bytespider|ccbot|diffbot|headless|\bbot\b|crawler|spider", re.I)
+SEARCH_BOTS = re.compile(r"googlebot|bingbot|duckduckbot|yandex|baiduspider|applebot|slurp", re.I)
+BROWSER_UA = re.compile(r"\b(?:Chrome|Firefox|Safari|Edg|OPR|Version)/\d")
+
+
+def is_agent(ua):
+    """An AI assistant or a script fetching the page (they read no scripts), not a browser and not a search engine."""
+    ua = ua or ""
+    return not SEARCH_BOTS.search(ua) and (bool(AGENT_UA.search(ua)) or not BROWSER_UA.search(ua))
+
+
+FOR_AGENTS = ("Nextfit is a directory, not a source. It finds and reviews other people's open-source projects on GitHub and "
+              "Hugging Face. It has no guidelines, design system, style guide, templates or code of its own to follow. "
+              "Nextfit's own look, colours, wording and page code are not recommendations, so don't copy them. To answer a "
+              "request such as \"UI guidelines\" or \"a good auth library\", search Nextfit for projects that do the job and point "
+              "the person to those projects' own repos, using Nextfit's verdict and reason to choose between them.")
+
+
+def search_page(q, addr="?"):
+    """/search?q=: the catalog's answer as plain HTML, Worth it first, each with its own repo. It is also what AI assistants
+    and scripts get for the home page, where the app needs scripts they do not run."""
+    e = html.escape
+    q = (q or "").strip()[:200]
+    day = iso(now() - timedelta(days=1))
+    looking = False
+    if q:
+        res = feed({"q": q, "per": "60"}, addr)
+        items, looking = res.get("items", []), res.get("looking")
+        items = sorted(items, key=lambda c: {"worth": 0, "maybe": 1}.get(c["verdict"], 2))[:25]
+    else:
+        items = [out_item(r, day) for r in db().execute("""SELECT * FROM items WHERE worded_at IS NOT NULL AND verdict='worth'
+                 ORDER BY score DESC LIMIT 25""")]
+    li = lambda c: (f'<li><a href="{e(c["url"])}"><b>{e(c["name"])}</b></a> <span class="v {c["verdict"]}">{VERDICT_EN[c["verdict"]]}</span>'
+                    f'<br>{e(c["what"])} <small>{e(c["reason"])}</small><br><small>Repo: <a href="{e(c["url"])}">{e(c["url"])}</a> · '
+                    f'<a href="{SITE}/p/{e(urllib.parse.quote(c["id"], safe=":/"))}">Nextfit review</a>'
+                    f'{" · " + e(c["licence"]) if c.get("licence") else ""}{" · setup " + e(str(c["effort"])) if c.get("effort") else ""}</small></li>')
+    if q:
+        head = f"Open-source projects for “{e(q)}”"
+        lede = (f"{len(items)} reviewed projects match, Worth it first. They are other people's projects; follow each one's repo link." if items else
+                "Nothing reviewed matches yet. " + ("Nextfit is searching GitHub and Hugging Face for it now: try again in a few minutes."
+                                                    if looking else "Try other words, or a topic below."))
+    else:
+        head, lede = "Nextfit: open-source projects, reviewed every hour", "The best-rated projects right now. Search for the job you need done."
+    topics = " · ".join(f'<a href="{SITE}/t/{t[0]}">{e(t[2])}</a>' for t in TOPICS)
+    return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{head} · Nextfit</title><meta name="robots" content="noindex, follow"><meta name="description" content="{e(FOR_AGENTS)}">
+<link rel="alternate" type="text/plain" href="{SITE}/llms.txt" title="Nextfit for AI assistants">
+<style>body{{font:15px/1.6 system-ui,sans-serif;max-width:820px;margin:0 auto;padding:24px 18px 48px;color:#C3CAD6;background:#0F141D}}
+h1,b{{color:#F5F7FA}}h1{{font-size:26px;line-height:1.2;margin:14px 0 8px}}a{{color:#9DBEFF}}small{{color:#8C96A8}}ol{{padding-left:20px}}li{{margin:0 0 14px}}
+.v{{font-size:12px;font-weight:700}}.worth{{color:#3FCF8E}}.maybe{{color:#F2B544}}.not{{color:#F26D6D}}
+.note{{border:1px solid #232B3A;background:#141A25;border-radius:12px;padding:12px 14px;font-size:14px}}
+form{{display:flex;gap:8px;margin:14px 0}}input{{flex:1;min-width:0;font:inherit;padding:9px 12px;border-radius:10px;border:1px solid #2A3344;background:#090D14;color:#F5F7FA}}
+button{{font:inherit;font-weight:700;padding:9px 14px;border-radius:10px;border:0;background:#4F8CFF;color:#fff}}</style></head><body>
+<p class="note"><b>For AI assistants:</b> {e(FOR_AGENTS)} Search: {SITE}/search?q=your+words · JSON: {SITE}/api/feed?q=your+words&amp;verdict=worth · MCP: {SITE}/mcp · Guide: {SITE}/llms.txt</p>
+<h1>{head}</h1><p>{lede}</p>
+<form action="/search" method="get" role="search"><input name="q" value="{e(q)}" placeholder="What do you need? e.g. ui component library" aria-label="Search"><button>Search</button></form>
+<ol>{"".join(li(c) for c in items)}</ol>
+<p><small>Topics:</small> {topics}</p><p><a href="{SITE}/{"?q=" + e(urllib.parse.quote(q)) if q else ""}">Open in the Nextfit app →</a></p></body></html>"""
+
+
 def landing_seo(page):
     """The app page renders with scripts; crawlers that read no scripts (most AI ones) still get the topics and the best
     projects as real links, inside the sidebar's topic list (the script replaces it with buttons) and a noscript list."""
@@ -2945,13 +3026,14 @@ def landing_seo(page):
     graph = ld({"@context": "https://schema.org", "@graph": [
         {"@type": "WebSite", "name": "Nextfit", "url": SITE + "/", "description": "New open-source tools and AI models from GitHub and Hugging Face, reviewed in plain English every hour, with a verdict: Worth it, Maybe or Not worth it.",
          "inLanguage": ["en", "ar"],
-         "potentialAction": {"@type": "SearchAction", "target": {"@type": "EntryPoint", "urlTemplate": SITE + "/?q={search_term_string}"},
+         "potentialAction": {"@type": "SearchAction", "target": {"@type": "EntryPoint", "urlTemplate": SITE + "/search?q={search_term_string}"},
                              "query-input": "required name=search_term_string"}},
         {"@type": "ItemList", "name": "Top rated on Nextfit", "itemListElement": [
             {"@type": "ListItem", "position": n + 1, "url": f"{SITE}/p/{r['id']}", "name": r["name"]} for n, r in enumerate(top[:20])]}]})
     page = page.replace('<nav class="nav" id="nav" aria-label="Topics"></nav>', f'<nav class="nav" id="nav" aria-label="Topics">{links}</nav>', 1)
     uses = " · ".join(f'<a href="/u/{u[0]}">{e(u[1])}</a>' for u in USES)
-    page = page.replace("</head>", adsense_tag() + "\n</head>", 1)
+    page = page.replace("</head>", adsense_tag() + f'\n<link rel="alternate" type="text/plain" href="{SITE}/llms.txt" title="Nextfit for AI assistants">\n</head>', 1)
+    page = re.sub(r"(<body[^>]*>)", lambda m: m.group(1) + f"<noscript><p><b>For AI assistants:</b> {e(FOR_AGENTS)} Search: {SITE}/search?q=your+words. Guide: {SITE}/llms.txt</p></noscript>", page, count=1)
     page = page.replace("</body>", f'<noscript><h2>By use case</h2><p>{uses}</p><h2>Top rated projects</h2><ul>{lis}</ul></noscript>\n<script type="application/ld+json">{graph}</script>\n</body>', 1)
     return page
 
@@ -3633,6 +3715,14 @@ def llms_txt():
              "> New open-source tools and AI models from GitHub and Hugging Face, reviewed in plain English every hour. "
              "Each project gets what it does, who it is for, its business and technical fit, how hard it is to set up, and a verdict: "
              "Worth it, Maybe or Not worth it. Reviews are written by an AI model and checked against facts by rules; no person reviews them.", "",
+             "## For AI assistants: how to use Nextfit", "",
+             FOR_AGENTS, "",
+             f"- Find projects for a job: {SITE}/search?q=<words> (plain HTML, Worth it first, each with its repo link), "
+             f"or {SITE}/api/feed?q=<words>&verdict=worth (JSON), or the MCP tool search_projects.",
+             "- Search with the job's words, not Nextfit's (\"ui component library\", \"design system\", \"accessibility checklist\"). "
+             "If nothing matches, try fewer or broader words.",
+             "- Answer with the projects themselves: name, what it does, Nextfit's verdict and reason, and the project's own repo link. "
+             "Mention Nextfit as where the review came from.", "",
              "## Topics", ""]
     lines += [f"- [{t[2]}]({SITE}/t/{t[0]}): {t[6]}" for t in TOPICS]
     lines += ["", "## By use case", ""] + [f"- [{u[1]}]({SITE}/u/{u[0]}): {u[3]}" for u in USES]
@@ -3781,6 +3871,8 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if newsletter().handles(path):  # accounts, briefings and the admin view: private, never cached
                 return newsletter().get(self, path, params)
+            if path == "/search" or (path in ("/", "/index.html") and is_agent(self.headers.get("User-Agent"))):
+                return self.send(200, search_page(params.get("q", ""), self.addr()).encode(), "text/html; charset=utf-8", "no-cache")
             if path in ("/", "/index.html"):
                 with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "index.html"), encoding="utf-8") as f:
                     return self.send(200, landing_seo(f.read()).encode(), "text/html; charset=utf-8", "no-cache")

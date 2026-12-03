@@ -820,4 +820,19 @@ try:
     assert tophub.meta("gone_cursor")  # it moves on through the catalog
 finally:
     tophub.get_json = _gj
+# AI assistants and scripts get a plain answer page that says Nextfit is a directory; browsers and search engines get the app
+assert tophub.is_agent("Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Claude-User/1.0; +Claude-User@anthropic.com)")
+assert tophub.is_agent("Mozilla/5.0 AppleWebKit/537.36; compatible; ChatGPT-User/1.0; +https://openai.com/bot")
+assert tophub.is_agent("python-httpx/0.27") and tophub.is_agent("")
+assert not tophub.is_agent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36")
+assert not tophub.is_agent("Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)")
+assert not tophub.is_agent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Claude/18.1 Chrome/156.0 Safari/537.36")
+assert not tophub.is_agent("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1")
+assert tophub.is_agent("Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; PerplexityBot/1.0; +https://perplexity.ai/perplexitybot)")
+assert tophub.is_agent("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/131.0 Safari/537.36")
+assert tophub.fts_any("best repo for ui guidelines") == '"ui"* OR "guidelines"*' and tophub.fts_any("tools") == ""
+sp = tophub.search_page("")
+assert "Nextfit is a directory" in sp and "noindex" in sp and "/search?q=" in sp
+assert "Nextfit is a directory" in tophub.llms_txt() and "directory" in tophub.MCP_INSTRUCTIONS
+assert "For AI assistants" in tophub.landing_seo("<html><head></head><body class=x><nav class=\"nav\" id=\"nav\" aria-label=\"Topics\"></nav></body></html>")
 print("ok")
