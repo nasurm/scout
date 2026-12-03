@@ -129,3 +129,7 @@ python3 test_tophub.py          # the rules
 python3 tophub.py once          # one cycle: gather, read, review; prints a summary
 python3 tophub.py serve         # http://127.0.0.1:8080/, a cycle every hour
 ```
+
+## Licence
+
+MIT, see [LICENSE](LICENSE). The Manrope letters baked into `brand/og-kit.bin` are under the SIL Open Font Licence.
