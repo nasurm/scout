@@ -4033,6 +4033,10 @@ class Handler(BaseHTTPRequestHandler):
 if __name__ == "__main__":
     setup()
     if sys.argv[1:] == ["serve"]:
+        try:
+            apply_manual_cards()  # a hand-written card shows as soon as it is deployed, not at the next hour
+        except Exception as e:
+            print(f"tophub: hand-written cards failed ({type(e).__name__}: {e})", flush=True)
         threading.Thread(target=run_forever, daemon=True, name="work").start()
         threading.Thread(target=skill_upkeep, daemon=True, name="skills").start()  # /skills is filled right after a deploy
         threading.Thread(target=lambda: prune_gone([it["id"] for it in spotted(60)]), daemon=True, name="gone").start()
