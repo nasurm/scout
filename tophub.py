@@ -2420,11 +2420,19 @@ def project_page(it):
     desc = f"{it['what']} {it['reason']}"
     app = f"{SITE}/#{it['id']}"
     run = "\n".join(it["run"])
+    q = lambda x: urllib.parse.quote(x, safe="")
+    page = f"{SITE}/p/{it['id']}"
+    said = f"{it['name']}: {VERDICT_EN[it['verdict']]} on Nextfit. {it['reason']}"
+    share = " · ".join(f'<a href="{e(h)}" target="_blank" rel="noopener noreferrer">{n}</a>' for n, h in (
+        ("X", f"https://x.com/intent/post?text={q(said)}&url={q(page)}"),
+        ("LinkedIn", f"https://www.linkedin.com/sharing/share-offsite/?url={q(page)}"),
+        ("WhatsApp", f"https://wa.me/?text={q(said + ' ' + page)}"),
+        ("Reddit", f"https://www.reddit.com/submit?url={q(page)}&title={q(said)}")))
     lic = {"open": "free to use and change", "copyleft": "share your changes if you ship it", "none": "no licence stated", "other": "check its terms"}.get(it["licence_kind"], "")
     fits = "".join(f"<div><dt>{a}</dt><dd>{b}</dd></div>" for a, b in (
         ("Best for", e(it["who"])),
         ("Good for", " · ".join(f'<a href="{SITE}/u/{u}">{e(USE[u][1])}</a>' for u in it.get("uses") or [] if u in USE)),
-        ("Setup", e(str(it["effort"]).capitalize())), ("Licence", e(it["licence"]) + (f" · {lic}" if lic else ""))) if b)
+        ("Setup", e(str(it["effort"]).capitalize())), ("Licence", e(it["licence"] or "None stated") + (f" · {lic}" if lic else ""))) if b)
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{e(title)}</title><meta name="description" content="{e(desc[:300])}"><link rel="canonical" href="{SITE}/p/{e(it['id'])}">
 <meta property="og:title" content="{e(title)}"><meta property="og:description" content="{e(desc[:300])}">
@@ -2436,12 +2444,13 @@ a{{color:#9DBEFF}}small{{color:#8C96A8}}pre{{background:#090D14;color:#E5E9F2;pa
 .v{{font-size:22px;font-weight:800;color:{VERDICT_COLOUR[it['verdict']]}}}dl{{margin:12px 0 0}}dl div{{display:flex;gap:12px;padding:7px 0;border-top:1px solid #232B3A}}dt{{width:90px;flex:none;color:#8C96A8}}dd{{margin:0}}
 .top{{display:flex;justify-content:space-between;align-items:center}}.top img{{height:24px}}
 .go{{display:inline-block;background:#4F8CFF;color:#fff;font-weight:700;padding:10px 16px;border-radius:10px;text-decoration:none}}
-ul.rel{{padding-left:18px}}</style></head><body>
+ul.rel{{padding-left:18px}}.share{{margin:12px 0 0;padding-top:10px;border-top:1px solid #232B3A}}.share button{{background:none;border:0;color:#9DBEFF;font:inherit;cursor:pointer;padding:0}}</style></head><body>
 <p class="top"><a href="{SITE}/"><img src="/brand/logo-dark.png" alt="Nextfit"></a><small><a href="{SITE}/t/{e(it['topic'])}">{e(TOPIC[it['topic']][2] if it['topic'] in TOPIC else '')}</a></small></p>
 <h1>{e(it['name'])}</h1><p>{e(it['what'])}</p>
 <section class="fit"><small>DOES IT FIT?</small><div class="v">{VERDICT_EN[it['verdict']]}</div><p><b>{e(it['reason'])}</b></p>
 <small>{it['confidence'].capitalize()} confidence. {"AI review, " + e(it['reviewed_at']) + ". No person checked it." if it['worded'] else "Quick card from rules, before its review."} {e(it['confidence_why'])}</small>
-<dl>{fits}</dl></section>
+<dl>{fits}</dl>
+<p class="share"><small>SHARE</small> {share} · <button type="button" onclick="navigator.clipboard.writeText(location.href.split('#')[0]).then(()=>this.textContent='Copied')">Copy link</button></p></section>
 {f"<h2>Business fit</h2><p>{e(it['business'])}</p>" if it['business'] else ""}<h2>Technical fit</h2><p>{e(it['technical'])}</p>
 {f"<h2>Try it locally</h2><pre>{e(run)}</pre>" if run else ""}
 {"<h2>Project health</h2><ul>" + "".join(f"<li><b>{e(h['label'])}:</b> {e(h['value'])}</li>" for h in it['health']) + "</ul>" if it['health'] else ""}
