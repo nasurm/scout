@@ -869,4 +869,20 @@ assert tophub.apply_manual_cards() == 1 and tophub.item("gh:hand/made")["what"] 
 shutil.rmtree(_cards)
 tophub.CARDS = os.path.join(os.path.dirname(os.path.abspath(tophub.__file__)), "cards")
 assert "gh:nasurm/scout" in tophub.manual_cards()  # the repo's own card is valid
+# ---------- review prompt caching: fixed instructions first and cached, the projects after; tokens counted ----------
+sent = []
+def _claude_fetch(url, headers=None, data=None, timeout=20, method=None):
+    sent.append(json.loads(data))
+    return json.dumps({"content": [{"type": "text", "text": "{}"}], "stop_reason": "end_turn",
+                       "usage": {"input_tokens": 300, "cache_read_input_tokens": 950, "cache_creation_input_tokens": 0, "output_tokens": 120}}).encode()
+tophub.fetch = _claude_fetch
+h1, r1 = tophub.review_prompt("A (x)", '{"id": "gh:a/b"}')
+h2, _ = tophub.review_prompt("A (x)", '{"id": "gh:c/d"}')
+assert h1 == h2 and "{repos}" not in h1 and "- model: size" in h1 and h1.rstrip().endswith("Projects:")
+tophub.ask(("claude", None, "k", "claude-sonnet-5-5"), (h1, r1))
+c = sent[-1]["messages"][0]["content"]
+assert c[0]["cache_control"] == {"type": "ephemeral"} and c[0]["text"] == h1 and c[1]["text"] == r1 and "cache_control" not in c[1]
+t = tophub.claude_tokens()
+assert t["cache_read_input_tokens"] >= 950 and t["calls"] >= 1
+tophub.fetch = _real_fetch
 print("ok")

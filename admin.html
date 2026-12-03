@@ -309,6 +309,13 @@ addEventListener("DOMContentLoaded", function () {
           (pick(prov, v.id) ? ' <button type="button" class="ghost" data-use-model="' + esc(v.id) + '">Use it</button>' : "");
       };
       var B = a.benchlm || {};
+      // this month's Claude tokens: the cached share of the input is billed at a tenth
+      var tokens = function (t) {
+        if (!t || !t.calls) return "";
+        var fresh = (t.input_tokens || 0) + (t.cache_creation_input_tokens || 0), cached = t.cache_read_input_tokens || 0, all = fresh + cached;
+        return '<p class="note">Claude this month: ' + t.calls.toLocaleString() + " calls, " + all.toLocaleString() + " input tokens (" +
+          (all ? Math.round(100 * cached / all) : 0) + "% read from the cache, billed at a tenth), " + (t.output_tokens || 0).toLocaleString() + " output tokens.</p>";
+      };
       var cur = a.provider && pick(a.provider, a.model);
       var calls = Object.keys(a.calls_today).map(function (k) { var c = a.calls_today[k]; return "<tr><td>" + esc(k.replace(":", " · ")) + '</td><td class="num">' + c.ok + '</td><td class="num">' + c.fail + "</td></tr>"; }).join("");
       draw('<div class="aiw"><section class="group"><h2>Now</h2>' +
@@ -318,7 +325,7 @@ addEventListener("DOMContentLoaded", function () {
         '<div class="tile"><b style="font-size:15px">' + esc(srv) + "</b><span>Fallback</span><small>The server&#39;s own setup, used when yours fails.</small></div></div>" +
         (calls ? '<table><thead><tr><th>Calls today</th><th class="num">Worked</th><th class="num">Failed</th></tr></thead><tbody>' + calls + "</tbody></table>" : '<p class="note">No model calls yet today.</p>') +
         (a.last_error ? '<p class="note">Last failure: ' + esc(when(a.last_error.at)) + " · " + esc(a.last_error.who) + " · " + esc(a.last_error.error) + "</p>" : "") +
-        (cur && cur.stage ? '<p class="note">' + status(a.provider, a.model) + "</p>" : "") + "</section>" +
+        (cur && cur.stage ? '<p class="note">' + status(a.provider, a.model) + "</p>" : "") + tokens(a.tokens) + "</section>" +
         '<section class="group"><h2>Your provider</h2><form id="aif">' +
         '<div class="row2"><label class="fld"><span>Provider</span><select id="ai-p">' + opt("", "Server setup (as today)", !a.provider) +
           Object.keys(P).map(function (k) { return opt(k, P[k].label, k === a.provider); }).join("") + "</select></label>" +

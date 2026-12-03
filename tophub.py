@@ -1442,7 +1442,11 @@ def self_host_facts(it):
 def claude(key, model, prompt, effort=None):
     """Anthropic's Messages API over plain HTTP (the container carries no packages). JSON comes back as text; a
     refusal or an empty answer raises, so the next endpoint takes over."""
-    body = {"model": model, "max_tokens": 16000, "messages": [{"role": "user", "content": prompt}]}
+    if isinstance(prompt, tuple):  # (the same instructions every call, this call's projects): the first part is cached
+        content = [{"type": "text", "text": prompt[0], "cache_control": {"type": "ephemeral"}}, {"type": "text", "text": prompt[1]}]
+    else:
+        content = prompt
+    body = {"model": model, "max_tokens": 16000, "messages": [{"role": "user", "content": content}]}
     h = {"Content-Type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01"}
     if model in ("claude-opus-5-5", "claude-sonnet-5-5"):  # a declined request is re-run on another model, server side
         body["fallbacks"] = "default"
@@ -1450,12 +1454,27 @@ def claude(key, model, prompt, effort=None):
     if effort:
         body["output_config"] = {"effort": effort}
     out = get_json("https://api.anthropic.com/v1/messages", h, json.dumps(body).encode(), 240)
+    count_tokens(out.get("usage") or {})
     if out.get("stop_reason") == "refusal":
         raise ValueError("refused")
     text = "".join(b.get("text", "") for b in out.get("content") or [] if b.get("type") == "text")
     if not text:
         raise ValueError(f"no text ({out.get('stop_reason')})")
     return text
+
+
+def count_tokens(u):
+    """This month's Claude tokens (input, cache writes, cache reads, output), for the admin page: what caching saves."""
+    k = "claude_tokens:" + now().strftime("%Y-%m")
+    t = json.loads(meta(k) or "{}")
+    for f in ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens", "output_tokens"):
+        t[f] = t.get(f, 0) + int(u.get(f) or 0)
+    t["calls"] = t.get("calls", 0) + 1
+    meta(k, json.dumps(t))
+
+
+def claude_tokens():
+    return json.loads(meta("claude_tokens:" + now().strftime("%Y-%m")) or "{}")
 
 
 def note_ai(ep, ok, err=None):
@@ -1502,9 +1521,11 @@ def ask(ep, prompt, effort=None):
                 last = ex
         raise last or ValueError("no endpoint")
     kind, url, key, model = ep[:4]
-    msgs = [{"role": "user", "content": prompt}]
     if kind == "claude":
         return claude(key, model, prompt, effort)
+    if isinstance(prompt, tuple):  # OpenAI and Gemini cache a repeated start on their own: same order, one text
+        prompt = "".join(prompt)
+    msgs = [{"role": "user", "content": prompt}]
     if kind == "gemini":
         return gemini(key, model, prompt)
     if kind == "ollama":
@@ -1542,7 +1563,9 @@ Return only JSON: {{"items": [{{
   "uses": ["1 to 3 of these ids, what a team would use it for, most fitting first; [] if none fit: {uses}"]
 }}]}}
 
-Judge each by its own "judge_by" criteria, using its "health" signals: durability (releases, issues closed, how fast
+Judge each by the yardstick for its kind ("kind" ends in repo, model, dataset or space):
+{judge_by}
+Use its "health" signals: durability (releases, issues closed, how fast
 maintainers respond, contributors, advisories, licence changes, activity) and usability (setup, docs, hardware, fit).
 "worth" only when the benefit is clear and the cost to adopt is low; "not" when it is abandoned, risky, needs
 hardware a small team rarely has, or the headache outweighs the gain.
@@ -1571,24 +1594,31 @@ def health_for_model(it):
     return {k: ({a: b for a, b in v.items() if a != "at"} if k in EXT and isinstance(v, dict) else v) for k, v in h.items() if k != "demo_spaces"}
 
 
+def review_prompt(projects, repos):
+    """(the instructions, the same every call so they are cached, the projects of this call)."""
+    head = PROMPT[:PROMPT.index("{repos}")].format(projects=projects, uses=", ".join(f"{u[0]} ({u[1]})" for u in USES),
+                                                   judge_by="\n".join(f"- {k}: {v}" for k, v in JUDGE_BY.items()))
+    return head, repos
+
+
 def word(ep, batch):
     """{id: {...}} from the model for a few projects, or {} if it fails."""
     projects = "; ".join(f"{p} ({g})" for p, (g, _) in PROJECTS.items())
     parts = []
     for it, text, files, cmds in batch:
         sh, notes = self_host_facts(it), model_notices(f"{it['name']} {it['about'] or ''} {text[:60000]}")
-        parts.append(json.dumps({
+        parts.append(json.dumps({k: v for k, v in {
             "id": it["id"], "kind": f"{it['source']} {it['sort']}", "name": it["name"], "about": it["about"],
             "task": it["task"], "size": size_name(it["params"]),
             "gpu_memory_to_run_gb": round((it["params"] or 0) * 2 / 1e9) or None,  # about 2 bytes a parameter
             "tags": (it["tags"] or "")[:200],
             "stars_or_likes": it["stars"], "downloads": it["downloads"], "language": it["lang"], "licence": it["licence"],
-            "created": it["created"], "last_update": it["pushed"], "root_files": sorted(files),
-            "health": health_for_model(it), "judge_by": JUDGE_BY[it["sort"]],
+            "created": it["created"], "last_update": it["pushed"], "root_files": sorted(files)[:40],
+            "health": health_for_model(it),
             "commands": cmds, "readme": clean(re.sub(r"<[^>]+>", " ", text), 2500),
-            **({"self_host": sh} if sh else {}), **({"model_notices": notes} if notes else {})}, ensure_ascii=False))
+            **({"self_host": sh} if sh else {}), **({"model_notices": notes} if notes else {})}.items() if v not in (None, "", [], {})}, ensure_ascii=False))
     try:
-        text = ask(ep, PROMPT.format(projects=projects, repos="\n".join(parts), uses=", ".join(f"{u[0]} ({u[1]})" for u in USES)))
+        text = ask(ep, review_prompt(projects, "\n".join(parts)))
         items = json.loads(text[text.find("{"):text.rfind("}") + 1]).get("items", [])
     except Exception as e:
         print(f"tophub: model skipped a batch ({type(e).__name__})", flush=True)
