@@ -3492,7 +3492,7 @@ a { color: inherit; } button { font: inherit; color: inherit; cursor: pointer; }
   <section class="hero"><h1><span data-t="h1a">Top 10 skills</span> <span data-t="h1b">for Claude</span></h1><p data-t="sub" data-html></p></section>
   <div class="seg" role="group"><button type="button" data-l="work" aria-pressed="true" data-t="work">For everyday work</button><button type="button" data-l="build" aria-pressed="false" data-t="build">For building software</button></div>
   <ol class="list" id="list"></ol>
-  <p class="foot"><span data-t="foot"></span> · <a href="/" data-t="home">Nextfit</a></p>
+  <p class="foot"><span data-t="foot"></span> · <a href="/" data-t="home">Nextfit</a> · <a href="https://github.com/nasurm/scout" rel="noopener" data-t="source">Source code (MIT)</a></p>
 </div>
 <div class="scrim" id="scrim"></div>
 <article class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="s-slash">
@@ -3512,14 +3512,14 @@ a { color: inherit; } button { font: inherit; color: inherit; cursor: pointer; }
   var D = JSON.parse(document.getElementById("data").textContent), root = document.documentElement, cur = "work", at = -1, fromRow = null, timers = [];
   var T = {
     en: { h1a: "Top 10 skills", h1b: "for Claude", sub: "Claude is great. <b>With the right skills it gets far better.</b><br>Tap any skill, copy it and drop it into Claude.",
-      work: "For everyday work", build: "For building software", foot: "Rated by Nextfit from GitHub, updated every hour", home: "All of Nextfit",
+      work: "For everyday work", build: "For building software", foot: "Rated by Nextfit from GitHub, updated every hour", home: "All of Nextfit", source: "Source code (MIT)",
       copy: "Copy for Claude", copied: "Copied", pasted: "Copied. Paste it into Claude.", more: "Full review", without: "Claude, without the skill",
       you: "You", claude: "Claude", plus: "Claude + ", note: "An example written by Nextfit's AI from the skill's README.", soon: "The example for this skill is being written. Check back within the hour.",
       how: "How it's rated", howtext: "Every skill here is rated worth it, which gives 5.5. Then up to +2 for how well it is kept up (releases, fixes, replies), up to +1.5 for how many people use it, up to +0.5 for how fast it is growing this week and +0.5 if it is easy to add. Only a near-perfect skill reaches 10.",
       kept: "Well kept", used: "★ {n}", rising: "+{n} this week", easy: "Easy to add", empty: "Nothing here yet.", saved: "Image saved",
       ask: "Add this skill to Claude, then show me how to use it: ", img1: "Top 10 skills", img2: "for Claude", imgsub: "Claude is great. With the right skills it gets far better.", imgfoot: "Give Claude the link and it adds the skill" },
     ar: { h1a: "أفضل 10 مهارات", h1b: "تضيفها إلى Claude", sub: "Claude ممتاز. <b>ومع المهارات الصحيحة يصير أفضل بمراحل.</b><br>اضغط على أي مهارة، انسخها وحطها في Claude.",
-      work: "للشغل اليومي", build: "لبناء البرمجيات", foot: "يقيّمها Nextfit من GitHub، وتتحدث كل ساعة", home: "كل Nextfit",
+      work: "للشغل اليومي", build: "لبناء البرمجيات", foot: "يقيّمها Nextfit من GitHub، وتتحدث كل ساعة", home: "كل Nextfit", source: "الكود المصدري (MIT)",
       copy: "انسخها إلى Claude", copied: "تم النسخ", pasted: "تم النسخ. الصقه في Claude.", more: "المراجعة الكاملة", without: "Claude بدون المهارة",
       you: "أنت", claude: "Claude", plus: "Claude + ", note: "مثال كتبه ذكاء Nextfit الاصطناعي من ملف README للمهارة.", soon: "المثال بالعربي لهذه المهارة قيد الكتابة. ارجع خلال ساعة.",
       how: "كيف نقيّم", howtext: "كل المهارات هنا مقيّمة بأنها تستحق، وهذا يعطيها 5.5. ثم حتى +2 حسب الاعتناء بها (إصدارات، إصلاحات، ردود)، وحتى +1.5 حسب عدد مستخدميها، وحتى +0.5 حسب سرعة نموها هذا الأسبوع، و+0.5 إذا كانت سهلة الإضافة. لا تصل 10 إلا مهارة شبه كاملة.",
