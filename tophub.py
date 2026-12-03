@@ -3536,19 +3536,39 @@ def _site_tokens():
         return ""
 
 
+LABS = {
+    "prompts": ("Prompt lab", "Learn to ask AI for what you want: the five parts of a clear request, side-by-side examples, and a "
+                "live check for your own prompt. Free, in English and Arabic."),
+    "tokens": ("Token lab", "Spend fewer tokens for the same answer: five habits for chat apps, coding agents and paid APIs, "
+               "and a rough token count for anything you paste. Free, in English and Arabic."),
+}
+
+
+def _lab(key, script):
+    """The two labs share one page shell: Nextfit's tokens and fonts, the Prompts | Tokens switch, the step bar, a stage
+    and a side panel. Everything runs in the browser: nothing typed is sent anywhere, and no AI is called."""
+    title, desc = LABS[key]
+    page = LAB_HTML.replace("%%SCRIPT%%", "(function () {\n" + LAB_COMMON_JS + script + "\n})();")
+    page = page.replace(f'data-lab="{key}"', f'data-lab="{key}" aria-current="page"')
+    return (page.replace("%%TOKENS%%", _site_tokens()).replace("%%SITE%%", SITE).replace("%%PATH%%", "/" + key)
+            .replace("%%TITLE%%", title).replace("%%DESC%%", html.escape(desc)))
+
+
 def lab_page():
-    """/prompts: the Prompt lab. The five parts of a clear prompt, before-and-after examples, and a box to practise in
-    whose checklist runs in the browser: nothing typed there is sent anywhere, and no AI is called."""
-    desc = ("Learn to write prompts that work: the five parts of a clear ask, before-and-after examples, and a live "
-            "checklist for your own prompt. Free, in English and Arabic.")
-    return LAB_HTML.replace("%%TOKENS%%", _site_tokens()).replace("%%SITE%%", SITE).replace("%%DESC%%", html.escape(desc))
+    """/prompts: the Prompt lab. The five parts of a clear prompt, a pick-the-better-one per part, and a box to practise in."""
+    return _lab("prompts", PROMPT_LAB_JS)
+
+
+def token_lab_page():
+    """/tokens: the Token lab. Five habits that cut tokens for chat apps, coding agents or APIs, then a rough count."""
+    return _lab("tokens", TOKEN_LAB_JS)
 
 
 LAB_HTML = r"""<!doctype html><html lang="en" dir="ltr" data-theme="dark"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Prompt lab · Nextfit</title><meta name="description" content="%%DESC%%"><link rel="canonical" href="%%SITE%%/prompts">
-<meta property="og:site_name" content="Nextfit"><meta property="og:type" content="website"><meta property="og:url" content="%%SITE%%/prompts">
-<meta property="og:title" content="Prompt lab · Nextfit"><meta property="og:description" content="%%DESC%%">
+<title>%%TITLE%% · Nextfit</title><meta name="description" content="%%DESC%%"><link rel="canonical" href="%%SITE%%%%PATH%%">
+<meta property="og:site_name" content="Nextfit"><meta property="og:type" content="website"><meta property="og:url" content="%%SITE%%%%PATH%%">
+<meta property="og:title" content="%%TITLE%% · Nextfit"><meta property="og:description" content="%%DESC%%">
 <meta name="twitter:card" content="summary"><meta name="theme-color" content="#0F141D">
 <link rel="icon" type="image/png" sizes="32x32" href="/brand/icon-32.png"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -3706,10 +3726,38 @@ textarea::placeholder { color: var(--muted); }
 .toast { position: fixed; inset-inline: 0; bottom: 18px; margin: auto; width: max-content; max-width: calc(100% - 32px); padding: 8px 14px; border-radius: 10px; background: var(--ink); color: var(--app); font-weight: 650; font-size: 13px; opacity: 0; transform: translateY(8px); transition: .2s; pointer-events: none; z-index: 9; }
 .toast.on { opacity: 1; transform: none; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
+/* the switch between the two labs, in the header */
+.labs { display: inline-flex; gap: 2px; padding: 3px; border-radius: 13px; background: var(--surface); border: 1px solid var(--line); }
+.labs a { display: inline-flex; align-items: center; height: 32px; padding: 0 12px; border-radius: 10px; color: var(--muted); font-size: 13px; font-weight: 700; text-decoration: none; }
+.labs a:hover { color: var(--ink); background: var(--soft); }
+.labs a[aria-current] { background: var(--accent-soft); color: var(--accent-ink); }
+@media (max-width: 520px) { .labs a { height: 36px; padding: 0 10px; } .logo img { height: 22px; } }
+/* a typed message keeps its line breaks */
+.tx { white-space: pre-line; }
+/* token lab: the count under each option, shown once you pick */
+.tk { display: inline-block; margin-top: 8px; padding: 2px 9px; border-radius: 99px; background: var(--soft); color: var(--ink2); font: 600 12px/1.6 var(--mono); }
+.opt.right .tk { background: var(--worth); color: var(--app); } .opt.wrong .tk { background: var(--not); color: var(--app); }
+.saved { color: var(--worth); font-weight: 800; white-space: nowrap; }
+.big { font-size: 34px; font-weight: 800; letter-spacing: -.04em; color: var(--worth); line-height: 1; }
+.big small { display: block; margin-top: 4px; font-size: 12px; font-weight: 650; letter-spacing: 0; color: var(--muted); }
+.tl { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 7px; font-size: 13px; }
+.tl li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; border-inline-start: 3px solid var(--c); padding-inline-start: 9px; }
+.tl li > span:last-child { font: 600 11.5px/1.7 var(--mono); color: var(--muted); }
+.tl li.ghost { border-color: var(--line); color: var(--muted); }
+.tl i { grid-column: 1 / -1; height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; display: block; }
+.tl i::after { content: ""; display: block; height: 100%; width: var(--w); background: var(--c); }
+.habits { margin: 14px 0 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+.habits li { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 10px; align-items: start; font-size: 14.5px; font-weight: 650; }
+.habits li::before { content: "✓"; width: 22px; height: 22px; border-radius: 7px; display: grid; place-items: center; background: var(--c); color: var(--app); font-size: 12px; font-weight: 800; }
+.count { margin: 10px 0 0; font: 700 22px/1.2 var(--mono); letter-spacing: -.02em; }
+.tips { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 6px; }
+.tips li { padding: 8px 12px; border-radius: 12px; background: var(--maybe-bg); border: 1px solid var(--maybe-line); font-size: 13.5px; color: var(--ink); }
+.tips li.ok { background: var(--worth-bg); border-color: var(--worth-line); }
 </style></head><body>
 <div class="pg">
   <header class="top">
     <a class="logo" href="/" aria-label="Nextfit"><img class="wm-dark" src="/brand/logo-dark.png" alt="Nextfit"><img class="wm-light" src="/brand/logo-light.png" alt=""></a>
+    <nav class="labs" id="labs" aria-label="Labs"><a href="/prompts" data-lab="prompts" data-t="lab_p"></a><a href="/tokens" data-lab="tokens" data-t="lab_t"></a></nav>
     <div class="tools">
       <button class="ibtn" id="lang" type="button" aria-label="العربية / English">ع</button>
       <button class="ibtn" id="theme" type="button" aria-label="Light or dark"><span class="i-moon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg></span><span class="i-sun"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg></span></button>
@@ -3725,129 +3773,176 @@ textarea::placeholder { color: var(--muted); }
 <div class="sr" id="live" aria-live="polite"></div>
 <div class="toast" id="toast" role="status"></div>
 <script>
-(function () {
+%%SCRIPT%%
+</script></body></html>
+"""
+
+# shared by both labs: helpers, the words both pages use, and the language and theme buttons
+LAB_COMMON_JS = r"""
   var root = document.documentElement, $ = function (id) { return document.getElementById(id); };
-  var PARTS = ["goal", "context", "limits", "format", "example"];
+  var PARTS = ["goal", "context", "limits", "format", "example"];  // the five colours, by position
+  var C = {
+    en: { lab_p: "Prompts", lab_t: "Tokens", home: "Nextfit", skills: "Top 10 skills for Claude", source: "Source code (MIT)",
+          copied: "Copied", none: "Write something first", back: "Back", next: "Next", score: "{n} right", t_prompts: "Prompt lab", t_tokens: "Token lab" },
+    ar: { lab_p: "الطلبات", lab_t: "التوكنز", home: "Nextfit", skills: "أفضل 10 مهارات لـ Claude", source: "الكود المصدري (MIT)",
+          copied: "تم النسخ", none: "اكتب شيئًا أولًا", back: "رجوع", next: "التالي", score: "{n} صح", t_prompts: "مختبر الطلبات", t_tokens: "مختبر التوكنز" }
+  };
+  function L() { return root.lang === "ar" ? "ar" : "en"; }
+  function t(k, v) {
+    var s = T[L()][k]; if (s == null) s = C[L()][k]; if (s == null) s = T.en[k] != null ? T.en[k] : (C.en[k] || "");
+    if (v) for (var x in v) s = s.split("{" + x + "}").join(v[x]);
+    return s;
+  }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function toast(m) { var e = $("toast"); e.textContent = m; e.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(function () { e.classList.remove("on"); }, 1400); }
+  function say(m) { $("live").textContent = m; }
+  function cssc(i) { return 'style="--c:var(--p-' + PARTS[i] + ')"'; }
+  function copy(s) { if (!s.trim()) return toast(t("none")); (navigator.clipboard ? navigator.clipboard.writeText(s) : Promise.reject()).then(function () { toast(t("copied")); }, function () { toast(t("copied")); }); }
+  var ARR = ' <span class="arr" aria-hidden="true">→</span>';
+  function burst(el) {
+    if (!el || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    for (var i = 0; i < 18; i++) {
+      var d = document.createElement("i"), a = Math.random() * Math.PI * 2, r = 40 + Math.random() * 70;
+      d.className = "boom";
+      d.style.cssText = "--c:var(--p-" + PARTS[i % 5] + ");--x0:" + (20 + Math.random() * 60) + "%;--y0:50%;--dx:" + Math.cos(a) * r + "px;--dy:" + Math.sin(a) * r + "px;--r:" + (Math.random() * 360) + "deg";
+      el.appendChild(d);
+    }
+    setTimeout(function () { [].forEach.call(el.querySelectorAll(".boom"), function (x) { x.remove(); }); }, 900);
+  }
+  function chrome(lab) {
+    document.title = t(lab) + " · Nextfit";
+    [].forEach.call(document.querySelectorAll("[data-t]"), function (e) { e.textContent = t(e.dataset.t); });
+    $("lang").textContent = L() === "ar" ? "EN" : "ع";
+    $("labs").setAttribute("aria-label", t("t_prompts") + " / " + t("t_tokens"));
+  }
+  function boot(paint) {
+    $("lang").onclick = function () { var l = L() === "ar" ? "en" : "ar"; root.lang = l; root.dir = l === "ar" ? "rtl" : "ltr"; try { localStorage.setItem("nextfit-lang", l); } catch (e) {} paint(); };
+    $("theme").onclick = function () { var m = root.getAttribute("data-theme") === "light" ? "dark" : "light"; root.setAttribute("data-theme", m); try { localStorage.setItem("nextfit-mode", m); } catch (e) {} };
+    paint();
+  }
+"""
+
+PROMPT_LAB_JS = r"""
   var T = {
     en: {
-      kick: "2 min · free", h1: "Same AI. <em>Better answers.</em>", lede: "Build one great prompt in 5 taps.",
-      pick: "Pick one", start: "Let's go", skip: "Free play", resume: "Continue",
-      w_founder: "Founder", w_founder_d: "Launch email", w_dev: "Developer", w_dev_d: "Fix a bug",
-      w_vibe: "Vibecoder", w_vibe_d: "First website", w_life: "Everyday", w_life_d: "Weekend trip",
-      step: "{n}/5", spot: "Tap the better one", right: "Yes!", wrong: "Nope, the other one.",
-      yours: "Your turn", use: "Fill it for me", next: "Next", finish: "Done", back: "Back",
-      ok: "{part} ✓", keys: "Ctrl + Enter = next", score: "{n} right",
+      kick: "2 min · free", h1: "Ask AI so it <em>gets it the first time</em>",
+      lede: "Most bad answers come from a one-line ask. Build a better one in about two minutes.",
+      pick: "What are you working on?", start: "Start", skip: "Just let me write", resume: "Pick up where I left off",
+      w_founder: "Founder", w_founder_d: "A launch email", w_dev: "Developer", w_dev_d: "A bug that won't go away",
+      w_vibe: "Vibecoder", w_vibe_d: "My first website", w_life: "Everyday", w_life_d: "A weekend trip",
+      step: "{n}/5", spot: "Which one would you send?", right: "Right.", wrong: "The other one gets the better answer.",
+      yours: "Now write yours", use: "Use the example", finish: "See my prompt",
+      ok: "{part} ✓", keys: "Ctrl + Enter for the next step",
       goal: "Goal", context: "Context", limits: "Limits", format: "Format", example: "Example",
-      goal_t: "Start with a verb", goal_l: "One clear task.",
-      context_t: "Who's it for?", context_l: "The AI doesn't know you.",
-      limits_t: "Set limits", limits_l: "Length, tone, no-gos.",
-      format_t: "Pick the shape", format_l: "Table, steps, email…",
-      example_t: "Show one example", example_l: "One line beats adjectives.",
-      goal_y: "Clear task, less guessing.", context_y: "Now it knows the reader.", limits_y: "No rambling.",
-      format_y: "Ready to use.", example_y: "It gets your taste.",
-      goal_g: "What do you want?", context_g: "For whom?", limits_g: "How long? What tone?", format_g: "In what shape?", example_g: "What's good to you?",
-      goal_h: "Start with: write, plan, fix…", context_h: "Try “I run…” or “for…”", limits_h: "Try “under 100 words”",
-      format_h: "Try “as a table”", example_h: "Try “like: …”",
-      built: "Your prompt", clarity: "clear", guessing: "The AI is asking", guessed: "No questions left.",
-      ghost: "+ {part}", empty: "Grows as you build.",
-      done_h: "Nailed it.", done_p: "You picked {n}/5 right. Now send it.",
-      claude: "Open in Claude", gpt: "Open in ChatGPT", copy: "Copy", again: "New world", edit: "Edit",
-      prac_h: "Free play", prac_p: "Type anything. Watch it light up.", ph: "Write a thank-you note to a customer…",
-      private: "Stays in your browser.",
-      cta_h: "Every Nextfit project has a ready prompt.", cta_p: "Open a review, tap “Ask an AI”.",
-      home: "Nextfit", skills: "Top 10 skills for Claude", source: "Source code (MIT)", copied: "Copied", none: "Write something first",
-      live_step: "Step {n}: {part}", live_done: "Your prompt is complete."
+      goal_t: "Say what you want done", goal_l: "Start with the job: write, fix, plan, compare.",
+      context_t: "Say who you are and who it's for", context_l: "It knows nothing about you or your readers unless you tell it.",
+      limits_t: "Say how long, and what to leave out", limits_l: "A word count and a tone help. So does a list of things you don't want.",
+      format_t: "Say how you want it laid out", format_l: "A table, numbered steps, an email you can paste as is.",
+      example_t: "Show it one line you like", example_l: "A real sample tells it more than \"catchy\" or \"professional\" ever will.",
+      goal_y: "It knows which job to do now.", context_y: "Now it can write for your actual readers.", limits_y: "It'll stay short and skip what you ruled out.",
+      format_y: "You can paste the result straight in.", example_y: "It can copy your style instead of guessing it.",
+      goal_g: "What do you actually want?", context_g: "Who's this for?", limits_g: "How long? What tone?", format_g: "Laid out how?", example_g: "What does good look like to you?",
+      goal_h: "Start with what you want: write, plan, fix…", context_h: "Try \"I run…\" or \"it's for…\"", limits_h: "Try \"under 100 words\"",
+      format_h: "Try \"as a table\"", example_h: "Try \"something like: …\"",
+      built: "Your prompt", clarity: "parts in", guessing: "What the AI would have to guess", guessed: "Nothing left to guess.",
+      ghost: "+ {part}", empty: "Your answers show up here.",
+      done_h: "Here's your prompt", done_p: "You picked the better ask {n} times out of 5. Send it, then try the one-liner and compare.",
+      claude: "Open in Claude", gpt: "Open in ChatGPT", copy: "Copy", again: "Try another", edit: "Edit",
+      prac_h: "Try your own", prac_p: "Type a real request. The five parts light up as you cover them.", ph: "can you write a thank-you note to a customer who…",
+      private: "What you type stays in your browser.",
+      cta_h: "Every project on Nextfit comes with a ready prompt.", cta_p: "Open a review and tap \"Ask an AI\".",
+      to_tokens: "Next: spend fewer tokens", live_step: "Step {n}: {part}", live_done: "Your prompt is complete."
     },
     ar: {
-      kick: "دقيقتان · مجانًا", h1: "نفس الذكاء الاصطناعي. <em>إجابات أذكى.</em>", lede: "ابنِ طلبًا ممتازًا في 5 لمسات.",
-      pick: "اختر واحدًا", start: "يلّا نبدأ", skip: "تمرين حر", resume: "أكمل",
-      w_founder: "رائد أعمال", w_founder_d: "إيميل إطلاق", w_dev: "مطوّر", w_dev_d: "صلّح خطأ",
-      w_vibe: "مبرمج بالذكاء", w_vibe_d: "أول موقع", w_life: "حياة يومية", w_life_d: "رحلة نهاية أسبوع",
-      step: "{n}/5", spot: "المس الأفضل", right: "صح!", wrong: "لا، الآخر.",
-      yours: "دورك", use: "عبّئه لي", next: "التالي", finish: "تم", back: "رجوع",
-      ok: "{part} ✓", keys: "Ctrl + Enter = التالي", score: "{n} صح",
+      kick: "دقيقتان · مجانًا", h1: "اسأل الذكاء الاصطناعي <em>يفهمك من أول مرة</em>",
+      lede: "أغلب الإجابات الضعيفة سببها طلب من سطر واحد. ابنِ طلبًا أفضل في دقيقتين تقريبًا.",
+      pick: "على إيش تشتغل؟", start: "ابدأ", skip: "خلّني أكتب على طول", resume: "أكمل من حيث وقفت",
+      w_founder: "رائد أعمال", w_founder_d: "إيميل إطلاق", w_dev: "مطوّر", w_dev_d: "خطأ ما يبي ينحل",
+      w_vibe: "مبرمج بالذكاء", w_vibe_d: "أول موقع لي", w_life: "حياة يومية", w_life_d: "رحلة نهاية أسبوع",
+      step: "{n}/5", spot: "أيهم بترسل؟", right: "صح.", wrong: "الثاني يجيب إجابة أفضل.",
+      yours: "الحين اكتب طلبك", use: "استخدم المثال", finish: "شوف طلبي",
+      ok: "{part} ✓", keys: "Ctrl + Enter للخطوة التالية",
       goal: "الهدف", context: "السياق", limits: "الحدود", format: "الشكل", example: "المثال",
-      goal_t: "ابدأ بفعل", goal_l: "مهمة واحدة واضحة.",
-      context_t: "لمن الإجابة؟", context_l: "الذكاء الاصطناعي لا يعرفك.",
-      limits_t: "ضع حدودًا", limits_l: "الطول، النبرة، الممنوعات.",
-      format_t: "اختر الشكل", format_l: "جدول، خطوات، إيميل…",
-      example_t: "أعطِ مثالًا", example_l: "سطر واحد أوضح من أي وصف.",
-      goal_y: "مهمة واضحة، تخمين أقل.", context_y: "الآن يعرف القارئ.", limits_y: "بدون حشو.",
-      format_y: "جاهز للاستخدام.", example_y: "فهم ذوقك.",
-      goal_g: "ماذا تريد؟", context_g: "لمن؟", limits_g: "كم الطول؟ أي نبرة؟", format_g: "بأي شكل؟", example_g: "ما الجيد عندك؟",
-      goal_h: "ابدأ بـ: اكتب، خطّط، صحّح…", context_h: "جرّب «أدير…» أو «لـ…»", limits_h: "جرّب «أقل من 100 كلمة»",
+      goal_t: "قل وش تبي ينسوّى", goal_l: "ابدأ بالمهمة: اكتب، صلّح، خطّط، قارن.",
+      context_t: "قل مين أنت ولمين الكلام", context_l: "ما يعرف عنك ولا عن جمهورك شي إلا إذا قلت له.",
+      limits_t: "حدد الطول، ووش ما تبيه", limits_l: "عدد كلمات ونبرة يساعدون، وكذلك قائمة باللي ما تبيه.",
+      format_t: "قل كيف تبي الشكل", format_l: "جدول، خطوات مرقمة، إيميل تنسخه زي ما هو.",
+      example_t: "وره سطر واحد يعجبك", example_l: "مثال حقيقي يوصل له أكثر من كلمة «جذاب» أو «احترافي».",
+      goal_y: "الحين عرف وش المهمة.", context_y: "الحين يقدر يكتب لجمهورك الحقيقي.", limits_y: "بيختصر ويترك اللي استبعدته.",
+      format_y: "تقدر تنسخ النتيجة على طول.", example_y: "بيمشي على أسلوبك بدل ما يخمّنه.",
+      goal_g: "وش تبي بالضبط؟", context_g: "لمين هذا؟", limits_g: "كم الطول؟ وأي نبرة؟", format_g: "بأي شكل؟", example_g: "وش الزين عندك؟",
+      goal_h: "ابدأ باللي تبيه: اكتب، خطّط، صلّح…", context_h: "جرّب «عندي…» أو «لـ…»", limits_h: "جرّب «أقل من 100 كلمة»",
       format_h: "جرّب «في جدول»", example_h: "جرّب «مثل: …»",
-      built: "طلبك", clarity: "وضوح", guessing: "الذكاء الاصطناعي يسأل", guessed: "لا أسئلة بعد الآن.",
-      ghost: "+ {part}", empty: "يكبر وأنت تبني.",
-      done_h: "أبدعت.", done_p: "اخترت {n}/5 صح. أرسله الآن.",
-      claude: "افتح في Claude", gpt: "افتح في ChatGPT", copy: "نسخ", again: "عالم جديد", edit: "تعديل",
-      prac_h: "تمرين حر", prac_p: "اكتب أي شيء. وشاهده يضيء.", ph: "اكتب رسالة شكر لعميل…",
-      private: "يبقى في متصفحك.",
-      cta_h: "كل مشروع في Nextfit معه طلب جاهز.", cta_p: "افتح مراجعة، والمس «اسأل الذكاء الاصطناعي».",
-      home: "Nextfit", skills: "أفضل 10 مهارات لـ Claude", source: "الكود المصدري (MIT)", copied: "تم النسخ", none: "اكتب شيئًا أولًا",
-      live_step: "الخطوة {n}: {part}", live_done: "طلبك مكتمل."
+      built: "طلبك", clarity: "أجزاء", guessing: "اللي بيضطر يخمّنه", guessed: "ما بقى شي يخمّنه.",
+      ghost: "+ {part}", empty: "إجاباتك تطلع هنا.",
+      done_h: "هذا طلبك", done_p: "اخترت الطلب الأفضل {n} من 5. أرسله، وبعدين جرّب الطلب القصير وقارن.",
+      claude: "افتح في Claude", gpt: "افتح في ChatGPT", copy: "نسخ", again: "جرّب غيره", edit: "تعديل",
+      prac_h: "جرّب طلبك", prac_p: "اكتب طلبًا حقيقيًا، والأجزاء الخمسة تضيء كل ما غطّيت واحد.", ph: "ممكن تكتب رسالة شكر لعميل…",
+      private: "اللي تكتبه يبقى في متصفحك.",
+      cta_h: "كل مشروع في Nextfit معه طلب جاهز.", cta_p: "افتح مراجعة واضغط «اسأل الذكاء الاصطناعي».",
+      to_tokens: "التالي: وفّر في التوكنز", live_step: "الخطوة {n}: {part}", live_done: "طلبك مكتمل."
     }
   };
-  // each world: the vague ask, then one example line for each part, in order
+  // each world: the one-liner people usually send, then one line for each part, typed the way people type
   var EX = {
     en: {
-      founder: { weak: "Write a marketing email.", p: [
-        "Write a launch email for our new invoicing app.",
-        "We are a 5-person startup in Riyadh; readers are small shop owners who still use paper invoices.",
-        "Under 120 words, friendly but not salesy, no discounts.",
-        "A subject line, then 3 short paragraphs and one button label.",
-        "Tone like: “Your invoices, done before your coffee cools.”"] },
-      dev: { weak: "Fix my code.", p: [
-        "Find why this Python function returns None for an empty list, and fix it.",
-        "I am on Python 3.12; it totals rows from our billing export. The code is below.",
-        "Keep the function's name and arguments; no new libraries.",
-        "The fixed code, then one line per change explaining why.",
-        "For example, an empty list should return {\"total\": 0}."] },
-      vibe: { weak: "Make me a website.", p: [
-        "Build a one-page website for my coffee cart.",
-        "I sell from a cart in Jeddah, mostly to students. I have never written code.",
-        "Plain HTML and CSS in one file, works on phones, Arabic and English.",
-        "The full file, then 3 steps to put it online for free.",
-        "A menu line like: “Spanish latte – 14 SAR”."] },
-      life: { weak: "Help me plan a trip.", p: [
-        "Plan a 3-day trip to AlUla for two adults.",
-        "It is our first visit; we like history and short hikes, not nightlife.",
-        "Budget 4,000 SAR without flights; no driving after dark.",
-        "A day-by-day table with morning, afternoon and evening.",
-        "Like: “Day 1 morning: Hegra tour (book ahead)”."] }
+      founder: { weak: "write me a marketing email", p: [
+        "can you write a launch email for our new invoicing app",
+        "we're a 5 person startup in riyadh. it's going to small shop owners who still do their invoices on paper",
+        "keep it under 120 words, friendly but not salesy, and don't mention discounts",
+        "I need a subject line, 3 short paragraphs and the text for one button",
+        "something with this vibe: \"your invoices, done before your coffee gets cold\""] },
+      dev: { weak: "fix my code", p: [
+        "this python function returns None when the list is empty, can you find out why and fix it",
+        "I'm on python 3.12, it adds up rows from our billing export. code is below",
+        "don't rename the function or change the arguments, and no new libraries",
+        "just give me the fixed code, then one line per change saying why",
+        "for example an empty list should give back {\"total\": 0}"] },
+      vibe: { weak: "make me a website", p: [
+        "I want a simple one page website for my coffee cart",
+        "I sell from a cart in jeddah, mostly to uni students. I've never written code before",
+        "only html and css in one file. it must work on phones, in arabic and english",
+        "send the whole file, then 3 steps to get it online for free",
+        "menu items written like \"Spanish latte - 14 SAR\""] },
+      life: { weak: "help me plan a trip", p: [
+        "can you plan a 3 day trip to alula for me and my wife",
+        "it's our first time there. we're into history and short hikes, not really nightlife",
+        "budget is around 4000 SAR not counting flights, and we don't want to drive after dark",
+        "put it in a table, one row per day with morning / afternoon / evening",
+        "like \"day 1 morning: hegra tour (book ahead)\""] }
     },
     ar: {
-      founder: { weak: "اكتب إيميل تسويقي.", p: [
-        "اكتب إيميل إطلاق لتطبيق الفواتير الجديد عندنا.",
-        "نحن شركة ناشئة من 5 أشخاص في الرياض؛ القرّاء أصحاب محلات صغيرة ما زالوا يستخدمون الفواتير الورقية.",
-        "أقل من 120 كلمة، بنبرة ودّية بدون مبالغة، وبدون خصومات.",
-        "سطر عنوان، ثم 3 فقرات قصيرة، ونص زر واحد.",
-        "بنبرة مثل: «فواتيرك جاهزة قبل ما تبرد قهوتك.»"] },
-      dev: { weak: "صلّح الكود.", p: [
-        "اعرف لماذا ترجع دالة Python هذه None مع قائمة فارغة، وصحّحها.",
-        "أنا على Python 3.12؛ الدالة تجمع صفوف ملف الفوترة. الكود بالأسفل.",
-        "حافظ على اسم الدالة ومعاملاتها؛ بدون مكتبات جديدة.",
-        "الكود بعد التصحيح، ثم سطر لكل تغيير يشرح السبب.",
-        "مثلًا: القائمة الفارغة يجب أن ترجع {\"total\": 0}."] },
-      vibe: { weak: "سوّ لي موقع.", p: [
-        "ابنِ موقعًا من صفحة واحدة لعربة القهوة عندي.",
-        "أبيع من عربة في جدة، أغلب زبائني طلاب. ما كتبت كود من قبل.",
-        "HTML و CSS في ملف واحد، يعمل على الجوال، بالعربي والإنجليزي.",
-        "الملف كامل، ثم 3 خطوات لنشره مجانًا.",
-        "سطر في المنيو مثل: «سبانش لاتيه – 14 ريال»."] },
-      life: { weak: "ساعدني أخطط لرحلة.", p: [
-        "خطّط لرحلة 3 أيام إلى العُلا لشخصين بالغين.",
-        "أول زيارة لنا؛ نحب التاريخ والمشي القصير، وما نحب السهر.",
-        "الميزانية 4,000 ريال بدون الطيران؛ بدون قيادة بعد المغرب.",
-        "جدول لكل يوم: صباح، وظهر، ومساء.",
-        "مثل: «اليوم 1 صباحًا: جولة الحِجر (احجز مسبقًا)»."] }
+      founder: { weak: "اكتب لي إيميل تسويقي", p: [
+        "ابغى إيميل إطلاق لتطبيق الفواتير الجديد حقنا",
+        "احنا شركة ناشئة 5 أشخاص في الرياض، والإيميل رايح لأصحاب محلات صغيرة لسا يكتبون فواتيرهم على ورق",
+        "خله أقل من 120 كلمة، ودّي بدون مبالغة، ولا تذكر أي خصومات",
+        "ابغى سطر عنوان و3 فقرات قصيرة ونص لزر واحد",
+        "شي بهالروح: «فواتيرك جاهزة قبل ما تبرد قهوتك»"] },
+      dev: { weak: "صلّح الكود", p: [
+        "صلّح لي دالة البايثون هذي، ترجع None لما تكون القائمة فاضية وما أدري ليش",
+        "أنا على Python 3.12، والدالة تجمع صفوف ملف الفوترة حقنا. الكود تحت",
+        "لا تغيّر اسم الدالة ولا المعاملات، وبدون مكتبات جديدة",
+        "عطني الكود بعد التصليح، وسطر لكل تغيير يقول ليش",
+        "مثلًا القائمة الفاضية لازم ترجع {\"total\": 0}"] },
+      vibe: { weak: "سوّ لي موقع", p: [
+        "ابغى موقع بسيط صفحة وحدة لعربة القهوة حقتي",
+        "أبيع من عربة في جدة، أغلب زبايني طلاب جامعة. وعمري ما كتبت كود",
+        "HTML و CSS فقط في ملف واحد، ولازم يشتغل على الجوال بالعربي والإنجليزي",
+        "أرسل الملف كامل، وبعدين 3 خطوات أنشره فيها مجانًا",
+        "المنيو مكتوب مثل: «سبانش لاتيه - 14 ريال»"] },
+      life: { weak: "ساعدني أخطط لرحلة", p: [
+        "خطط لنا رحلة 3 أيام للعلا، أنا وزوجتي",
+        "إحنا أول مرة نروح، نحب التاريخ والمشي الخفيف، والسهر مو لنا",
+        "الميزانية حول 4,000 ريال بدون الطيران، وما نبي نسوق بعد المغرب",
+        "حطها في جدول، كل يوم صف فيه صباح وعصر ومساء",
+        "مثل: «اليوم 1 الصبح: جولة الحِجر (احجز قبل)»"] }
     }
   };
   // what each part looks like in a prompt: a light check in the browser, in English and Arabic
   var CHECK = {
-    goal: /(^|[\s:،,.])(write|draft|create|make|build|plan|summari[sz]e|explain|compare|list|review|fix|find|translate|suggest|design|analy[sz]e|rewrite|improve|give me|help me|i want|i need|can you|اكتب|صغ|أنشئ|انشئ|سوّ|سو|ابنِ|ابن|خطّط|خطط|لخّص|لخص|اشرح|قارن|راجع|صحّح|صحح|اعرف|ترجم|اقترح|صمّم|صمم|حلّل|حلل|أعد|حسّن|حسن|ساعدني|أبغى|ابغى|أريد|اريد|أحتاج|احتاج)(?=[\s:،,.]|$)/i,
-    context: /(\b(i am|i'm|i run|i work|i sell|we are|we're|our|my|for (a|an|my|our|new|small)|audience|readers|customers|users|students|because|currently|background|context)\b|أنا|انا|نحن|عندي|لدي|أبيع|ابيع|شركتي|مشروعي|متجري|عملائي|زبائني|جمهور|القرّاء|القراء|لأن|لان|حاليًا|حاليا|السياق)/i,
-    limits: /(\b(under|at most|max(imum)?|no more than|less than|fewer than|within|avoid|don'?t|do not|never|no|only|must|keep|tone|budget|deadline|words?|sentences?|minutes?)\b|\d+\s*(words?|lines?|sentences?|chars?|characters|sar|usd|\$)|أقل من|اقل من|لا يتجاوز|لا تتجاوز|بحد أقصى|كلمة|كلمات|جمل|تجنّب|تجنب|بدون|حافظ|لا ت|فقط|يجب|نبرة|ميزانية|الميزانية|حدود)/i,
+    goal: /(^|[\s:،,.])(write|draft|create|make|build|plan|summari[sz]e|explain|compare|list|review|fix|find|translate|suggest|design|analy[sz]e|rewrite|improve|give me|help me|i want|i need|can you|could you|اكتب|صغ|أنشئ|انشئ|سوّ|سو|ابنِ|ابن|خطّط|خطط|لخّص|لخص|اشرح|قارن|راجع|صحّح|صحح|صلّح|صلح|اعرف|ترجم|اقترح|صمّم|صمم|حلّل|حلل|أعد|حسّن|حسن|ساعدني|أبغى|ابغى|أبي|ابي|أريد|اريد|أحتاج|احتاج|ممكن|تقدر)(?=[\s:،,.]|$)/i,
+    context: /(\b(i am|i'm|i run|i work|i sell|we are|we're|our|my|for (a|an|my|our|new|small)|audience|readers|customers|users|students|because|currently|background|context)\b|أنا|انا|نحن|احنا|إحنا|عندي|لدي|أبيع|ابيع|شركتي|مشروعي|متجري|عملائي|زبائني|زبايني|جمهور|القرّاء|القراء|لأن|لان|حاليًا|حاليا|السياق)/i,
+    limits: /(\b(under|at most|max(imum)?|no more than|less than|fewer than|within|avoid|don'?t|do not|never|no|only|must|keep|tone|budget|deadline|words?|sentences?|minutes?)\b|\d+\s*(words?|lines?|sentences?|chars?|characters|sar|usd|\$)|أقل من|اقل من|لا يتجاوز|لا تتجاوز|بحد أقصى|كلمة|كلمات|جمل|تجنّب|تجنب|بدون|حافظ|لا ت|فقط|يجب|لازم|نبرة|ميزانية|الميزانية|حدود)/i,
     format: /(\b(table|bullet|bullets|list|steps?|json|csv|markdown|headings?|email|e-mail|outline|code|paragraphs?|one line|subject line|checklist|format|file)\b|\bin \d+ (points|steps|parts)|جدول|نقاط|قائمة|خطوات|إيميل|ايميل|بريد|عناوين|فقرات|كود|سطر|الملف|الشكل)/i,
     example: /(\b(for example|e\.g\.|example|like this|such as|sample|like:)\b|```|[“"«].{3,}[”"»]|مثال|مثلًا|مثلا|مثل:|على سبيل المثال|نموذج)/i
   };
@@ -3856,38 +3951,20 @@ textarea::placeholder { color: var(--muted); }
   try { var saved = JSON.parse(localStorage.getItem(KEY) || "null"); if (saved && EX.en[saved.w] && saved.a) S = saved; } catch (e) {}
   if (/[?&]practice\b/.test(location.search)) S.s = 6;
   function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
-  function L() { return root.lang === "ar" ? "ar" : "en"; }
-  function t(k, v) { var s = T[L()][k]; if (s == null) s = T.en[k] || ""; if (v) for (var x in v) s = s.split("{" + x + "}").join(v[x]); return s; }
-  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
-  function toast(m) { var e = $("toast"); e.textContent = m; e.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(function () { e.classList.remove("on"); }, 1400); }
-  function say(m) { $("live").textContent = m; }
+  function pc(p) { return cssc(PARTS.indexOf(p)); }
   function ex() { return EX[L()][S.w]; }
   function filled(p) { return (S.a[p] || "").trim(); }
   function prompt() { return PARTS.map(filled).filter(Boolean).join("\n"); }
   function n() { return PARTS.filter(filled).length; }
   function good(k) { return k % 2 ? "b" : "a"; }
   function right() { var r = 0; for (var k = 1; k <= 5; k++) if (seen[k] === good(k)) r++; return r; }
-  function burst(el) {
-    if (!el || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    var c = ["goal", "context", "limits", "format", "example"];
-    for (var i = 0; i < 18; i++) {
-      var d = document.createElement("i"), a = Math.random() * Math.PI * 2, r = 40 + Math.random() * 70;
-      d.className = "boom";
-      d.style.cssText = "--c:var(--p-" + c[i % 5] + ");--x0:" + (20 + Math.random() * 60) + "%;--y0:50%;--dx:" + Math.cos(a) * r + "px;--dy:" + Math.sin(a) * r + "px;--r:" + (Math.random() * 360) + "deg";
-      el.appendChild(d);
-    }
-    setTimeout(function () { [].forEach.call(el.querySelectorAll(".boom"), function (x) { x.remove(); }); }, 900);
-  }
-  function cssc(p) { return 'style="--c:var(--p-' + p + ')"'; }
-  var ARR = ' <span class="arr" aria-hidden="true">→</span>';
-  function copy(s) { if (!s.trim()) return toast(t("none")); (navigator.clipboard ? navigator.clipboard.writeText(s) : Promise.reject()).then(function () { toast(t("copied")); }, function () { toast(t("copied")); }); }
   function open(url, s) { if (!s.trim()) return toast(t("none")); window.open(url + encodeURIComponent(s), "_blank", "noopener"); }
 
   function steps() {
     var el = $("steps"); el.hidden = S.s === 0;
     el.innerHTML = PARTS.map(function (p, i) {
       var k = i + 1, cls = S.s === k ? "now" : (filled(p) || S.s > k ? "done" : "");
-      return "<li><button type=\"button\" " + cssc(p) + ' class="' + cls + '" data-go="' + k + '"' + (cls ? "" : " disabled") + (S.s === k ? ' aria-current="step"' : "") +
+      return "<li><button type=\"button\" " + pc(p) + ' class="' + cls + '" data-go="' + k + '"' + (cls ? "" : " disabled") + (S.s === k ? ' aria-current="step"' : "") +
         "><i></i><span>" + esc(t(p)) + (filled(p) ? '<b class="ck" aria-hidden="true">✓</b>' : "") + "</span></button></li>";
     }).join("");
   }
@@ -3896,11 +3973,11 @@ textarea::placeholder { color: var(--muted); }
     if (el.hidden) return;
     var k = n();
     el.innerHTML = '<div class="card"><h3>' + esc(t("built")) + "</h3>" +
-      '<div class="meter"><b>' + k + '<small>/5</small></b><div class="bar" aria-hidden="true">' + PARTS.map(function (p) { return "<i " + cssc(p) + ' class="' + (filled(p) ? "on" : "") + '"></i>'; }).join("") + "</div><span>" + esc(t("clarity")) + "</span></div>" +
+      '<div class="meter"><b>' + k + '<small>/5</small></b><div class="bar" aria-hidden="true">' + PARTS.map(function (p) { return "<i " + pc(p) + ' class="' + (filled(p) ? "on" : "") + '"></i>'; }).join("") + "</div><span>" + esc(t("clarity")) + "</span></div>" +
       '<div class="built">' + (k ? PARTS.map(function (p) {
         if (!filled(p)) return '<div class="ghost">' + esc(t("ghost", { part: t(p) })) + "</div>";
         var fresh = !shown[p]; shown[p] = 1;  // a part pops in once, not on every keystroke
-        return '<div class="pc' + (fresh ? " new" : "") + '" ' + cssc(p) + "><sup>" + esc(t(p)) + "</sup>" + esc(filled(p)) + "</div>";
+        return '<div class="pc' + (fresh ? " new" : "") + '" ' + pc(p) + "><sup>" + esc(t(p)) + "</sup>" + esc(filled(p)) + "</div>";
       }).join("") : '<p class="empty-note">' + esc(t("empty")) + "</p>") + "</div></div>" +
       '<div class="card"><h3>' + esc(t("guessing")) + '</h3><ul class="guess">' + PARTS.map(function (p) {
         return '<li class="' + (filled(p) ? "gone" : "") + '"><span class="q" aria-hidden="true">' + (filled(p) ? "✓" : "?") + "</span><span>" + esc(t(p + "_g")) + "</span></li>";
@@ -3919,19 +3996,19 @@ textarea::placeholder { color: var(--muted); }
   }
   function part(k) {
     var p = PARTS[k - 1], e = ex(), q = seen[k];
-    // spot the better prompt: the vague one against the same plus this part (marked), the better one not always second
-    var plain = k === 1 ? esc(e.weak) : esc(e.p.slice(0, k - 1).join(" ")),
-        plus = k === 1 ? "<mark>" + esc(e.p[0]) + "</mark>" : plain + " <mark>" + esc(e.p[k - 1]) + "</mark>",
-        good = k % 2 ? "b" : "a", opts = { a: good === "a" ? plus : plain, b: good === "b" ? plus : plain };
-    return '<div class="enter" ' + cssc(p) + '><span class="tag">' + esc(t("step", { n: k })) + " · " + esc(t(p)) + "</span>" +
+    // which would you send: the one-liner (or what came before) against the same plus this part (marked), the better one not always second
+    var plain = k === 1 ? esc(e.weak) : esc(e.p.slice(0, k - 1).join("\n")),
+        plus = k === 1 ? "<mark>" + esc(e.p[0]) + "</mark>" : plain + "\n<mark>" + esc(e.p[k - 1]) + "</mark>",
+        gd = good(k), opts = { a: gd === "a" ? plus : plain, b: gd === "b" ? plus : plain };
+    return '<div class="enter" ' + pc(p) + '><span class="tag">' + esc(t("step", { n: k })) + " · " + esc(t(p)) + "</span>" +
       (right() ? '<span class="score" id="score">' + esc(t("score", { n: right() })) + "</span>" : "") +
       '<h2 id="st-h" tabindex="-1">' + esc(t(p + "_t")) + '</h2><p class="lede">' + esc(t(p + "_l")) + "</p>" +
       '<p class="lbl">' + esc(t("spot")) + '</p><div class="quiz">' + ["a", "b"].map(function (o) {
-        var cls = q ? (o === good ? "right" : (q === o ? "wrong" : "dim")) : "";
-        return '<button type="button" class="opt ' + cls + '" data-o="' + o + '" data-good="' + good + '"' + (q ? " disabled" : "") + '><span class="ab">' + o.toUpperCase() + "</span><span>" + opts[o] + "</span></button>";
+        var cls = q ? (o === gd ? "right" : (q === o ? "wrong" : "dim")) : "";
+        return '<button type="button" class="opt ' + cls + '" data-o="' + o + '" data-good="' + gd + '"' + (q ? " disabled" : "") + '><span class="ab">' + o.toUpperCase() + '</span><span class="tx">' + opts[o] + "</span></button>";
       }).join("") + "</div>" +
-      (q ? '<p class="fb">' + (q === "skip" ? "" : "<b>" + esc(q === good ? t("right") : t("wrong")) + "</b> ") + esc(t(p + "_y")) + "</p>" +
-        '<div class="yours"><p class="lbl">' + esc(t("yours", { part: t(p) })) + '</p><textarea id="mine" ' + cssc(p) + ' placeholder="' + esc(e.p[k - 1]) + '">' + esc(S.a[p] || "") + "</textarea>" +
+      (q ? '<p class="fb">' + (q === "skip" ? "" : "<b>" + esc(q === gd ? t("right") : t("wrong")) + "</b> ") + esc(t(p + "_y")) + "</p>" +
+        '<div class="yours"><p class="lbl">' + esc(t("yours")) + '</p><textarea id="mine" ' + pc(p) + ' placeholder="' + esc(e.p[k - 1]) + '">' + esc(S.a[p] || "") + "</textarea>" +
         '<p class="hint" id="hint" aria-live="polite"></p>' +
         '<div class="row">' + (k > 1 ? '<button type="button" class="btn sm" data-go="' + (k - 1) + '">' + esc(t("back")) + "</button>" : "") +
         '<button type="button" class="btn sm" id="use">' + esc(t("use")) + '</button><button type="button" class="btn pri" id="next" data-go="' + (k + 1) + '">' + esc(k === 5 ? t("finish") : t("next")) + ARR + "</button></div></div>" : "") +
@@ -3942,7 +4019,7 @@ textarea::placeholder { color: var(--muted); }
     return '<div class="enter">' + (k === 5 ? '<span class="badge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>' : "") +
       (k ? '<h2 tabindex="-1" id="st-h">' + esc(t("done_h")) + '</h2><p class="lede">' + esc(t("done_p", { n: right() })) + '</p><div class="final">' + esc(all) + "</div>" +
         '<div class="row"><button type="button" class="btn pri" data-open="claude">' + esc(t("claude")) + '</button><button type="button" class="btn" data-open="gpt">' + esc(t("gpt")) + '</button><button type="button" class="btn" data-copy="built">' + esc(t("copy")) + "</button></div>" +
-        '<div class="row" style="margin-top:6px"><button type="button" class="link" data-go="1">' + esc(t("edit")) + '</button><button type="button" class="link" data-again>' + esc(t("again")) + "</button></div>" : "") +
+        '<div class="row" style="margin-top:6px"><button type="button" class="link" data-go="1">' + esc(t("edit")) + '</button><button type="button" class="link" data-again>' + esc(t("again")) + '</button><a class="link" href="/tokens">' + esc(t("to_tokens")) + "</a></div>" : "") +
       '<section class="practice' + (k ? "" : " solo") + '"><h2 id="' + (k ? "pr-h" : "st-h") + '" tabindex="-1">' + esc(t("prac_h")) + '</h2><p class="lede">' + esc(t("prac_p")) + "</p>" +
       '<textarea id="free" style="min-height:140px;margin-top:12px" placeholder="' + esc(t("ph")) + '"></textarea><ul class="checks" id="fchecks"></ul>' +
       '<div class="row"><button type="button" class="btn pri sm" data-open="claude" data-src="free">' + esc(t("claude")) + '</button><button type="button" class="btn sm" data-open="gpt" data-src="free">' + esc(t("gpt")) + '</button><button type="button" class="btn sm" data-copy="free">' + esc(t("copy")) + "</button></div>" +
@@ -3957,7 +4034,7 @@ textarea::placeholder { color: var(--muted); }
   }
   function fcheck() {
     var v = $("free").value;
-    $("fchecks").innerHTML = PARTS.map(function (p) { var ok = v.trim() && CHECK[p].test(v); return "<li " + cssc(p) + ' class="' + (ok ? "ok" : "") + '">' + esc(t(p)) + '<span class="sr">' + (ok ? " ✓" : " ✗") + "</span></li>"; }).join("");
+    $("fchecks").innerHTML = PARTS.map(function (p) { var ok = v.trim() && CHECK[p].test(v); return "<li " + pc(p) + ' class="' + (ok ? "ok" : "") + '">' + esc(t(p)) + '<span class="sr">' + (ok ? " ✓" : " ✗") + "</span></li>"; }).join("");
   }
   function go(k, focus) {
     S.s = k; save();
@@ -3991,21 +4068,325 @@ textarea::placeholder { color: var(--muted); }
   document.addEventListener("keydown", function (e) {
     if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && e.target.id === "mine") { e.preventDefault(); $("next").click(); }
   });
-  function paint() {
-    document.title = (L() === "ar" ? "مختبر الطلبات" : "Prompt lab") + " · Nextfit";
-    [].forEach.call(document.querySelectorAll("[data-t]"), function (e) { e.textContent = t(e.dataset.t); });
-    $("lang").textContent = L() === "ar" ? "EN" : "ع";
+  PARTS.forEach(function (p, i) { if (filled(p)) { seen[i + 1] = "skip"; shown[p] = 1; } });  // parts already written skip their quiz
+  boot(function () {
+    chrome("t_prompts");
     $("side").setAttribute("aria-label", t("built"));
     var keep = $("free") && $("free").value;
     go(S.s);
     if (keep) { $("free").value = keep; fcheck(); }
+  });
+"""
+
+TOKEN_LAB_JS = r"""
+  var T = {
+    en: {
+      kick: "2 min · free", h1: "Spend fewer tokens <em>for the same answer</em>",
+      lede: "Five habits that cut what a chat, a coding agent or an API bill costs you. Pick the one closest to how you use AI.",
+      pick: "How do you use AI?", skip: "Just check a prompt",
+      w_chat: "I chat with it", w_chat_d: "ChatGPT, Claude or Gemini apps",
+      w_code: "I code with an agent", w_code_d: "Claude Code, Cursor, Copilot",
+      w_api: "I pay for an API", w_api_d: "My app calls a model",
+      step: "{n}/5", spot: "Which one costs less?", right: "Right.", wrong: "It's the other one.",
+      saved: "{p}% fewer tokens", tk: "~{n} tokens", tk_b: "billed as ~{n} tokens", finish: "See my habits",
+      side_h: "Tokens per ask", side_avg: "fewer tokens on average", side_empty: "Your picks show up here.",
+      done_h: "Your five habits", done_p: "On these asks the lean version used about {p}% fewer tokens. You spotted it {n} times out of 5.",
+      extra: "For any of these: small jobs like a quick rewrite or a yes/no label rarely need the biggest model, and the smaller ones cost a fraction per token.",
+      copy_list: "Copy the list", to_prompts: "Next: write clearer prompts", again: "Try another",
+      chk_h: "Check a prompt", chk_p: "Paste something you're about to send. You'll get a rough token count and what you could trim.",
+      ph: "paste a prompt here…", chk_n: "~{n} tokens", private: "What you paste stays in your browser.",
+      chk_rough: "Rough count. Each model counts a little differently, and Arabic usually takes more tokens per word than English.",
+      tip_long: "That's long. If your question is about one part, paste just that part.",
+      tip_lines: "Lots of lines. If it's a log or a file, keep the bit around the error.",
+      tip_out: "You're asking for a long answer. Output costs more than input, so ask for the length you need.",
+      tip_len: "Say how long you want it back: \"3 bullets\" or \"under 100 words\".",
+      tip_dup: "Some lines are repeated. Cut the copies.",
+      tip_img: "If it's a screenshot of text, paste the text instead. Images cost more.",
+      tip_ok: "Looks lean. Send it.",
+      live_step: "Step {n} of 5", live_done: "Your five habits."
+    },
+    ar: {
+      kick: "دقيقتان · مجانًا", h1: "توكنز أقل <em>لنفس الإجابة</em>",
+      lede: "خمس عادات تخفف اللي تصرفه في المحادثة أو مع وكيل البرمجة أو في فاتورة الـ API. اختر الأقرب لطريقتك.",
+      pick: "كيف تستخدم الذكاء الاصطناعي؟", skip: "بس افحص طلب",
+      w_chat: "أسولف معه", w_chat_d: "تطبيقات ChatGPT أو Claude أو Gemini",
+      w_code: "أبرمج مع وكيل", w_code_d: "Claude Code أو Cursor أو Copilot",
+      w_api: "أدفع على API", w_api_d: "تطبيقي يكلّم نموذج",
+      step: "{n}/5", spot: "أيهم أرخص؟", right: "صح.", wrong: "الثاني هو الأرخص.",
+      saved: "توكنز أقل بـ {p}%", tk: "~{n} توكن", tk_b: "يُحسب كـ ~{n} توكن", finish: "شوف عاداتي",
+      side_h: "التوكنز لكل طلب", side_avg: "أقل في المتوسط", side_empty: "اختياراتك تطلع هنا.",
+      done_h: "عاداتك الخمس", done_p: "في هذي الطلبات النسخة المختصرة استهلكت توكنز أقل بحوالي {p}%. عرفتها {n} من 5.",
+      extra: "ولكل الحالات: المهام الصغيرة مثل إعادة صياغة سريعة أو تصنيف نعم/لا نادرًا تحتاج أكبر نموذج، والنماذج الأصغر سعر التوكن فيها جزء بسيط.",
+      copy_list: "انسخ القائمة", to_prompts: "التالي: اكتب طلبات أوضح", again: "جرّب غيره",
+      chk_h: "افحص طلب", chk_p: "الصق شي ناوي ترسله، وتطلع لك تقدير للتوكنز ووش تقدر تشيل.",
+      ph: "الصق الطلب هنا…", chk_n: "~{n} توكن", private: "اللي تلصقه يبقى في متصفحك.",
+      chk_rough: "تقدير تقريبي. كل نموذج يحسب بشكل مختلف شوي، والعربي غالبًا ياخذ توكنز أكثر للكلمة من الإنجليزي.",
+      tip_long: "هذا طويل. إذا سؤالك عن جزء واحد، الصق هذا الجزء بس.",
+      tip_lines: "أسطر كثيرة. إذا هو سجل أو ملف، خل الجزء اللي حول الخطأ.",
+      tip_out: "طالب إجابة طويلة. الرد أغلى من السؤال، فاطلب الطول اللي تحتاجه.",
+      tip_len: "حدد طول الرد: «3 نقاط» أو «أقل من 100 كلمة».",
+      tip_dup: "فيه أسطر مكررة. احذف النسخ.",
+      tip_img: "إذا هي صورة شاشة فيها نص، الصق النص بدالها. الصور أغلى.",
+      tip_ok: "مختصر وزين. أرسله.",
+      live_step: "الخطوة {n} من 5", live_done: "عاداتك الخمس."
+    }
+  };
+  // each world: five habits. t the habit, l why it matters, a the costly ask, b the lean one, ta/tb rough tokens, y what changed.
+  // bill: the lean one sends the same tokens but is billed for fewer (caching, batch)
+  var W = {
+    en: {
+      chat: [
+        { t: "Paste only the part you're asking about", l: "Everything you paste gets read, and it stays in the chat, so you pay for it again with every follow-up.",
+          a: "[pastes the whole 40-page lease]\nwhat's the notice period if I want to move out early?", ta: 20000,
+          b: "[pastes only section 12, Ending the lease]\nwhat's the notice period if I want to move out early?", tb: 700,
+          y: "Same answer. The other 39 pages had nothing to do with the question." },
+        { t: "Say how long the answer should be", l: "What the AI writes back costs more than what you send. Paid APIs usually charge several times more per output token.",
+          a: "explain intermittent fasting", ta: 1400,
+          b: "explain intermittent fasting in 5 bullets, I just want the basics", tb: 220,
+          y: "Without a length it tends to write a whole article, with history and a meal plan you didn't ask for." },
+        { t: "New topic, new chat", l: "Every message sends the whole chat along with it. Message 60 drags the first 59 behind it.",
+          a: "(message 61 of your trip-planning chat)\nbtw what's a quick dinner with chicken and rice?", ta: 30000,
+          b: "(new chat)\nquick dinner with chicken and rice? 20 minutes max", tb: 60,
+          y: "Your dinner question was carrying three weeks of flight and hotel talk. Chat apps count that against your limits too." },
+        { t: "Paste the text, not a screenshot", l: "Images are counted by size. A full-screen screenshot can cost more than a page of typed text.",
+          a: "[full-screen screenshot of an error box]\nwhy does this keep happening?", ta: 1600,
+          b: "\"Error 0x80070005: access denied\" when installing updates on windows 11. why?", tb: 40,
+          y: "It only needed one line from that screenshot. Copy the error text when you can." },
+        { t: "Ask related things in one message", l: "Three messages in a row means the chat gets sent three times.",
+          a: "msg 1: make this paragraph shorter\nmsg 2: now fix the grammar\nmsg 3: now make it sound friendlier", ta: 2400,
+          b: "make this paragraph shorter, fix the grammar, and make it sound a bit friendlier", tb: 800,
+          y: "One round instead of three, and you skip two drafts you were going to throw away." }
+      ],
+      code: [
+        { t: "Tell it which file", l: "If you don't say where to look, the agent opens file after file, and every one is tokens.",
+          a: "login is broken, fix it", ta: 60000,
+          b: "login fails after the token expires. check isExpired() in src/auth/session.ts", tb: 6000,
+          y: "With a file and a function name it reads one file instead of searching through 25." },
+        { t: "Clear the chat between tasks", l: "The agent re-reads the whole session on every turn. Old tasks keep costing you until you clear them.",
+          a: "(3 hours into a session about the checkout page)\nnow add dark mode to settings", ta: 150000,
+          b: "/clear\nadd dark mode to the settings page. theme colors are in styles/theme.css", tb: 8000,
+          y: "The checkout work had nothing to do with dark mode. /clear in Claude Code, or a new chat in Cursor, drops it." },
+        { t: "Keep the rules file short", l: "CLAUDE.md, .cursorrules and AGENTS.md are loaded into every request, whether they help that turn or not.",
+          a: "a 900-line CLAUDE.md with the whole style guide and old meeting notes", ta: 12000,
+          b: "a 40-line CLAUDE.md: how to run tests, where things live, and the 5 rules it keeps breaking", tb: 600,
+          y: "You pay for that file on every turn of every session. Move the rest to docs it can open when it needs them." },
+        { t: "Ask for the fix, not a lecture", l: "Explanations are output, the expensive kind of token.",
+          a: "walk me through how the whole app works and then fix the typo in the footer", ta: 9000,
+          b: "fix the typo in the footer (\"Copyrihgt\"). no need to explain", tb: 300,
+          y: "You wanted one word changed. Ask for the tour on a day you actually want it." },
+        { t: "Run only the tests you need", l: "Everything a command prints goes back into the agent's context.",
+          a: "run all the tests", ta: 25000,
+          b: "run tests/test_auth.py and only show me what fails", tb: 1500,
+          y: "A full test run can print thousands of lines, and the agent reads every one." }
+      ],
+      api: [
+        { t: "Send fewer, better chunks", l: "In a search-then-answer (RAG) app, every chunk you add is billed, whether the model uses it or not.",
+          a: "the top 20 search results + the user's question", ta: 10000,
+          b: "the top 3 results after re-ranking + the user's question", tb: 1500,
+          y: "The answer is usually in the first few chunks anyway. Re-rank, then cut." },
+        { t: "Cap the output", l: "Set max_tokens and ask only for what your code reads. Output is usually priced several times higher than input.",
+          a: "Classify this review as positive or negative and explain your reasoning.", ta: 400,
+          b: "Classify this review. Reply with one word: positive or negative.\n(max_tokens: 5)", tb: 110,
+          y: "Your code throws the explanation away, so don't pay for it." },
+        { t: "Put the fixed part first, and cache it", l: "Prompt caching bills a repeated opening at a fraction of the price (on Claude, a cache read costs a tenth). The opening has to be exactly the same each call.",
+          a: "today's date and the question, then your 4,000-token instructions", ta: 4050,
+          b: "your 4,000-token instructions (cached), then today's date and the question", tb: 450, bill: 1,
+          y: "With the date first, the opening changed on every call, so nothing was ever read from the cache." },
+        { t: "Trim the history you send back", l: "The API remembers nothing. You re-send the conversation yourself on every call, so keep it short.",
+          a: "all 80 earlier messages, on every call", ta: 24000,
+          b: "the last 6 messages, plus a 100-word summary of the rest", tb: 2000,
+          y: "The model rarely needs message 3 word for word. A summary keeps what matters." },
+        { t: "Batch what can wait", l: "Anthropic, OpenAI and Google each have a batch API at half price, with results within 24 hours.",
+          a: "summarise 10,000 support tickets tonight, one live call each", ta: 5000000,
+          b: "send the same 10,000 through the batch API", tb: 2500000, bill: 1,
+          y: "Same model and the same answers for half the bill. Use it for anything nobody is waiting on." }
+      ]
+    },
+    ar: {
+      chat: [
+        { t: "الصق الجزء اللي تسأل عنه بس", l: "كل شي تلصقه ينقرأ، ويبقى في المحادثة، فتدفع حقه مرة ثانية مع كل سؤال بعده.",
+          a: "[يلصق عقد الإيجار كامل، 40 صفحة]\nكم مدة الإشعار إذا بطلع من الشقة بدري؟", ta: 20000,
+          b: "[يلصق البند 12 بس، إنهاء العقد]\nكم مدة الإشعار إذا بطلع من الشقة بدري؟", tb: 700,
+          y: "نفس الإجابة. الـ 39 صفحة الباقية ما لها دخل بالسؤال." },
+        { t: "حدد طول الإجابة", l: "اللي يكتبه لك أغلى من اللي ترسله. الـ API المدفوعة غالبًا تحسب توكن الرد بأضعاف توكن السؤال.",
+          a: "اشرح لي الصيام المتقطع", ta: 1400,
+          b: "اشرح لي الصيام المتقطع في 5 نقاط، أبي الأساسيات بس", tb: 220,
+          y: "بدون طول محدد يكتب لك مقال كامل، فيه تاريخ وجدول وجبات ما طلبته." },
+        { t: "موضوع جديد، محادثة جديدة", l: "كل رسالة ترسل معها المحادثة كاملة. الرسالة رقم 60 تسحب الـ 59 اللي قبلها.",
+          a: "(الرسالة 61 في محادثة تخطيط السفر)\nعلى فكرة، وش عشاء سريع بدجاج ورز؟", ta: 30000,
+          b: "(محادثة جديدة)\nعشاء سريع بدجاج ورز؟ 20 دقيقة بالكثير", tb: 60,
+          y: "سؤال العشاء كان شايل معه ثلاث أسابيع من كلام الطيران والفنادق، والتطبيقات تحسبه من حدّك بعد." },
+        { t: "الصق النص، مو صورة الشاشة", l: "الصور تنحسب بحجمها. صورة شاشة كاملة ممكن تكلّف أكثر من صفحة نص.",
+          a: "[صورة شاشة كاملة لرسالة خطأ]\nليش يطلع لي هذا كل مرة؟", ta: 1600,
+          b: "«Error 0x80070005: access denied» لما أثبّت تحديثات ويندوز 11. ليش؟", tb: 40,
+          y: "كان يحتاج سطر واحد من الصورة. انسخ نص الخطأ إذا تقدر." },
+        { t: "اسأل الأشياء المترابطة في رسالة وحدة", l: "ثلاث رسائل ورا بعض يعني المحادثة تنرسل ثلاث مرات.",
+          a: "رسالة 1: اختصر هالفقرة\nرسالة 2: الحين صحح القواعد\nرسالة 3: الحين خلها ألطف", ta: 2400,
+          b: "اختصر هالفقرة، وصحح القواعد، وخلها ألطف شوي", tb: 800,
+          y: "جولة وحدة بدل ثلاث، وتختصر مسودتين كنت بترميهم." }
+      ],
+      code: [
+        { t: "قل له أي ملف", l: "إذا ما قلت وين يدوّر، الوكيل يفتح ملف ورا ملف، وكل ملف توكنز.",
+          a: "تسجيل الدخول خربان، صلّحه", ta: 60000,
+          b: "تسجيل الدخول يفشل بعد ما ينتهي التوكن. شيّك على isExpired() في src/auth/session.ts", tb: 6000,
+          y: "مع اسم الملف والدالة يقرأ ملف واحد بدل ما يدوّر في 25." },
+        { t: "امسح المحادثة بين المهام", l: "الوكيل يعيد قراءة الجلسة كاملة كل دور. المهام القديمة تكلّفك لين تمسحها.",
+          a: "(بعد 3 ساعات في جلسة عن صفحة الدفع)\nالحين ضيف الوضع الليلي للإعدادات", ta: 150000,
+          b: "/clear\nضيف الوضع الليلي لصفحة الإعدادات. ألوان الثيم في styles/theme.css", tb: 8000,
+          y: "شغل صفحة الدفع ما له علاقة بالوضع الليلي. ‎/clear في Claude Code، أو محادثة جديدة في Cursor، يشيله." },
+        { t: "خل ملف القواعد قصير", l: "CLAUDE.md و .cursorrules و AGENTS.md تنحمّل مع كل طلب، سواء فادت أو لا.",
+          a: "ملف CLAUDE.md من 900 سطر فيه دليل الأسلوب كامل وملاحظات اجتماعات قديمة", ta: 12000,
+          b: "ملف CLAUDE.md من 40 سطر: كيف تشغّل الاختبارات، وين الأشياء، و5 قواعد دايم يكسرها", tb: 600,
+          y: "تدفع حق هالملف كل دور في كل جلسة. انقل الباقي لمستندات يفتحها وقت الحاجة." },
+        { t: "اطلب التصليح، مو محاضرة", l: "الشرح رد، والرد هو التوكن الغالي.",
+          a: "اشرح لي كيف يشتغل التطبيق كامل وبعدين صلّح الغلطة الإملائية في الفوتر", ta: 9000,
+          b: "صلّح الغلطة الإملائية في الفوتر («Copyrihgt»). ما يحتاج شرح", tb: 300,
+          y: "كنت تبي كلمة وحدة تتغير. اطلب الجولة يوم تبيها فعلًا." },
+        { t: "شغّل الاختبارات اللي تحتاجها بس", l: "كل شي يطبعه الأمر يرجع لسياق الوكيل.",
+          a: "شغّل كل الاختبارات", ta: 25000,
+          b: "شغّل tests/test_auth.py وورني اللي يفشل بس", tb: 1500,
+          y: "تشغيل كل الاختبارات ممكن يطبع آلاف الأسطر، والوكيل يقرأها كلها." }
+      ],
+      api: [
+        { t: "أرسل مقاطع أقل وأدق", l: "في تطبيق يبحث ثم يجاوب (RAG)، كل مقطع تضيفه محسوب عليك، استخدمه النموذج أو لا.",
+          a: "أول 20 نتيجة بحث + سؤال المستخدم", ta: 10000,
+          b: "أول 3 نتائج بعد إعادة الترتيب + سؤال المستخدم", tb: 1500,
+          y: "الإجابة غالبًا في أول كم مقطع. رتّب، وبعدين قص." },
+        { t: "حدد سقف للرد", l: "حط max_tokens واطلب اللي يقرأه كودك بس. الرد غالبًا سعره أضعاف المدخل.",
+          a: "صنّف هذي المراجعة إيجابية أو سلبية واشرح سببك.", ta: 400,
+          b: "صنّف هذي المراجعة. رد بكلمة وحدة: إيجابية أو سلبية.\n(max_tokens: 5)", tb: 110,
+          y: "كودك يرمي الشرح، فلا تدفع حقه." },
+        { t: "حط الجزء الثابت أول، وخزّنه", l: "التخزين المؤقت للطلب (prompt caching) يحسب البداية المكررة بجزء من السعر (في Claude قراءة الكاش بعُشر السعر). لازم البداية تكون نفسها بالضبط كل مرة.",
+          a: "تاريخ اليوم والسؤال، وبعدها تعليماتك اللي 4,000 توكن", ta: 4050,
+          b: "تعليماتك اللي 4,000 توكن (مخزّنة)، وبعدها تاريخ اليوم والسؤال", tb: 450, bill: 1,
+          y: "لما التاريخ أول، البداية تتغير كل طلب، فما انقرأ شي من الكاش أبد." },
+        { t: "قصّر السجل اللي ترجعه", l: "الـ API ما يتذكر شي. أنت ترسل المحادثة بنفسك كل طلب، فخلها قصيرة.",
+          a: "كل الـ 80 رسالة السابقة، في كل طلب", ta: 24000,
+          b: "آخر 6 رسائل، مع ملخص 100 كلمة للباقي", tb: 2000,
+          y: "النموذج نادرًا يحتاج الرسالة رقم 3 حرفيًا. الملخص يحفظ المهم." },
+        { t: "جمّع اللي يقدر ينتظر", l: "Anthropic و OpenAI و Google كلهم عندهم batch API بنص السعر، والنتائج خلال 24 ساعة.",
+          a: "لخّص 10,000 تذكرة دعم الليلة، كل وحدة بطلب مباشر", ta: 5000000,
+          b: "نفس الـ 10,000 عن طريق الـ batch API", tb: 2500000, bill: 1,
+          y: "نفس النموذج ونفس الإجابات بنص الفاتورة. استخدمه لأي شي محد ينتظره." }
+      ]
+    }
+  };
+  // S.s: 0 the start, 1-5 one habit each, 6 the habits and the prompt check; S.p: which option was tapped at each step
+  var KEY = "nextfit-tokenlab", S = { w: "chat", s: 0, p: {} };
+  try { var saved = JSON.parse(localStorage.getItem(KEY) || "null"); if (saved && W.en[saved.w] && saved.p) S = saved; } catch (e) {}
+  if (/[?&]check\b/.test(location.search)) S.s = 6;
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+  function hs() { return W[L()][S.w]; }
+  function good(k) { return k % 2 ? "b" : "a"; }
+  function right() { var r = 0; for (var k = 1; k <= 5; k++) if (S.p[k] === good(k)) r++; return r; }
+  function pct(h) { return Math.round((1 - h.tb / h.ta) * 100); }
+  function avg() { var d = [], hh = hs(); for (var k = 1; k <= 5; k++) if (S.p[k]) d.push(pct(hh[k - 1])); return d.length ? Math.round(d.reduce(function (a, b) { return a + b; }, 0) / d.length) : 0; }
+  function num(x) { return x.toLocaleString(L() === "ar" ? "ar-SA-u-nu-latn" : "en-US"); }
+  function est(s) { var ar = (s.match(/[؀-ۿ]/g) || []).length; return Math.round((s.length - ar) / 4 + ar / 2.5); }
+
+  function steps() {
+    var el = $("steps"); el.hidden = S.s === 0;
+    var hh = hs();
+    el.innerHTML = hh.map(function (h, i) {
+      var k = i + 1, cls = S.s === k ? "now" : (S.p[k] || S.s > k ? "done" : "");
+      return '<li><button type="button" ' + cssc(i) + ' class="' + cls + '" data-go="' + k + '"' + (cls ? "" : " disabled") + (S.s === k ? ' aria-current="step"' : "") +
+        "><i></i><span>" + esc(t("step", { n: k })) + (S.p[k] ? '<b class="ck" aria-hidden="true">✓</b>' : "") + "</span></button></li>";
+    }).join("");
   }
-  PARTS.forEach(function (p, i) { if (filled(p)) { seen[i + 1] = "skip"; shown[p] = 1; } });  // parts already written skip their quiz
-  $("lang").onclick = function () { var l = L() === "ar" ? "en" : "ar"; root.lang = l; root.dir = l === "ar" ? "rtl" : "ltr"; try { localStorage.setItem("nextfit-lang", l); } catch (e) {} paint(); };
-  $("theme").onclick = function () { var m = root.getAttribute("data-theme") === "light" ? "dark" : "light"; root.setAttribute("data-theme", m); try { localStorage.setItem("nextfit-mode", m); } catch (e) {} };
-  paint();
-})();
-</script></body></html>
+  function side() {
+    var el = $("side"); el.hidden = S.s === 0 || S.s === 6;
+    if (el.hidden) return;
+    var hh = hs(), any = Object.keys(S.p).length;
+    el.innerHTML = '<div class="card"><h3>' + esc(t("side_h")) + "</h3>" +
+      (any ? '<div class="big">' + avg() + "%<small>" + esc(t("side_avg")) + "</small></div>" : '<p class="empty-note">' + esc(t("side_empty")) + "</p>") +
+      '<ul class="tl">' + hh.map(function (h, i) {
+        if (!S.p[i + 1]) return '<li class="ghost"><span>' + esc(h.t) + "</span><span></span></li>";
+        return "<li " + cssc(i) + "><span>" + esc(h.t) + "</span><span>" + num(h.ta) + " → " + num(h.tb) + '</span><i style="--w:' + (100 - pct(h)) + '%"></i></li>';
+      }).join("") + "</ul></div>";
+  }
+  function intro() {
+    return '<div class="enter"><span class="kick">' + esc(t("kick")) + "</span><h1>" + t("h1") + '</h1><p class="lede">' + esc(t("lede")) + "</p>" +
+      '<p class="lbl">' + esc(t("pick")) + '</p><div class="worlds" role="group" aria-label="' + esc(t("pick")) + '">' + ["chat", "code", "api"].map(function (w) {
+        return '<button type="button" class="world" data-w="' + w + '"><b>' + esc(t("w_" + w)) + "</b><small>" + esc(t("w_" + w + "_d")) + "</small></button>";
+      }).join("") + "</div>" +
+      '<div class="row"><button type="button" class="link" data-go="6">' + esc(t("skip")) + "</button></div></div>";
+  }
+  function habit(k) {
+    var h = hs()[k - 1], q = S.p[k], gd = good(k), bad = gd === "a" ? "b" : "a", o = {};
+    o[gd] = { x: h.b, n: h.tb, bill: h.bill }; o[bad] = { x: h.a, n: h.ta };
+    return '<div class="enter" ' + cssc(k - 1) + '><span class="tag">' + esc(t("step", { n: k })) + "</span>" +
+      (right() ? '<span class="score" id="score">' + esc(t("score", { n: right() })) + "</span>" : "") +
+      '<h2 id="st-h" tabindex="-1">' + esc(h.t) + '</h2><p class="lede">' + esc(h.l) + "</p>" +
+      '<p class="lbl">' + esc(t("spot")) + '</p><div class="quiz">' + ["a", "b"].map(function (x) {
+        var cls = q ? (x === gd ? "right" : (q === x ? "wrong" : "dim")) : "";
+        return '<button type="button" class="opt ' + cls + '" data-o="' + x + '" data-good="' + gd + '"' + (q ? " disabled" : "") + '><span class="ab">' + x.toUpperCase() +
+          '</span><span><span class="tx">' + esc(o[x].x) + "</span>" + (q ? '<br><span class="tk">' + esc(t(o[x].bill ? "tk_b" : "tk", { n: num(o[x].n) })) + "</span>" : "") + "</span></button>";
+      }).join("") + "</div>" +
+      (q ? '<p class="fb"><b>' + esc(q === gd ? t("right") : t("wrong")) + '</b> <span class="saved">' + esc(t("saved", { p: pct(h) })) + "</span>. " + esc(h.y) + "</p>" +
+        '<div class="row">' + (k > 1 ? '<button type="button" class="btn sm" data-go="' + (k - 1) + '">' + esc(t("back")) + "</button>" : "") +
+        '<button type="button" class="btn pri" id="next" data-go="' + (k + 1) + '">' + esc(k === 5 ? t("finish") : t("next")) + ARR + "</button></div>" : "") +
+      "</div>";
+  }
+  function done() {
+    var hh = hs(), k = Object.keys(S.p).length;
+    return '<div class="enter">' + (k ? '<span class="badge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>' +
+        '<h2 tabindex="-1" id="st-h">' + esc(t("done_h")) + '</h2><p class="lede">' + esc(t("done_p", { p: avg(), n: right() })) + "</p>" +
+        '<ol class="habits">' + hh.map(function (h, i) { return "<li " + cssc(i) + "><span>" + esc(h.t) + "</span></li>"; }).join("") + "</ol>" +
+        '<p class="empty-note" style="margin-top:12px">' + esc(t("extra")) + "</p>" +
+        '<div class="row"><button type="button" class="btn pri" data-copy>' + esc(t("copy_list")) + '</button><a class="btn" href="/prompts">' + esc(t("to_prompts")) + ARR + "</a></div>" +
+        '<div class="row" style="margin-top:6px"><button type="button" class="link" data-again>' + esc(t("again")) + "</button></div>" : "") +
+      '<section class="practice' + (k ? "" : " solo") + '"><h2 id="' + (k ? "pr-h" : "st-h") + '" tabindex="-1">' + esc(t("chk_h")) + '</h2><p class="lede">' + esc(t("chk_p")) + "</p>" +
+      '<textarea id="free" style="min-height:140px;margin-top:12px" placeholder="' + esc(t("ph")) + '"></textarea>' +
+      '<p class="count" id="cnt" aria-live="polite"></p><ul class="tips" id="tips"></ul>' +
+      '<p class="empty-note" style="margin-top:10px">' + esc(t("chk_rough")) + " " + esc(t("private")) + "</p></section>" +
+      (k ? "" : '<div class="row"><button type="button" class="link" data-go="0">' + esc(t("back")) + "</button></div>") + "</div>";
+  }
+  function check() {
+    var v = $("free").value, s = v.trim(), n = est(v), tips = [];
+    $("cnt").textContent = s ? t("chk_n", { n: num(n) }) : "";
+    if (!s) { $("tips").innerHTML = ""; return; }
+    var lines = v.split(/\n/).map(function (x) { return x.trim(); }).filter(function (x) { return x.length > 20; }), dup = {};
+    if (n > 1500) tips.push("tip_long");
+    if (v.split(/\n/).length > 80) tips.push("tip_lines");
+    if (/\b(in detail|detailed|everything|comprehensive|thorough|all about|full explanation|step[- ]by[- ]step|elaborate)\b|بالتفصيل|مفصل|كل شي|كل شيء|شامل|شرح كامل/i.test(v)) tips.push("tip_out");
+    else if (!/\d+\s*(words?|bullets?|points?|lines?|sentences?|paragraphs?|كلمة|كلمات|نقاط|نقطة|أسطر|سطر|جمل|فقرات)|\b(short|brief|briefly|one line|one word|concise|tl;?dr|yes or no)\b|مختصر|باختصار|سطر واحد|كلمة وحدة|كلمة واحدة/i.test(v)) tips.push("tip_len");
+    if (lines.some(function (x) { if (dup[x]) return true; dup[x] = 1; return false; })) tips.push("tip_dup");
+    if (/screenshot|screen shot|attached (image|picture)|سكرين|صورة الشاشة|صورة شاشة/i.test(v)) tips.push("tip_img");
+    $("tips").innerHTML = (tips.length ? tips : ["tip_ok"]).map(function (k) { return '<li class="' + (k === "tip_ok" ? "ok" : "") + '">' + esc(t(k)) + "</li>"; }).join("");
+  }
+  function go(k, focus) {
+    S.s = k; save();
+    $("stage").innerHTML = k === 0 ? intro() : k === 6 ? done() : habit(k);
+    if (k === go.last && $("stage").firstElementChild) $("stage").firstElementChild.classList.remove("enter");
+    go.last = k;
+    steps(); side();
+    if ($("free")) { $("free").oninput = check; check(); }
+    if (focus) { var h = $("st-h") || $("stage"); h.focus({ preventScroll: true }); window.scrollTo({ top: 0, behavior: "smooth" }); }
+    if (k === 6 && Object.keys(S.p).length && focus) setTimeout(function () { burst(document.querySelector(".badge")); }, 150);
+    say(k >= 1 && k <= 5 ? t("live_step", { n: k }) + ": " + hs()[k - 1].t : k === 6 && Object.keys(S.p).length ? t("live_done") : "");
+  }
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest("button"); if (!b) return;
+    if (b.dataset.w) { if (b.dataset.w !== S.w) { S.w = b.dataset.w; S.p = {}; } go(1, true); return; }  // picking a world starts it
+    if (b.dataset.o) {
+      S.p[S.s] = b.dataset.o; go(S.s);
+      var picked = document.querySelector('.opt[data-o="' + b.dataset.o + '"]'), h = hs()[S.s - 1];
+      if (b.dataset.o === b.dataset.good) { burst(picked); var sc = $("score"); if (sc) sc.classList.add("bump"); } else if (picked) picked.classList.add("now");
+      say((b.dataset.o === b.dataset.good ? t("right") : t("wrong")) + " " + t("saved", { p: pct(h) }) + ". " + h.y);
+      setTimeout(function () { var nx = $("next"); if (nx) nx.scrollIntoView({ behavior: "smooth", block: "nearest" }); }, 60);
+      return;
+    }
+    if (b.dataset.go != null) { go(+b.dataset.go, true); return; }
+    if (b.hasAttribute("data-copy")) { copy(hs().map(function (h, i) { return (i + 1) + ". " + h.t + ": " + h.l; }).join("\n")); return; }
+    if (b.hasAttribute("data-again")) { S.p = {}; go(0, true); return; }
+  });
+  boot(function () {
+    chrome("t_tokens");
+    $("side").setAttribute("aria-label", t("side_h"));
+    var keep = $("free") && $("free").value;
+    go(S.s);
+    if (keep) { $("free").value = keep; check(); }
+  });
 """
 
 
@@ -4471,7 +4852,7 @@ def sitemap():
     urls = "".join(f"<url><loc>{SITE}/p/{html.escape(urllib.parse.quote(r['id'], safe=':/'))}</loc><lastmod>{r['worded_at'][:10]}</lastmod></url>" for r in rows)
     topics = "".join(f"<url><loc>{SITE}/t/{t[0]}</loc><changefreq>hourly</changefreq></url>" for t in TOPICS)
     topics += "".join(f"<url><loc>{SITE}/u/{u[0]}</loc><changefreq>hourly</changefreq></url>" for u in USES)
-    return f'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>{SITE}/</loc><changefreq>hourly</changefreq></url><url><loc>{SITE}/skills</loc><changefreq>daily</changefreq></url><url><loc>{SITE}/prompts</loc><changefreq>monthly</changefreq></url><url><loc>{SITE}/early</loc><changefreq>daily</changefreq></url><url><loc>{SITE}/privacy</loc></url>{topics}{urls}</urlset>'
+    return f'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>{SITE}/</loc><changefreq>hourly</changefreq></url><url><loc>{SITE}/skills</loc><changefreq>daily</changefreq></url><url><loc>{SITE}/prompts</loc><changefreq>monthly</changefreq></url><url><loc>{SITE}/tokens</loc><changefreq>monthly</changefreq></url><url><loc>{SITE}/early</loc><changefreq>daily</changefreq></url><url><loc>{SITE}/privacy</loc></url>{topics}{urls}</urlset>'
 
 
 def rss():
@@ -4591,6 +4972,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(200, top_skills(), "application/json; charset=utf-8", "public, max-age=900")
             if path in ("/prompts", "/prompts/"):
                 return self.send(200, lab_page(), "text/html; charset=utf-8", "public, max-age=900")
+            if path in ("/tokens", "/tokens/"):
+                return self.send(200, token_lab_page(), "text/html; charset=utf-8", "public, max-age=900")
             if path in ("/skills", "/skills/"):
                 return self.send(200, skills_page(), "text/html; charset=utf-8", "public, max-age=900")
             if path == "/ads.txt":

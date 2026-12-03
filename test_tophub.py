@@ -617,8 +617,13 @@ assert "Top 10 skills for Claude" in page and "--worth:" in page and "og-skills.
 assert tophub.ads_txt().startswith("google.com, pub-")
 # /prompts: the Prompt lab renders in both languages, calls no AI, and is in the sitemap
 lab = tophub.lab_page()
-assert "--worth:" in lab and "%%" not in lab and "Same AI." in lab and "الذكاء الاصطناعي" in lab and "/api/" not in lab
-assert "/prompts" in tophub.sitemap()
+assert "--worth:" in lab and "%%" not in lab and "gets it the first time" in lab and "الذكاء الاصطناعي" in lab and "/api/" not in lab
+assert 'data-lab="prompts" aria-current="page"' in lab and "<title>Prompt lab" in lab
+# /tokens: the Token lab, same shell, also no AI calls, also in the sitemap
+tl = tophub.token_lab_page()
+assert "%%" not in tl and "/api/" not in tl and "batch API" in tl and "التوكنز" in tl and "<title>Token lab" in tl
+assert 'data-lab="tokens" aria-current="page"' in tl and 'href="%s/tokens"' % tophub.SITE in tl
+assert "/prompts" in tophub.sitemap() and "/tokens" in tophub.sitemap()
 
 # a skill's point of view: the model's pick first, else its own words
 assert tophub.skill_pov("x/reactive-resume", {"what": "A free resume builder"})[0] == "jobs"
