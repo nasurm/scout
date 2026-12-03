@@ -3536,6 +3536,479 @@ def _site_tokens():
         return ""
 
 
+def lab_page():
+    """/prompts: the Prompt lab. The five parts of a clear prompt, before-and-after examples, and a box to practise in
+    whose checklist runs in the browser: nothing typed there is sent anywhere, and no AI is called."""
+    desc = ("Learn to write prompts that work: the five parts of a clear ask, before-and-after examples, and a live "
+            "checklist for your own prompt. Free, in English and Arabic.")
+    return LAB_HTML.replace("%%TOKENS%%", _site_tokens()).replace("%%SITE%%", SITE).replace("%%DESC%%", html.escape(desc))
+
+
+LAB_HTML = r"""<!doctype html><html lang="en" dir="ltr" data-theme="dark"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Prompt lab · Nextfit</title><meta name="description" content="%%DESC%%"><link rel="canonical" href="%%SITE%%/prompts">
+<meta property="og:site_name" content="Nextfit"><meta property="og:type" content="website"><meta property="og:url" content="%%SITE%%/prompts">
+<meta property="og:title" content="Prompt lab · Nextfit"><meta property="og:description" content="%%DESC%%">
+<meta name="twitter:card" content="summary"><meta name="theme-color" content="#0F141D">
+<link rel="icon" type="image/png" sizes="32x32" href="/brand/icon-32.png"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script>(function(){var d=document.documentElement,g=function(k){try{return localStorage.getItem("nextfit-"+k)}catch(e){return null}};
+var q=/[?&]lang=(ar|en)\b/.exec(location.search),l=q?q[1]:g("lang")||((navigator.language||"").slice(0,2)==="ar"?"ar":"en");
+d.lang=l;d.dir=l==="ar"?"rtl":"ltr";d.setAttribute("data-theme",g("mode")==="light"?"light":"dark")})();</script>
+<style>
+%%TOKENS%%
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; background: var(--app); }
+body { margin: 0; background: var(--glow), var(--app); color: var(--ink); font: 14px/1.6 var(--font); letter-spacing: -.005em; -webkit-font-smoothing: antialiased; min-height: 100dvh; }
+:root[lang="ar"] body { letter-spacing: 0; line-height: 1.8; }
+a { color: inherit; } button, textarea { font: inherit; color: inherit; } button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 10px; }
+[hidden] { display: none !important; }
+[tabindex="-1"]:focus, [tabindex="-1"]:focus-visible { outline: none; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
+/* the five parts: each has a colour AND its name everywhere, so colour is never the only cue */
+:root { --p-goal: var(--accent); --p-context: var(--biz); --p-limits: var(--tech); --p-format: var(--new); --p-example: var(--maybe); }
+.pg { max-width: 1040px; margin: 0 auto; padding: 14px 16px 32px; }
+.top { display: flex; align-items: center; gap: 6px; margin-bottom: 18px; }
+.logo { flex: 1; display: flex; text-decoration: none; }
+.logo img { display: block; height: 26px; width: auto; } .logo .wm-light, :root[data-theme="light"] .logo .wm-dark { display: none; } :root[data-theme="light"] .logo .wm-light { display: block; }
+.tools { display: inline-flex; align-items: center; gap: 2px; padding: 3px; border-radius: 13px; background: var(--surface); border: 1px solid var(--line); }
+.ibtn { width: 32px; height: 32px; flex: none; display: inline-grid; place-items: center; border: 0; border-radius: 10px; background: transparent; color: var(--muted); font-weight: 700; line-height: 1; }
+.ibtn:hover { background: var(--soft); color: var(--ink); } .ibtn svg { width: 16px; height: 16px; display: block; } .ibtn > span { display: grid; place-items: center; }
+#lang { font: 500 15px/1 "IBM Plex Sans Arabic", var(--font); padding: 0 0 3px; }
+:root[lang="ar"] #lang { font: 700 11.5px/1 "Manrope", var(--font); letter-spacing: .04em; padding: 0; }
+#theme .i-moon, :root[data-theme="light"] #theme .i-sun { display: none; } :root[data-theme="light"] #theme .i-moon { display: grid; }
+@media (max-width: 520px) { .ibtn { width: 36px; height: 36px; } }
+
+/* progress: five segments, one per part */
+.steps { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin: 0 0 18px; padding: 0; list-style: none; }
+.steps button { width: 100%; display: grid; gap: 6px; padding: 0; border: 0; background: none; text-align: start; color: var(--muted); font-size: 11.5px; font-weight: 700; }
+.steps button:disabled { cursor: default; }
+.steps i { display: block; height: 5px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.steps i::after { content: ""; display: block; height: 100%; width: 0; background: var(--c); transition: width .4s cubic-bezier(.2,.8,.2,1); }
+.steps .done i::after, .steps .now i::after { width: 100%; } .steps .now i::after { opacity: .45; }
+.steps .done, .steps .now { color: var(--ink2); } .steps .now { color: var(--ink); }
+.steps .ck { color: var(--worth); margin-inline-start: 4px; }
+@media (max-width: 520px) { .steps span { display: none; } }
+@media (max-width: 859px) { .steps { position: sticky; top: 0; z-index: 5; margin-inline: -16px; padding: 10px 16px; background: color-mix(in srgb, var(--app) 88%, transparent); backdrop-filter: blur(8px); } }
+.score { display: inline-flex; align-items: center; gap: 6px; margin-inline-start: 8px; padding: 2px 9px; border-radius: 99px; background: var(--worth-bg); border: 1px solid var(--worth-line); color: var(--worth); font-size: 12px; font-weight: 800; vertical-align: 2px; }
+.score.bump { animation: bump .5s cubic-bezier(.2,.9,.3,1.6); }
+@keyframes bump { 40% { transform: scale(1.35); } }
+.opt { position: relative; overflow: visible; }
+.opt.wrong.now { animation: shake .45s; }
+@keyframes shake { 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
+.boom { position: absolute; width: 8px; height: 8px; border-radius: 2px; pointer-events: none; left: var(--x0); top: var(--y0); background: var(--c); animation: boom .8s cubic-bezier(.1,.8,.3,1) forwards; }
+@keyframes boom { to { transform: translate(var(--dx), var(--dy)) rotate(var(--r)); opacity: 0; } }
+.badge { position: relative; }
+
+.grid { display: grid; gap: 18px; grid-template-columns: minmax(0, 1fr); align-items: start; }
+@media (min-width: 860px) { .grid { grid-template-columns: minmax(0, 1fr) 340px; } .side { position: sticky; top: 16px; } }
+.stage { outline: none; }
+@media (min-width: 860px) { .stage { min-height: 420px; } }
+.enter { animation: enter .35s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes enter { from { opacity: 0; transform: translateY(10px); } }
+
+.kick { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; color: var(--accent-ink); background: var(--accent-soft); border: 1px solid var(--accent-line); padding: 4px 10px; border-radius: 99px; }
+h1 { margin: 14px 0 0; font-size: clamp(30px, 6vw, 44px); line-height: 1.05; font-weight: 800; letter-spacing: -.04em; }
+h1 em { font-style: normal; color: var(--accent); }
+:root[lang="ar"] h1 { letter-spacing: 0; line-height: 1.3; }
+h2 { margin: 10px 0 0; font-size: 30px; line-height: 1.2; font-weight: 800; letter-spacing: -.03em; outline: none; }
+:root[lang="ar"] h2 { letter-spacing: 0; line-height: 1.4; }
+.lede { margin: 6px 0 0; color: var(--ink2); font-size: 15.5px; max-width: 58ch; }
+.tag { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 800; color: var(--c); text-transform: uppercase; letter-spacing: .08em; }
+.tag::before { content: ""; width: 10px; height: 10px; border-radius: 3px; background: var(--c); }
+:root[lang="ar"] .tag { letter-spacing: 0; text-transform: none; font-size: 13px; }
+.lbl { margin: 22px 0 8px; font-size: 12px; font-weight: 800; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
+:root[lang="ar"] .lbl { letter-spacing: 0; text-transform: none; font-size: 13px; }
+
+.worlds { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+.world { display: grid; gap: 2px; text-align: start; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface); }
+.world b { font-size: 14px; } .world small { color: var(--muted); font-size: 12.5px; line-height: 1.45; }
+.world:hover { border-color: var(--line2); }
+.world[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }
+
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 0 16px; border-radius: 12px; border: 1px solid var(--line2); background: transparent; color: var(--ink); font-weight: 700; font-size: 14px; text-decoration: none; }
+.btn:hover { background: var(--soft); }
+.btn.pri { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.btn.pri:hover { background: var(--accent-hi); }
+.btn.sm { min-height: 34px; padding: 0 12px; font-size: 13px; border-radius: 10px; }
+:root[dir="rtl"] .btn .arr { transform: scaleX(-1); }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 18px; }
+.link { border: 0; background: none; color: var(--muted); font-weight: 650; text-decoration: underline; text-underline-offset: 3px; padding: 6px 4px; }
+.link:hover { color: var(--ink); }
+
+/* spot the better prompt */
+.quiz { display: grid; gap: 8px; }
+.opt { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 10px; align-items: start; text-align: start; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface); font-size: 14px; line-height: 1.6; unicode-bidi: plaintext; transition: border-color .2s, background .2s, transform .15s; }
+.opt:hover:not(:disabled) { border-color: var(--line2); transform: translateY(-1px); }
+.opt:disabled { cursor: default; }
+.opt .ab { width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; font-weight: 800; font-size: 12px; background: var(--soft); color: var(--ink2); }
+.opt mark { background: color-mix(in srgb, var(--c) 18%, transparent); color: inherit; border-bottom: 2px solid var(--c); border-radius: 3px; padding: 0 2px; }
+.opt.right { border-color: var(--worth-line); background: var(--worth-bg); }
+.opt.right .ab { background: var(--worth); color: var(--app); }
+.opt.wrong { border-color: var(--not-line); background: var(--not-bg); }
+.opt.wrong .ab { background: var(--not); color: var(--app); }
+.opt.dim { opacity: .6; }
+.fb { margin: 10px 0 0; padding: 10px 12px; border-radius: 12px; background: var(--soft); font-size: 13.5px; color: var(--ink2); animation: enter .3s both; }
+.fb b { color: var(--ink); }
+
+/* your turn */
+.yours { animation: enter .35s .05s both; }
+textarea { width: 100%; min-height: 76px; resize: vertical; border: 1px solid var(--line2); background: var(--surface); border-radius: 14px; padding: 12px 14px; font-size: 14.5px; line-height: 1.6; unicode-bidi: plaintext; transition: border-color .2s, box-shadow .2s; }
+textarea:focus { outline: none; border-color: var(--c, var(--accent)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--c, var(--accent)) 22%, transparent); }
+textarea::placeholder { color: var(--muted); }
+.hint { margin: 8px 0 0; font-size: 13px; color: var(--muted); min-height: 1.6em; }
+.hint.ok { color: var(--worth); font-weight: 650; }
+
+/* the side: your prompt, growing, and what the AI no longer has to guess */
+.card { border: 1px solid var(--line); background: var(--surface); border-radius: 18px; padding: 16px; box-shadow: var(--shadow); }
+.card + .card { margin-top: 12px; }
+.card h3 { margin: 0 0 10px; font-size: 13px; font-weight: 800; }
+.meter { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+.meter b { font-size: 26px; font-weight: 800; letter-spacing: -.04em; font-variant-numeric: tabular-nums; min-width: 3ch; }
+.meter b small { font-size: 12px; color: var(--muted); font-weight: 650; letter-spacing: 0; }
+.meter .bar { flex: 1; height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; display: flex; gap: 2px; }
+.meter .bar i { flex: 1; background: transparent; transition: background .4s; }
+.meter .bar i.on { background: var(--c); }
+.meter span { font-size: 12px; color: var(--muted); }
+.built { display: grid; gap: 6px; font-size: 13.5px; line-height: 1.55; }
+.built .pc { border-inline-start: 3px solid var(--c); padding-inline: 10px 0; padding-block: 2px; unicode-bidi: plaintext; }
+.built .pc.new { animation: pop .35s cubic-bezier(.2,.9,.3,1.3) both; }
+.built .pc sup { display: block; font: 800 10.5px var(--font); color: var(--c); text-transform: uppercase; letter-spacing: .08em; }
+:root[lang="ar"] .built .pc sup { letter-spacing: 0; text-transform: none; font-size: 11px; }
+.built .ghost { border: 1.5px dashed var(--line2); border-radius: 10px; padding: 6px 10px; color: var(--muted); font-size: 12.5px; }
+@keyframes pop { from { opacity: 0; transform: scale(.96); } }
+.guess { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.guess li { padding: 5px 10px 5px 6px; padding-inline: 6px 11px; border-radius: 14px; border-end-start-radius: 4px; background: var(--soft); transition: opacity .4s, transform .4s; }
+.guess li.gone { opacity: .45; transform: scale(.94); }
+.guess li { display: inline-flex; gap: 7px; align-items: center; font-size: 13px; color: var(--ink); font-weight: 600; }
+.guess li .q { width: 20px; height: 20px; border-radius: 6px; display: grid; place-items: center; font-size: 11px; font-weight: 800; background: var(--maybe-bg); color: var(--maybe); border: 1px solid var(--maybe-line); }
+.guess li.gone { color: var(--muted); }
+.guess li.gone span + span { text-decoration: line-through; text-decoration-color: var(--muted); }
+.guess li.gone .q { background: var(--worth-bg); color: var(--worth); border-color: var(--worth-line); }
+.empty-note { font-size: 12.5px; color: var(--muted); margin: 0; }
+
+/* finale */
+.final { border: 1px solid var(--accent-line); background: linear-gradient(160deg, color-mix(in srgb, var(--accent) 12%, var(--surface)), var(--surface) 65%); border-radius: 18px; padding: 16px; font-size: 14.5px; line-height: 1.7; white-space: pre-wrap; unicode-bidi: plaintext; margin-top: 14px; }
+.badge { display: inline-grid; place-items: center; width: 54px; height: 54px; border-radius: 16px; background: var(--worth-bg); border: 1px solid var(--worth-line); color: var(--worth); animation: pop .5s cubic-bezier(.2,.9,.3,1.4) both; }
+.badge svg { width: 28px; height: 28px; }
+.checks { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.checks li { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 99px; border: 1px solid var(--line); font-size: 12.5px; color: var(--muted); transition: color .2s, border-color .2s; }
+.checks li::before { content: ""; width: 8px; height: 8px; border-radius: 2px; background: var(--c); opacity: .3; transition: opacity .2s; }
+.checks li.ok { color: var(--ink); border-color: var(--c); } .checks li.ok::before { opacity: 1; }
+.practice { margin-top: 28px; padding-top: 22px; border-top: 1px solid var(--line); }
+.practice.solo { margin-top: 0; padding-top: 0; border: 0; }
+.cta { margin-top: 22px; border: 1px solid var(--line); background: var(--surface); border-radius: 14px; padding: 14px 16px; font-size: 13.5px; color: var(--ink2); }
+.cta b { color: var(--ink); display: block; }
+.foot { margin: 28px 0 0; color: var(--muted); font-size: 12px; text-align: center; }
+.foot a { color: var(--ink2); }
+.toast { position: fixed; inset-inline: 0; bottom: 18px; margin: auto; width: max-content; max-width: calc(100% - 32px); padding: 8px 14px; border-radius: 10px; background: var(--ink); color: var(--app); font-weight: 650; font-size: 13px; opacity: 0; transform: translateY(8px); transition: .2s; pointer-events: none; z-index: 9; }
+.toast.on { opacity: 1; transform: none; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
+</style></head><body>
+<div class="pg">
+  <header class="top">
+    <a class="logo" href="/" aria-label="Nextfit"><img class="wm-dark" src="/brand/logo-dark.png" alt="Nextfit"><img class="wm-light" src="/brand/logo-light.png" alt=""></a>
+    <div class="tools">
+      <button class="ibtn" id="lang" type="button" aria-label="العربية / English">ع</button>
+      <button class="ibtn" id="theme" type="button" aria-label="Light or dark"><span class="i-moon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg></span><span class="i-sun"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg></span></button>
+    </div>
+  </header>
+  <ol class="steps" id="steps" hidden></ol>
+  <div class="grid">
+    <main class="stage" id="stage" tabindex="-1"></main>
+    <aside class="side" id="side" hidden></aside>
+  </div>
+  <p class="foot"><a href="/" data-t="home"></a> · <a href="/skills" data-t="skills"></a> · <a href="https://github.com/nasurm/scout" rel="noopener" data-t="source"></a></p>
+</div>
+<div class="sr" id="live" aria-live="polite"></div>
+<div class="toast" id="toast" role="status"></div>
+<script>
+(function () {
+  var root = document.documentElement, $ = function (id) { return document.getElementById(id); };
+  var PARTS = ["goal", "context", "limits", "format", "example"];
+  var T = {
+    en: {
+      kick: "2 min · free", h1: "Same AI. <em>Better answers.</em>", lede: "Build one great prompt in 5 taps.",
+      pick: "Pick one", start: "Let's go", skip: "Free play", resume: "Continue",
+      w_founder: "Founder", w_founder_d: "Launch email", w_dev: "Developer", w_dev_d: "Fix a bug",
+      w_vibe: "Vibecoder", w_vibe_d: "First website", w_life: "Everyday", w_life_d: "Weekend trip",
+      step: "{n}/5", spot: "Tap the better one", right: "Yes!", wrong: "Nope, the other one.",
+      yours: "Your turn", use: "Fill it for me", next: "Next", finish: "Done", back: "Back",
+      ok: "{part} ✓", keys: "Ctrl + Enter = next", score: "{n} right",
+      goal: "Goal", context: "Context", limits: "Limits", format: "Format", example: "Example",
+      goal_t: "Start with a verb", goal_l: "One clear task.",
+      context_t: "Who's it for?", context_l: "The AI doesn't know you.",
+      limits_t: "Set limits", limits_l: "Length, tone, no-gos.",
+      format_t: "Pick the shape", format_l: "Table, steps, email…",
+      example_t: "Show one example", example_l: "One line beats adjectives.",
+      goal_y: "Clear task, less guessing.", context_y: "Now it knows the reader.", limits_y: "No rambling.",
+      format_y: "Ready to use.", example_y: "It gets your taste.",
+      goal_g: "What do you want?", context_g: "For whom?", limits_g: "How long? What tone?", format_g: "In what shape?", example_g: "What's good to you?",
+      goal_h: "Start with: write, plan, fix…", context_h: "Try “I run…” or “for…”", limits_h: "Try “under 100 words”",
+      format_h: "Try “as a table”", example_h: "Try “like: …”",
+      built: "Your prompt", clarity: "clear", guessing: "The AI is asking", guessed: "No questions left.",
+      ghost: "+ {part}", empty: "Grows as you build.",
+      done_h: "Nailed it.", done_p: "You picked {n}/5 right. Now send it.",
+      claude: "Open in Claude", gpt: "Open in ChatGPT", copy: "Copy", again: "New world", edit: "Edit",
+      prac_h: "Free play", prac_p: "Type anything. Watch it light up.", ph: "Write a thank-you note to a customer…",
+      private: "Stays in your browser.",
+      cta_h: "Every Nextfit project has a ready prompt.", cta_p: "Open a review, tap “Ask an AI”.",
+      home: "Nextfit", skills: "Top 10 skills for Claude", source: "Source code (MIT)", copied: "Copied", none: "Write something first",
+      live_step: "Step {n}: {part}", live_done: "Your prompt is complete."
+    },
+    ar: {
+      kick: "دقيقتان · مجانًا", h1: "نفس الذكاء الاصطناعي. <em>إجابات أذكى.</em>", lede: "ابنِ طلبًا ممتازًا في 5 لمسات.",
+      pick: "اختر واحدًا", start: "يلّا نبدأ", skip: "تمرين حر", resume: "أكمل",
+      w_founder: "رائد أعمال", w_founder_d: "إيميل إطلاق", w_dev: "مطوّر", w_dev_d: "صلّح خطأ",
+      w_vibe: "مبرمج بالذكاء", w_vibe_d: "أول موقع", w_life: "حياة يومية", w_life_d: "رحلة نهاية أسبوع",
+      step: "{n}/5", spot: "المس الأفضل", right: "صح!", wrong: "لا، الآخر.",
+      yours: "دورك", use: "عبّئه لي", next: "التالي", finish: "تم", back: "رجوع",
+      ok: "{part} ✓", keys: "Ctrl + Enter = التالي", score: "{n} صح",
+      goal: "الهدف", context: "السياق", limits: "الحدود", format: "الشكل", example: "المثال",
+      goal_t: "ابدأ بفعل", goal_l: "مهمة واحدة واضحة.",
+      context_t: "لمن الإجابة؟", context_l: "الذكاء الاصطناعي لا يعرفك.",
+      limits_t: "ضع حدودًا", limits_l: "الطول، النبرة، الممنوعات.",
+      format_t: "اختر الشكل", format_l: "جدول، خطوات، إيميل…",
+      example_t: "أعطِ مثالًا", example_l: "سطر واحد أوضح من أي وصف.",
+      goal_y: "مهمة واضحة، تخمين أقل.", context_y: "الآن يعرف القارئ.", limits_y: "بدون حشو.",
+      format_y: "جاهز للاستخدام.", example_y: "فهم ذوقك.",
+      goal_g: "ماذا تريد؟", context_g: "لمن؟", limits_g: "كم الطول؟ أي نبرة؟", format_g: "بأي شكل؟", example_g: "ما الجيد عندك؟",
+      goal_h: "ابدأ بـ: اكتب، خطّط، صحّح…", context_h: "جرّب «أدير…» أو «لـ…»", limits_h: "جرّب «أقل من 100 كلمة»",
+      format_h: "جرّب «في جدول»", example_h: "جرّب «مثل: …»",
+      built: "طلبك", clarity: "وضوح", guessing: "الذكاء الاصطناعي يسأل", guessed: "لا أسئلة بعد الآن.",
+      ghost: "+ {part}", empty: "يكبر وأنت تبني.",
+      done_h: "أبدعت.", done_p: "اخترت {n}/5 صح. أرسله الآن.",
+      claude: "افتح في Claude", gpt: "افتح في ChatGPT", copy: "نسخ", again: "عالم جديد", edit: "تعديل",
+      prac_h: "تمرين حر", prac_p: "اكتب أي شيء. وشاهده يضيء.", ph: "اكتب رسالة شكر لعميل…",
+      private: "يبقى في متصفحك.",
+      cta_h: "كل مشروع في Nextfit معه طلب جاهز.", cta_p: "افتح مراجعة، والمس «اسأل الذكاء الاصطناعي».",
+      home: "Nextfit", skills: "أفضل 10 مهارات لـ Claude", source: "الكود المصدري (MIT)", copied: "تم النسخ", none: "اكتب شيئًا أولًا",
+      live_step: "الخطوة {n}: {part}", live_done: "طلبك مكتمل."
+    }
+  };
+  // each world: the vague ask, then one example line for each part, in order
+  var EX = {
+    en: {
+      founder: { weak: "Write a marketing email.", p: [
+        "Write a launch email for our new invoicing app.",
+        "We are a 5-person startup in Riyadh; readers are small shop owners who still use paper invoices.",
+        "Under 120 words, friendly but not salesy, no discounts.",
+        "A subject line, then 3 short paragraphs and one button label.",
+        "Tone like: “Your invoices, done before your coffee cools.”"] },
+      dev: { weak: "Fix my code.", p: [
+        "Find why this Python function returns None for an empty list, and fix it.",
+        "I am on Python 3.12; it totals rows from our billing export. The code is below.",
+        "Keep the function's name and arguments; no new libraries.",
+        "The fixed code, then one line per change explaining why.",
+        "For example, an empty list should return {\"total\": 0}."] },
+      vibe: { weak: "Make me a website.", p: [
+        "Build a one-page website for my coffee cart.",
+        "I sell from a cart in Jeddah, mostly to students. I have never written code.",
+        "Plain HTML and CSS in one file, works on phones, Arabic and English.",
+        "The full file, then 3 steps to put it online for free.",
+        "A menu line like: “Spanish latte – 14 SAR”."] },
+      life: { weak: "Help me plan a trip.", p: [
+        "Plan a 3-day trip to AlUla for two adults.",
+        "It is our first visit; we like history and short hikes, not nightlife.",
+        "Budget 4,000 SAR without flights; no driving after dark.",
+        "A day-by-day table with morning, afternoon and evening.",
+        "Like: “Day 1 morning: Hegra tour (book ahead)”."] }
+    },
+    ar: {
+      founder: { weak: "اكتب إيميل تسويقي.", p: [
+        "اكتب إيميل إطلاق لتطبيق الفواتير الجديد عندنا.",
+        "نحن شركة ناشئة من 5 أشخاص في الرياض؛ القرّاء أصحاب محلات صغيرة ما زالوا يستخدمون الفواتير الورقية.",
+        "أقل من 120 كلمة، بنبرة ودّية بدون مبالغة، وبدون خصومات.",
+        "سطر عنوان، ثم 3 فقرات قصيرة، ونص زر واحد.",
+        "بنبرة مثل: «فواتيرك جاهزة قبل ما تبرد قهوتك.»"] },
+      dev: { weak: "صلّح الكود.", p: [
+        "اعرف لماذا ترجع دالة Python هذه None مع قائمة فارغة، وصحّحها.",
+        "أنا على Python 3.12؛ الدالة تجمع صفوف ملف الفوترة. الكود بالأسفل.",
+        "حافظ على اسم الدالة ومعاملاتها؛ بدون مكتبات جديدة.",
+        "الكود بعد التصحيح، ثم سطر لكل تغيير يشرح السبب.",
+        "مثلًا: القائمة الفارغة يجب أن ترجع {\"total\": 0}."] },
+      vibe: { weak: "سوّ لي موقع.", p: [
+        "ابنِ موقعًا من صفحة واحدة لعربة القهوة عندي.",
+        "أبيع من عربة في جدة، أغلب زبائني طلاب. ما كتبت كود من قبل.",
+        "HTML و CSS في ملف واحد، يعمل على الجوال، بالعربي والإنجليزي.",
+        "الملف كامل، ثم 3 خطوات لنشره مجانًا.",
+        "سطر في المنيو مثل: «سبانش لاتيه – 14 ريال»."] },
+      life: { weak: "ساعدني أخطط لرحلة.", p: [
+        "خطّط لرحلة 3 أيام إلى العُلا لشخصين بالغين.",
+        "أول زيارة لنا؛ نحب التاريخ والمشي القصير، وما نحب السهر.",
+        "الميزانية 4,000 ريال بدون الطيران؛ بدون قيادة بعد المغرب.",
+        "جدول لكل يوم: صباح، وظهر، ومساء.",
+        "مثل: «اليوم 1 صباحًا: جولة الحِجر (احجز مسبقًا)»."] }
+    }
+  };
+  // what each part looks like in a prompt: a light check in the browser, in English and Arabic
+  var CHECK = {
+    goal: /(^|[\s:،,.])(write|draft|create|make|build|plan|summari[sz]e|explain|compare|list|review|fix|find|translate|suggest|design|analy[sz]e|rewrite|improve|give me|help me|i want|i need|can you|اكتب|صغ|أنشئ|انشئ|سوّ|سو|ابنِ|ابن|خطّط|خطط|لخّص|لخص|اشرح|قارن|راجع|صحّح|صحح|اعرف|ترجم|اقترح|صمّم|صمم|حلّل|حلل|أعد|حسّن|حسن|ساعدني|أبغى|ابغى|أريد|اريد|أحتاج|احتاج)(?=[\s:،,.]|$)/i,
+    context: /(\b(i am|i'm|i run|i work|i sell|we are|we're|our|my|for (a|an|my|our|new|small)|audience|readers|customers|users|students|because|currently|background|context)\b|أنا|انا|نحن|عندي|لدي|أبيع|ابيع|شركتي|مشروعي|متجري|عملائي|زبائني|جمهور|القرّاء|القراء|لأن|لان|حاليًا|حاليا|السياق)/i,
+    limits: /(\b(under|at most|max(imum)?|no more than|less than|fewer than|within|avoid|don'?t|do not|never|no|only|must|keep|tone|budget|deadline|words?|sentences?|minutes?)\b|\d+\s*(words?|lines?|sentences?|chars?|characters|sar|usd|\$)|أقل من|اقل من|لا يتجاوز|لا تتجاوز|بحد أقصى|كلمة|كلمات|جمل|تجنّب|تجنب|بدون|حافظ|لا ت|فقط|يجب|نبرة|ميزانية|الميزانية|حدود)/i,
+    format: /(\b(table|bullet|bullets|list|steps?|json|csv|markdown|headings?|email|e-mail|outline|code|paragraphs?|one line|subject line|checklist|format|file)\b|\bin \d+ (points|steps|parts)|جدول|نقاط|قائمة|خطوات|إيميل|ايميل|بريد|عناوين|فقرات|كود|سطر|الملف|الشكل)/i,
+    example: /(\b(for example|e\.g\.|example|like this|such as|sample|like:)\b|```|[“"«].{3,}[”"»]|مثال|مثلًا|مثلا|مثل:|على سبيل المثال|نموذج)/i
+  };
+  // S.s: 0 the start, 1-5 one part each, 6 the finished prompt and free practice; S.a: what the person wrote for each part
+  var KEY = "nextfit-lab", S = { w: "founder", s: 0, a: {} }, seen = {}, shown = {};
+  try { var saved = JSON.parse(localStorage.getItem(KEY) || "null"); if (saved && EX.en[saved.w] && saved.a) S = saved; } catch (e) {}
+  if (/[?&]practice\b/.test(location.search)) S.s = 6;
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+  function L() { return root.lang === "ar" ? "ar" : "en"; }
+  function t(k, v) { var s = T[L()][k]; if (s == null) s = T.en[k] || ""; if (v) for (var x in v) s = s.split("{" + x + "}").join(v[x]); return s; }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function toast(m) { var e = $("toast"); e.textContent = m; e.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(function () { e.classList.remove("on"); }, 1400); }
+  function say(m) { $("live").textContent = m; }
+  function ex() { return EX[L()][S.w]; }
+  function filled(p) { return (S.a[p] || "").trim(); }
+  function prompt() { return PARTS.map(filled).filter(Boolean).join("\n"); }
+  function n() { return PARTS.filter(filled).length; }
+  function good(k) { return k % 2 ? "b" : "a"; }
+  function right() { var r = 0; for (var k = 1; k <= 5; k++) if (seen[k] === good(k)) r++; return r; }
+  function burst(el) {
+    if (!el || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    var c = ["goal", "context", "limits", "format", "example"];
+    for (var i = 0; i < 18; i++) {
+      var d = document.createElement("i"), a = Math.random() * Math.PI * 2, r = 40 + Math.random() * 70;
+      d.className = "boom";
+      d.style.cssText = "--c:var(--p-" + c[i % 5] + ");--x0:" + (20 + Math.random() * 60) + "%;--y0:50%;--dx:" + Math.cos(a) * r + "px;--dy:" + Math.sin(a) * r + "px;--r:" + (Math.random() * 360) + "deg";
+      el.appendChild(d);
+    }
+    setTimeout(function () { [].forEach.call(el.querySelectorAll(".boom"), function (x) { x.remove(); }); }, 900);
+  }
+  function cssc(p) { return 'style="--c:var(--p-' + p + ')"'; }
+  var ARR = ' <span class="arr" aria-hidden="true">→</span>';
+  function copy(s) { if (!s.trim()) return toast(t("none")); (navigator.clipboard ? navigator.clipboard.writeText(s) : Promise.reject()).then(function () { toast(t("copied")); }, function () { toast(t("copied")); }); }
+  function open(url, s) { if (!s.trim()) return toast(t("none")); window.open(url + encodeURIComponent(s), "_blank", "noopener"); }
+
+  function steps() {
+    var el = $("steps"); el.hidden = S.s === 0;
+    el.innerHTML = PARTS.map(function (p, i) {
+      var k = i + 1, cls = S.s === k ? "now" : (filled(p) || S.s > k ? "done" : "");
+      return "<li><button type=\"button\" " + cssc(p) + ' class="' + cls + '" data-go="' + k + '"' + (cls ? "" : " disabled") + (S.s === k ? ' aria-current="step"' : "") +
+        "><i></i><span>" + esc(t(p)) + (filled(p) ? '<b class="ck" aria-hidden="true">✓</b>' : "") + "</span></button></li>";
+    }).join("");
+  }
+  function side() {
+    var el = $("side"); el.hidden = S.s === 0;
+    if (el.hidden) return;
+    var k = n();
+    el.innerHTML = '<div class="card"><h3>' + esc(t("built")) + "</h3>" +
+      '<div class="meter"><b>' + k + '<small>/5</small></b><div class="bar" aria-hidden="true">' + PARTS.map(function (p) { return "<i " + cssc(p) + ' class="' + (filled(p) ? "on" : "") + '"></i>'; }).join("") + "</div><span>" + esc(t("clarity")) + "</span></div>" +
+      '<div class="built">' + (k ? PARTS.map(function (p) {
+        if (!filled(p)) return '<div class="ghost">' + esc(t("ghost", { part: t(p) })) + "</div>";
+        var fresh = !shown[p]; shown[p] = 1;  // a part pops in once, not on every keystroke
+        return '<div class="pc' + (fresh ? " new" : "") + '" ' + cssc(p) + "><sup>" + esc(t(p)) + "</sup>" + esc(filled(p)) + "</div>";
+      }).join("") : '<p class="empty-note">' + esc(t("empty")) + "</p>") + "</div></div>" +
+      '<div class="card"><h3>' + esc(t("guessing")) + '</h3><ul class="guess">' + PARTS.map(function (p) {
+        return '<li class="' + (filled(p) ? "gone" : "") + '"><span class="q" aria-hidden="true">' + (filled(p) ? "✓" : "?") + "</span><span>" + esc(t(p + "_g")) + "</span></li>";
+      }).join("") + "</ul>" + (k === 5 ? '<p class="empty-note" style="margin-top:10px">' + esc(t("guessed")) + "</p>" : "") + "</div>";
+    PARTS.forEach(function (p) { if (!filled(p)) delete shown[p]; });
+  }
+
+  function intro() {
+    var mid = n() && n() < 5, first = PARTS.findIndex(function (p) { return !filled(p); }) + 1;
+    return '<div class="enter"><span class="kick">' + esc(t("kick")) + "</span><h1>" + t("h1") + '</h1><p class="lede">' + esc(t("lede")) + "</p>" +
+      '<p class="lbl">' + esc(t("pick")) + '</p><div class="worlds" role="group" aria-label="' + esc(t("pick")) + '">' + ["founder", "dev", "vibe", "life"].map(function (w) {
+        return '<button type="button" class="world" data-w="' + w + '" aria-pressed="' + (S.w === w) + '"><b>' + esc(t("w_" + w)) + "</b><small>" + esc(t("w_" + w + "_d")) + "</small></button>";
+      }).join("") + "</div>" +
+      '<div class="row"><button type="button" class="btn pri" data-go="' + (mid ? first : 1) + '">' + esc(mid ? t("resume") : t("start")) + ARR + "</button>" +
+      '<button type="button" class="link" data-go="6">' + esc(t("skip")) + "</button></div></div>";
+  }
+  function part(k) {
+    var p = PARTS[k - 1], e = ex(), q = seen[k];
+    // spot the better prompt: the vague one against the same plus this part (marked), the better one not always second
+    var plain = k === 1 ? esc(e.weak) : esc(e.p.slice(0, k - 1).join(" ")),
+        plus = k === 1 ? "<mark>" + esc(e.p[0]) + "</mark>" : plain + " <mark>" + esc(e.p[k - 1]) + "</mark>",
+        good = k % 2 ? "b" : "a", opts = { a: good === "a" ? plus : plain, b: good === "b" ? plus : plain };
+    return '<div class="enter" ' + cssc(p) + '><span class="tag">' + esc(t("step", { n: k })) + " · " + esc(t(p)) + "</span>" +
+      (right() ? '<span class="score" id="score">' + esc(t("score", { n: right() })) + "</span>" : "") +
+      '<h2 id="st-h" tabindex="-1">' + esc(t(p + "_t")) + '</h2><p class="lede">' + esc(t(p + "_l")) + "</p>" +
+      '<p class="lbl">' + esc(t("spot")) + '</p><div class="quiz">' + ["a", "b"].map(function (o) {
+        var cls = q ? (o === good ? "right" : (q === o ? "wrong" : "dim")) : "";
+        return '<button type="button" class="opt ' + cls + '" data-o="' + o + '" data-good="' + good + '"' + (q ? " disabled" : "") + '><span class="ab">' + o.toUpperCase() + "</span><span>" + opts[o] + "</span></button>";
+      }).join("") + "</div>" +
+      (q ? '<p class="fb">' + (q === "skip" ? "" : "<b>" + esc(q === good ? t("right") : t("wrong")) + "</b> ") + esc(t(p + "_y")) + "</p>" +
+        '<div class="yours"><p class="lbl">' + esc(t("yours", { part: t(p) })) + '</p><textarea id="mine" ' + cssc(p) + ' placeholder="' + esc(e.p[k - 1]) + '">' + esc(S.a[p] || "") + "</textarea>" +
+        '<p class="hint" id="hint" aria-live="polite"></p>' +
+        '<div class="row">' + (k > 1 ? '<button type="button" class="btn sm" data-go="' + (k - 1) + '">' + esc(t("back")) + "</button>" : "") +
+        '<button type="button" class="btn sm" id="use">' + esc(t("use")) + '</button><button type="button" class="btn pri" id="next" data-go="' + (k + 1) + '">' + esc(k === 5 ? t("finish") : t("next")) + ARR + "</button></div></div>" : "") +
+      "</div>";
+  }
+  function done() {
+    var all = prompt(), k = n();
+    return '<div class="enter">' + (k === 5 ? '<span class="badge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>' : "") +
+      (k ? '<h2 tabindex="-1" id="st-h">' + esc(t("done_h")) + '</h2><p class="lede">' + esc(t("done_p", { n: right() })) + '</p><div class="final">' + esc(all) + "</div>" +
+        '<div class="row"><button type="button" class="btn pri" data-open="claude">' + esc(t("claude")) + '</button><button type="button" class="btn" data-open="gpt">' + esc(t("gpt")) + '</button><button type="button" class="btn" data-copy="built">' + esc(t("copy")) + "</button></div>" +
+        '<div class="row" style="margin-top:6px"><button type="button" class="link" data-go="1">' + esc(t("edit")) + '</button><button type="button" class="link" data-again>' + esc(t("again")) + "</button></div>" : "") +
+      '<section class="practice' + (k ? "" : " solo") + '"><h2 id="' + (k ? "pr-h" : "st-h") + '" tabindex="-1">' + esc(t("prac_h")) + '</h2><p class="lede">' + esc(t("prac_p")) + "</p>" +
+      '<textarea id="free" style="min-height:140px;margin-top:12px" placeholder="' + esc(t("ph")) + '"></textarea><ul class="checks" id="fchecks"></ul>' +
+      '<div class="row"><button type="button" class="btn pri sm" data-open="claude" data-src="free">' + esc(t("claude")) + '</button><button type="button" class="btn sm" data-open="gpt" data-src="free">' + esc(t("gpt")) + '</button><button type="button" class="btn sm" data-copy="free">' + esc(t("copy")) + "</button></div>" +
+      '<p class="empty-note" style="margin-top:10px">' + esc(t("private")) + "</p></section>" +
+      '<div class="cta"><b>' + esc(t("cta_h")) + "</b>" + esc(t("cta_p")) + "</div>" + (k ? "" : '<div class="row"><button type="button" class="link" data-go="0">' + esc(t("back")) + "</button></div>") + "</div>";
+  }
+  function hint() {
+    var p = PARTS[S.s - 1], v = $("mine").value, h = $("hint");
+    S.a[p] = v; save(); side(); steps();
+    var ok = v.trim() && CHECK[p].test(v);
+    h.className = "hint" + (ok ? " ok" : ""); h.textContent = !v.trim() ? t("keys") : ok ? "✓ " + t("ok", { part: t(p) }) : t(p + "_h");
+  }
+  function fcheck() {
+    var v = $("free").value;
+    $("fchecks").innerHTML = PARTS.map(function (p) { var ok = v.trim() && CHECK[p].test(v); return "<li " + cssc(p) + ' class="' + (ok ? "ok" : "") + '">' + esc(t(p)) + '<span class="sr">' + (ok ? " ✓" : " ✗") + "</span></li>"; }).join("");
+  }
+  function go(k, focus) {
+    S.s = k; save();
+    $("stage").innerHTML = k === 0 ? intro() : k === 6 ? done() : part(k);
+    if (k === go.last && $("stage").firstElementChild) $("stage").firstElementChild.classList.remove("enter");  // same step redrawn: only its new pieces animate
+    go.last = k;
+    steps(); side();
+    if ($("mine")) { $("mine").oninput = hint; hint(); }
+    if ($("free")) { $("free").oninput = fcheck; fcheck(); }
+    if (focus) { var h = $("st-h") || $("stage"); h.focus({ preventScroll: true }); window.scrollTo({ top: 0, behavior: "smooth" }); }
+    if (k === 6 && n() === 5 && focus) setTimeout(function () { burst(document.querySelector(".badge")); }, 150);
+    say(k >= 1 && k <= 5 ? t("live_step", { n: k, part: t(PARTS[k - 1]) }) : k === 6 && n() === 5 ? t("live_done") : "");
+  }
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest("button"); if (!b) return;
+    if (b.dataset.w) { if (b.dataset.w !== S.w) { S.w = b.dataset.w; S.a = {}; seen = {}; shown = {}; } go(0); return; }
+    if (b.dataset.o) {
+      seen[S.s] = b.dataset.o; go(S.s);
+      var picked = document.querySelector('.opt[data-o="' + b.dataset.o + '"]');
+      if (b.dataset.o === b.dataset.good) { burst(picked); var sc = $("score"); if (sc) sc.classList.add("bump"); } else if (picked) picked.classList.add("now");
+      say((b.dataset.o === b.dataset.good ? t("right") : t("wrong")) + " " + t(PARTS[S.s - 1] + "_y"));
+      setTimeout(function () { var m = $("mine"); if (m) { m.focus({ preventScroll: true }); m.scrollIntoView({ behavior: "smooth", block: "center" }); } }, 60);
+      return;
+    }
+    if (b.id === "use") { $("mine").value = ex().p[S.s - 1]; hint(); $("mine").focus(); return; }
+    if (b.dataset.go != null) { var k = +b.dataset.go; if (k >= 1 && k <= 5 && !seen[k] && filled(PARTS[k - 1])) seen[k] = "skip"; go(k, true); return; }
+    if (b.dataset.open) { var src = b.dataset.src === "free" ? $("free").value : prompt(); open(b.dataset.open === "claude" ? "https://claude.ai/new?q=" : "https://chatgpt.com/?q=", src); return; }
+    if (b.dataset.copy) { copy(b.dataset.copy === "free" ? $("free").value : prompt()); return; }
+    if (b.hasAttribute("data-again")) { S.a = {}; seen = {}; shown = {}; go(0, true); return; }
+  });
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && e.target.id === "mine") { e.preventDefault(); $("next").click(); }
+  });
+  function paint() {
+    document.title = (L() === "ar" ? "مختبر الطلبات" : "Prompt lab") + " · Nextfit";
+    [].forEach.call(document.querySelectorAll("[data-t]"), function (e) { e.textContent = t(e.dataset.t); });
+    $("lang").textContent = L() === "ar" ? "EN" : "ع";
+    $("side").setAttribute("aria-label", t("built"));
+    var keep = $("free") && $("free").value;
+    go(S.s);
+    if (keep) { $("free").value = keep; fcheck(); }
+  }
+  PARTS.forEach(function (p, i) { if (filled(p)) { seen[i + 1] = "skip"; shown[p] = 1; } });  // parts already written skip their quiz
+  $("lang").onclick = function () { var l = L() === "ar" ? "en" : "ar"; root.lang = l; root.dir = l === "ar" ? "rtl" : "ltr"; try { localStorage.setItem("nextfit-lang", l); } catch (e) {} paint(); };
+  $("theme").onclick = function () { var m = root.getAttribute("data-theme") === "light" ? "dark" : "light"; root.setAttribute("data-theme", m); try { localStorage.setItem("nextfit-mode", m); } catch (e) {} };
+  paint();
+})();
+</script></body></html>
+"""
+
+
 def skills_page():
     """/skills: the 10 best skills to give Claude, each with its point of view, a rating out of 10 and, when opened,
     an example of it at work and one tap to copy what to paste into Claude. A picture of the list can be shared."""
@@ -3998,7 +4471,7 @@ def sitemap():
     urls = "".join(f"<url><loc>{SITE}/p/{html.escape(urllib.parse.quote(r['id'], safe=':/'))}</loc><lastmod>{r['worded_at'][:10]}</lastmod></url>" for r in rows)
     topics = "".join(f"<url><loc>{SITE}/t/{t[0]}</loc><changefreq>hourly</changefreq></url>" for t in TOPICS)
     topics += "".join(f"<url><loc>{SITE}/u/{u[0]}</loc><changefreq>hourly</changefreq></url>" for u in USES)
-    return f'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>{SITE}/</loc><changefreq>hourly</changefreq></url><url><loc>{SITE}/skills</loc><changefreq>daily</changefreq></url><url><loc>{SITE}/early</loc><changefreq>daily</changefreq></url><url><loc>{SITE}/privacy</loc></url>{topics}{urls}</urlset>'
+    return f'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>{SITE}/</loc><changefreq>hourly</changefreq></url><url><loc>{SITE}/skills</loc><changefreq>daily</changefreq></url><url><loc>{SITE}/prompts</loc><changefreq>monthly</changefreq></url><url><loc>{SITE}/early</loc><changefreq>daily</changefreq></url><url><loc>{SITE}/privacy</loc></url>{topics}{urls}</urlset>'
 
 
 def rss():
@@ -4116,6 +4589,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(200, rss(), "application/rss+xml; charset=utf-8", "public, max-age=1800")
             if path == "/api/skills":  # the Top 10 skills for Claude as data (the homepage tour plays one of their examples)
                 return self.send(200, top_skills(), "application/json; charset=utf-8", "public, max-age=900")
+            if path in ("/prompts", "/prompts/"):
+                return self.send(200, lab_page(), "text/html; charset=utf-8", "public, max-age=900")
             if path in ("/skills", "/skills/"):
                 return self.send(200, skills_page(), "text/html; charset=utf-8", "public, max-age=900")
             if path == "/ads.txt":

@@ -615,6 +615,10 @@ assert all(5.5 <= x["rating"] <= 10 for v in sk.values() for x in v)
 page = tophub.skills_page()
 assert "Top 10 skills for Claude" in page and "--worth:" in page and "og-skills.png" in page and "</script>" in page
 assert tophub.ads_txt().startswith("google.com, pub-")
+# /prompts: the Prompt lab renders in both languages, calls no AI, and is in the sitemap
+lab = tophub.lab_page()
+assert "--worth:" in lab and "%%" not in lab and "Same AI." in lab and "الذكاء الاصطناعي" in lab and "/api/" not in lab
+assert "/prompts" in tophub.sitemap()
 
 # a skill's point of view: the model's pick first, else its own words
 assert tophub.skill_pov("x/reactive-resume", {"what": "A free resume builder"})[0] == "jobs"

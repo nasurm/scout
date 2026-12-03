@@ -140,6 +140,14 @@ Gemini key, its own Google project and so its own free quota), `SCOUT_GITHUB_TOK
 GitHub search 30 a minute instead of 10) and optional `LLM_GATEWAY_KEY`. For local runs the
 key is in `.env.local` (not in Git).
 
+## Prompt lab
+
+`/prompts` teaches the five parts of a clear prompt (goal, context, limits, format, example) in a 2-minute build:
+pick a world (founder, developer, vibecoder, everyday), then for each part tap the better of two prompts and write
+your own. Your prompt grows beside it while the AI's questions ("For whom?", "How long?") drop away. Everything runs in
+the browser: no AI is called and nothing typed is sent anywhere. A tab on the homepage's edge invites people in; its
+× hides it for good.
+
 ## Locally
 
 ```bash

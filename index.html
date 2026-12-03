@@ -467,6 +467,19 @@ dialog::backdrop { background: rgb(5 8 13 / .65); backdrop-filter: blur(4px); }
 .how p { line-height: 1.6; }
 .how b { color: var(--ink); }
 [lang="ar"] .only-en, [lang="en"] .only-ar { display: none; }
+/* the Prompt lab tab on the screen's edge: only its icon shows until hovered, focused, or its one peek after load */
+.labtab { position: fixed; z-index: 35; top: 54%; inset-inline-end: 0; display: flex; align-items: stretch; border-start-start-radius: 16px; border-end-start-radius: 16px; background: linear-gradient(150deg, var(--accent), color-mix(in srgb, var(--accent) 55%, var(--biz))); color: var(--on-accent); box-shadow: 0 10px 30px color-mix(in srgb, var(--accent) 35%, transparent); transform: translateX(calc(var(--lt-dir, 1) * (100% - 50px))); transition: transform .45s cubic-bezier(.2,.9,.3,1.15); }
+:root[dir="rtl"] .labtab { --lt-dir: -1; }
+.labtab:hover, .labtab:focus-within, .labtab.peek { transform: none; }
+.lt-go { display: flex; align-items: center; gap: 10px; padding-block: 10px; padding-inline: 12px 4px; color: inherit; text-decoration: none; }
+.lt-ic { width: 26px; height: 26px; flex: none; display: grid; place-items: center; animation: lt-wig 5s 3s ease-in-out infinite; }
+@keyframes lt-wig { 0%, 86%, 100% { transform: none; } 89% { transform: rotate(-14deg) scale(1.12); } 92% { transform: rotate(12deg) scale(1.12); } 95% { transform: rotate(-6deg); } }
+.lt-tx { display: grid; line-height: 1.25; white-space: nowrap; }
+.lt-tx b { font-size: 13.5px; font-weight: 800; } .lt-tx small { font-size: 11.5px; font-weight: 600; opacity: .85; }
+.lt-x { border: 0; background: transparent; color: inherit; opacity: .7; width: 32px; font-size: 18px; line-height: 1; cursor: pointer; }
+.lt-x:hover { opacity: 1; }
+@media print { .labtab { display: none !important; } }
+@media (prefers-reduced-motion: reduce) { .labtab, .lt-ic { transition: none; animation: none; } }
 .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%) translateY(16px); background: var(--ink); color: var(--app); font-size: 13px; font-weight: 600; padding: 10px 16px; border-radius: 12px; opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; z-index: 50; }
 .toast.on { opacity: 1; transform: translateX(-50%); }
 
@@ -739,6 +752,10 @@ dialog::backdrop { background: rgb(5 8 13 / .65); backdrop-filter: blur(4px); }
   <a class="pillbtn" href="account" id="inv-go" data-i="inv_go">Set up my briefing</a>
   <button type="button" class="linkbtn" id="inv-no" data-i="inv_no">Not now</button>
 </aside>
+<div class="labtab" id="labtab" hidden>
+  <a class="lt-go" href="/prompts"><span class="lt-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/><path d="M20 3v4M22 5h-4"/></svg></span><span class="lt-tx"><b data-i="lab_h">Better AI answers</b><small data-i="lab_p">2-min Prompt lab</small></span></a>
+  <button type="button" class="lt-x" id="lt-x" data-i-title="lab_x">×</button>
+</div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script>
@@ -760,7 +777,7 @@ addEventListener("DOMContentLoaded", function () {
       v_worth: "Worth it", v_maybe: "Maybe", v_not: "Not worth it",
       c_high: "High confidence", c_medium: "Medium confidence", c_low: "Low confidence", how_sure: "confidence",
       quick: "Quick card, review coming", clear: "Clear the search",
-      foot: "That's everything here.", how: "How Nextfit judges", rss: "RSS: every new review (not your briefing)", rss_short: "RSS of all reviews", open_data: "Open data", privacy: "Privacy", code_src: "Source code (MIT)", t9: "Top 10", t9_card: "<b>Use Claude a lot?</b> The 10 best skills, rated out of 10 with an example of each at work.", t9_go: "Top 10",
+      foot: "That's everything here.", how: "How Nextfit judges", rss: "RSS: every new review (not your briefing)", rss_short: "RSS of all reviews", open_data: "Open data", privacy: "Privacy", code_src: "Source code (MIT)", t9: "Top 10", t9_card: "<b>Use Claude a lot?</b> The 10 best skills, rated out of 10 with an example of each at work.", t9_go: "Top 10", lab_h: "Better AI answers", lab_p: "2-min Prompt lab", lab_x: "Hide the Prompt lab button",
       looking: "Looking…", looking_far: "Nothing here yet. Looking on GitHub and Hugging Face…", none_found: "Nothing found, here or on GitHub and Hugging Face. Try other words.",
       none_match: "Nothing matches. Try another filter.", offline: "Couldn't reach Nextfit just now. Try again in a minute.", more: "Loading more…",
       back: "Back", share: "Share", copy_link: "Copy link", share_more: "More…", pic_shared: "Link copied. Paste it in your post or as a link sticker", pic_saved: "Picture saved and link copied. Post it from the {a} app", share_text: "{n}: {v} on Nextfit. {r}", li_post: "{n}: {v}\n\n{r}\n\n{w}\n\nFull review on Nextfit: {u}", li_copied: "Post text copied too, in case LinkedIn opens empty", results_for: "Results for “{q}”", fit_q: "Does it fit?", best_for: "Best for", setup: "Setup", licence: "Licence",
@@ -807,7 +824,7 @@ addEventListener("DOMContentLoaded", function () {
       v_worth: "يستحق", v_maybe: "ربما", v_not: "لا يستحق",
       c_high: "ثقة عالية", c_medium: "ثقة متوسطة", c_low: "ثقة منخفضة", how_sure: "الثقة",
       quick: "بطاقة سريعة، المراجعة قادمة", clear: "امسح البحث",
-      foot: "هذا كل شيء هنا.", how: "كيف يحكم Nextfit", rss: "RSS: كل المراجعات الجديدة (غير نشرتك)", rss_short: "RSS لكل المراجعات", open_data: "بيانات مفتوحة", privacy: "الخصوصية", code_src: "الكود المصدري (MIT)", t9: "أفضل 10", t9_card: "<b>تستخدم Claude كثيرًا؟</b> أفضل 10 مهارات، مقيّمة من 10 مع مثال لكل واحدة وهي تشتغل.", t9_go: "أفضل 10",
+      foot: "هذا كل شيء هنا.", how: "كيف يحكم Nextfit", rss: "RSS: كل المراجعات الجديدة (غير نشرتك)", rss_short: "RSS لكل المراجعات", open_data: "بيانات مفتوحة", privacy: "الخصوصية", code_src: "الكود المصدري (MIT)", t9: "أفضل 10", t9_card: "<b>تستخدم Claude كثيرًا؟</b> أفضل 10 مهارات، مقيّمة من 10 مع مثال لكل واحدة وهي تشتغل.", t9_go: "أفضل 10", lab_h: "إجابات أذكى", lab_p: "مختبر الطلبات · دقيقتان", lab_x: "إخفاء زر مختبر الطلبات",
       looking: "جارٍ البحث…", looking_far: "لا شيء هنا بعد. نبحث في GitHub وHugging Face…", none_found: "لم نجد شيئًا هنا ولا في GitHub وHugging Face. جرّب كلمات أخرى.",
       none_match: "لا نتائج. جرّب فلترًا آخر.", offline: "تعذّر الوصول إلى Nextfit الآن. حاول بعد دقيقة.", more: "جارٍ تحميل المزيد…",
       back: "رجوع", share: "مشاركة", copy_link: "نسخ الرابط", share_more: "المزيد…", pic_shared: "تم نسخ الرابط. الصقه في منشورك أو كملصق رابط", pic_saved: "حُفظت الصورة ونُسخ الرابط. انشرها من تطبيق {a}", share_text: "{n}: {v} على Nextfit. {r}", li_post: "{n}: {v}\n\n{r}\n\n{w}\n\nالمراجعة كاملة على Nextfit: {u}", li_copied: "نُسخ نص المنشور أيضاً، إن فتح LinkedIn فارغاً", results_for: "نتائج «{q}»", fit_q: "هل يناسبك؟", best_for: "الأنسب لـ", setup: "الإعداد", licence: "الرخصة",
@@ -929,6 +946,15 @@ addEventListener("DOMContentLoaded", function () {
     words(); nav(); featured(); drawRows(); if (sel && document.body.classList.contains("viewing")) detail();
   }
   $("lang").addEventListener("click", function () { setLang(lang === "ar" ? "en" : "ar"); });
+
+  // ---------- the Prompt lab tab: peeks out once a visit, hides for good when closed ----------
+  (function () {
+    var lt = $("labtab"); if (!lt || store("labtab") === "off") return;
+    lt.hidden = false;
+    var peeked = false; try { peeked = sessionStorage.getItem("nextfit-labpeek"); sessionStorage.setItem("nextfit-labpeek", "1"); } catch (e) {}
+    if (!peeked) setTimeout(function () { lt.classList.add("peek"); setTimeout(function () { lt.classList.remove("peek"); }, 3800); }, 2500);
+    $("lt-x").addEventListener("click", function () { store("labtab", "off"); lt.hidden = true; });
+  })();
 
   // ---------- the sidebar can be hidden for reading, and the choice is remembered ----------
   function sideHidden(h) { document.body.classList.toggle("noside", h); store("side", h ? "hidden" : "shown"); }
