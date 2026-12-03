@@ -405,9 +405,9 @@ def guard(it, card):
         return "not", "No update in over a year, so you would be maintaining it yourself."
     if v != "worth":
         return v, why
-    if it.get("early"):
+    if "early" in it.keys() and it["early"]:  # it may be a dict or a database row
         return "maybe", "Useful, but its README calls it a preview with changes to come: try it, don't build on it yet."
-    if NONCOMMERCIAL.search((it.get("licence") or "").replace("-", " ")):
+    if NONCOMMERCIAL.search(((it["licence"] if "licence" in it.keys() else "") or "").replace("-", " ")):
         return "maybe", "Good, but its licence rules out commercial use."
     if it["source"] == "github" and it["licence_kind"] == "none" and it["lang"] not in NOT_CODE:
         return "maybe", "Good, but it has no licence yet: fine to try, not to build on."

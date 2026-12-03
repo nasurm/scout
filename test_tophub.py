@@ -922,4 +922,5 @@ assert tophub.guard({**_g, "licence": "cc-by-nc-4.0"}, {"verdict": "worth", "eff
 assert tophub.EARLY.search("A developer preview: expect breaking changes.") and not tophub.EARLY.search("Docs are a work in progress.")
 assert tophub.run_from_files({"name": "a/skill", "source": "github", "topic": "skills", "lang": "JavaScript", "tags": ""}, {"package.json"})[0] == []
 assert "Facts before impressions" in tophub.review_prompt("x", "y")[0]
+tophub.reguard()  # the start-up re-check runs the rules on database rows, not dicts
 print("ok")
