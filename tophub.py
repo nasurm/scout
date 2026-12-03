@@ -2423,11 +2423,12 @@ def project_page(it):
     q = lambda x: urllib.parse.quote(x, safe="")
     page = f"{SITE}/p/{it['id']}"
     said = f"{it['name']}: {VERDICT_EN[it['verdict']]} on Nextfit. {it['reason']}"
-    share = " · ".join(f'<a href="{e(h)}" target="_blank" rel="noopener noreferrer">{n}</a>' for n, h in (
-        ("X", f"https://x.com/intent/post?text={q(said)}&url={q(page)}"),
-        ("LinkedIn", f"https://www.linkedin.com/sharing/share-offsite/?url={q(page)}"),
-        ("WhatsApp", f"https://wa.me/?text={q(said + ' ' + page)}"),
-        ("Reddit", f"https://www.reddit.com/submit?url={q(page)}&title={q(said)}")))
+    share = "".join(f'<a href="{e(h)}" target="_blank" rel="noopener noreferrer" title="{SHARE_ICONS[k][0]}" aria-label="{SHARE_ICONS[k][0]}" style="background:{SHARE_ICONS[k][1]}">'
+                    f'<svg viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><path d="{SHARE_ICONS[k][2]}"/></svg></a>' for k, h in (
+        ("x", f"https://x.com/intent/post?text={q(said)}&url={q(page)}"),
+        ("linkedin", f"https://www.linkedin.com/sharing/share-offsite/?url={q(page)}"),
+        ("whatsapp", f"https://wa.me/?text={q(said + ' ' + page)}"),
+        ("reddit", f"https://www.reddit.com/submit?url={q(page)}&title={q(said)}")))
     lic = {"open": "free to use and change", "copyleft": "share your changes if you ship it", "none": "no licence stated", "other": "check its terms"}.get(it["licence_kind"], "")
     fits = "".join(f"<div><dt>{a}</dt><dd>{b}</dd></div>" for a, b in (
         ("Best for", e(it["who"])),
@@ -2444,13 +2445,14 @@ a{{color:#9DBEFF}}small{{color:#8C96A8}}pre{{background:#090D14;color:#E5E9F2;pa
 .v{{font-size:22px;font-weight:800;color:{VERDICT_COLOUR[it['verdict']]}}}dl{{margin:12px 0 0}}dl div{{display:flex;gap:12px;padding:7px 0;border-top:1px solid #232B3A}}dt{{width:90px;flex:none;color:#8C96A8}}dd{{margin:0}}
 .top{{display:flex;justify-content:space-between;align-items:center}}.top img{{height:24px}}
 .go{{display:inline-block;background:#4F8CFF;color:#fff;font-weight:700;padding:10px 16px;border-radius:10px;text-decoration:none}}
-ul.rel{{padding-left:18px}}.share{{margin:12px 0 0;padding-top:10px;border-top:1px solid #232B3A}}.share button{{background:none;border:0;color:#9DBEFF;font:inherit;cursor:pointer;padding:0}}</style></head><body>
+ul.rel{{padding-left:18px}}.share{{display:flex;align-items:center;gap:8px;margin:12px 0 0;padding-top:12px;border-top:1px solid #232B3A}}.share small{{margin-inline-end:4px}}
+.share a,.share button{{width:38px;height:38px;flex:none;display:grid;place-items:center;border-radius:50%;border:1px solid transparent;padding:0;cursor:pointer}}.share a[title=X]{{border-color:#3A4458}}.share button{{background:#232B3A;border-color:#3A4458}}.share svg{{width:18px;height:18px}}</style></head><body>
 <p class="top"><a href="{SITE}/"><img src="/brand/logo-dark.png" alt="Nextfit"></a><small><a href="{SITE}/t/{e(it['topic'])}">{e(TOPIC[it['topic']][2] if it['topic'] in TOPIC else '')}</a></small></p>
 <h1>{e(it['name'])}</h1><p>{e(it['what'])}</p>
 <section class="fit"><small>DOES IT FIT?</small><div class="v">{VERDICT_EN[it['verdict']]}</div><p><b>{e(it['reason'])}</b></p>
 <small>{it['confidence'].capitalize()} confidence. {"AI review, " + e(it['reviewed_at']) + ". No person checked it." if it['worded'] else "Quick card from rules, before its review."} {e(it['confidence_why'])}</small>
 <dl>{fits}</dl>
-<p class="share"><small>SHARE</small> {share} · <button type="button" onclick="navigator.clipboard.writeText(location.href.split('#')[0]).then(()=>this.textContent='Copied')">Copy link</button></p></section>
+<p class="share"><small>SHARE</small>{share}<button type="button" title="Copy link" aria-label="Copy link" onclick="navigator.clipboard.writeText(location.href.split('#')[0]).then(()=>{{this.title='Copied';this.style.borderColor='#3FCF8E'}})"><svg viewBox="0 0 24 24" fill="none" stroke="#F5F7FA" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" /><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" /></svg></button></p></section>
 {f"<h2>Business fit</h2><p>{e(it['business'])}</p>" if it['business'] else ""}<h2>Technical fit</h2><p>{e(it['technical'])}</p>
 {f"<h2>Try it locally</h2><pre>{e(run)}</pre>" if run else ""}
 {"<h2>Project health</h2><ul>" + "".join(f"<li><b>{e(h['label'])}:</b> {e(h['value'])}</li>" for h in it['health']) + "</ul>" if it['health'] else ""}
@@ -2458,6 +2460,12 @@ ul.rel{{padding-left:18px}}.share{{margin:12px 0 0;padding-top:10px;border-top:1
 <p><a class="go" href="{e(app)}">Open in Nextfit →</a> · <a href="{e(it['url'])}">the original on {'GitHub' if it['source'] == 'github' else 'Hugging Face'}</a></p>
 {related_links(it)}
 <script type="application/ld+json">{ld_project(it)}</script></body></html>"""
+
+
+SHARE_ICONS = {'x': ('X', '#000000', 'M18.901 1.153h3.68l-8.04 9.19L24 22.846h-7.406l-5.8-7.584-6.638 7.584H.474l8.6-9.83L0 1.154h7.594l5.243 6.932ZM17.61 20.644h2.039L6.486 3.24H4.298Z'),
+    'linkedin': ('LinkedIn', '#0A66C2', 'M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433c-1.144 0-2.063-.926-2.063-2.065 0-1.138.92-2.063 2.063-2.063 1.14 0 2.064.925 2.064 2.063 0 1.139-.925 2.065-2.064 2.065zm1.782 13.019H3.555V9h3.564v11.452z'),
+    'whatsapp': ('WhatsApp', '#25D366', 'M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z'),
+    'reddit': ('Reddit', '#FF4500', 'M12 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0zm5.01 4.744c.688 0 1.25.561 1.25 1.249a1.25 1.25 0 0 1-2.498.056l-2.597-.547-.8 3.747c1.824.07 3.48.632 4.674 1.488.308-.309.73-.491 1.207-.491.968 0 1.754.786 1.754 1.754 0 .716-.435 1.333-1.01 1.614a3.111 3.111 0 0 1 .042.52c0 2.694-3.13 4.87-7.004 4.87-3.874 0-7.004-2.176-7.004-4.87 0-.183.015-.366.043-.534A1.748 1.748 0 0 1 4.028 12c0-.968.786-1.754 1.754-1.754.463 0 .898.196 1.207.49 1.207-.883 2.878-1.43 4.744-1.487l.885-4.182a.342.342 0 0 1 .14-.197.35.35 0 0 1 .238-.042l2.906.617a1.214 1.214 0 0 1 1.108-.701zM9.25 12C8.561 12 8 12.562 8 13.25c0 .687.561 1.248 1.25 1.248.687 0 1.248-.561 1.248-1.249 0-.688-.561-1.249-1.249-1.249zm5.5 0c-.687 0-1.248.561-1.248 1.25 0 .687.561 1.248 1.249 1.248.688 0 1.249-.561 1.249-1.249 0-.687-.562-1.249-1.25-1.249zm-5.466 3.99a.327.327 0 0 0-.231.094.33.33 0 0 0 0 .463c.842.842 2.484.913 2.961.913.477 0 2.105-.056 2.961-.913a.361.361 0 0 0 .029-.463.33.33 0 0 0-.464 0c-.547.533-1.684.73-2.512.73-.828 0-1.979-.196-2.512-.73a.326.326 0 0 0-.232-.095z')}  # Simple Icons (CC0)
 
 
 VERDICT_EN = {"worth": "Worth it", "maybe": "Maybe", "not": "Not worth it"}
