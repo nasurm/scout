@@ -1,0 +1,18 @@
+{
+  "id": "gh:Leonxlnx/taste-skill",
+  "what": "An add-on that makes AI coding agents build polished company websites and checks the result in a real browser.",
+  "who": "Founders and developers who build marketing sites with AI agents.",
+  "business": "Fewer generic-looking AI pages and less time spent redesigning them by hand.",
+  "technical": "Agent skill, MIT licence. Its scripts need Node 22+ and Chrome, Edge or Chromium; ffmpeg optional. No API keys.",
+  "effort": "easy",
+  "verdict": "worth",
+  "reason": "Free, one-command install, and a clear fix for bland AI-built websites.",
+  "run": [
+    "npx skills add https://github.com/Leonxlnx/taste-skill --skill \"design-taste-frontend\""
+  ],
+  "run_note": "From its README.",
+  "uses": [
+    "coding",
+    "content"
+  ]
+}

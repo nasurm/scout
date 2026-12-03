@@ -1,0 +1,18 @@
+{
+  "id": "gh:tt-a1i/archify",
+  "what": "An add-on for AI coding agents that turns a description or a codebase into an interactive diagram or one-page explainer.",
+  "who": "Developers and technical leads who explain systems to others.",
+  "business": "Cuts time spent drawing architecture diagrams and writing explainers; output is one HTML file anyone can open.",
+  "technical": "Agent skill for Claude Code, Codex, Cursor, OpenCode, Copilot. Node-based, Apache-2.0, very active, about eight months old.",
+  "effort": "easy",
+  "verdict": "worth",
+  "reason": "Free, quick to install, and the output is a plain HTML file you can share.",
+  "run": [
+    "npx -y skills@latest add https://archify.si --skill archify --skill archify-pr --agent cursor --global --copy --yes"
+  ],
+  "run_note": "From its README. Change --agent to claude-code, codex or opencode for other agents.",
+  "uses": [
+    "coding",
+    "content"
+  ]
+}

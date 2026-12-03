@@ -1,0 +1,17 @@
+{
+  "id": "gh:affaan-m/ECC",
+  "what": "A large bundle of agents, skills, hooks and rules that gives AI coding agents a plan, test, review and remember routine.",
+  "who": "Developers who use Claude Code or Codex daily and want a ready-made workflow.",
+  "business": "Less repeated prompting and more consistent agent work, if the team adopts its routine.",
+  "technical": "MIT, needs Node.js 18+, Git and Claude Code 2.1+. 72 agents, 328 skills; one maintainer; paid Pro app for private repos.",
+  "effort": "medium",
+  "verdict": "maybe",
+  "reason": "Useful starting kit, but very large; pick a minimal profile rather than installing everything.",
+  "run": [
+    "npx ecc-universal@2.2.3 setup"
+  ],
+  "run_note": "From its README. A guided setup; choose the standard or minimal profile.",
+  "uses": [
+    "coding"
+  ]
+}

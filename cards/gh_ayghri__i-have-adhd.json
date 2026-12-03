@@ -1,0 +1,18 @@
+{
+  "id": "gh:ayghri/i-have-adhd",
+  "what": "A skill that makes coding assistants lead with the next action, number steps and drop filler text.",
+  "who": "Developers who find AI coding answers too long or rambling.",
+  "business": "Saves a little reading time on every AI answer.",
+  "technical": "One Markdown skill file, MIT licence, nothing to host. Works with Claude Code, Codex, Copilot and others.",
+  "effort": "easy",
+  "verdict": "worth",
+  "reason": "Free drop-in that removes AI filler; easy to uninstall if you dislike it.",
+  "run": [
+    "claude plugin marketplace add ayghri/i-have-adhd",
+    "claude plugin install i-have-adhd@i-have-adhd"
+  ],
+  "run_note": "From its INSTALL.md, for Claude Code. Restart Claude Code, then type /i-have-adhd.",
+  "uses": [
+    "coding"
+  ]
+}

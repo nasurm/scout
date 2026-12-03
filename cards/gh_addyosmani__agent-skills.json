@@ -1,0 +1,18 @@
+{
+  "id": "gh:addyosmani/agent-skills",
+  "what": "26 ready-made engineering workflows (spec, plan, test, review, ship) that AI coding agents follow step by step.",
+  "who": "Developers and small teams using Claude Code, Cursor, Codex or Copilot.",
+  "business": "Gives agents a consistent senior-style process, which can mean fewer sloppy changes to fix later.",
+  "technical": "Markdown skill files and slash commands, nothing runs in the background; MIT licence, active.",
+  "effort": "easy",
+  "verdict": "worth",
+  "reason": "Free, one command to install, and you can pick only the skills you want.",
+  "run": [
+    "npx skills add addyosmani/agent-skills --list     # browse before installing",
+    "npx skills add addyosmani/agent-skills            # install all 26 skills"
+  ],
+  "run_note": "From its README.",
+  "uses": [
+    "coding"
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "id": "gh:garrytan/gstack",
+  "what": "A set of slash commands for Claude Code and Codex that plan, review, test and ship code, plus a guard against destructive commands.",
+  "who": "Small engineering teams writing much of their code with AI agents.",
+  "business": "Catches more bugs before merge and blocks risky shell commands, at a higher token cost per review.",
+  "technical": "MIT licence. Needs Claude Code, Git and Bun; setup adds hooks to your Claude settings. Very active, publishes its evals.",
+  "effort": "easy",
+  "verdict": "worth",
+  "reason": "Free, quick to set up, and its own tests show reviews catch more planted bugs.",
+  "run": [
+    "git clone --single-branch --depth 1 https://github.com/garrytan/gstack.git ~/.claude/skills/gstack && cd ~/.claude/skills/gstack && ./setup"
+  ],
+  "run_note": "From its README. Needs Bun installed; setup changes ~/.claude/settings.json.",
+  "uses": [
+    "coding",
+    "security"
+  ]
+}

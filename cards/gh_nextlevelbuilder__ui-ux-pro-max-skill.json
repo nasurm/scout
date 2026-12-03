@@ -1,0 +1,18 @@
+{
+  "id": "gh:nextlevelbuilder/ui-ux-pro-max-skill",
+  "what": "A design library for AI coding agents: styles, colour palettes, font pairs and UX rules it uses to pick a design system.",
+  "who": "Developers and founders building apps or sites with AI agents and no designer.",
+  "business": "More consistent, accessible screens from AI agents with less back-and-forth on looks.",
+  "technical": "Python 3 search script plus Node CLI installer, MIT. Supports 20+ agents. A paid Premium tier adds brand assets.",
+  "effort": "easy",
+  "verdict": "worth",
+  "reason": "Free core version, quick install, and a clear upgrade over agents' default design choices.",
+  "run": [
+    "npm install -g ui-ux-pro-max-cli",
+    "uipro init --ai claude"
+  ],
+  "run_note": "From its README. Swap claude for cursor, codex and others. Needs Python 3.",
+  "uses": [
+    "coding"
+  ]
+}

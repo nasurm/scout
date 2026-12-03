@@ -1,0 +1,18 @@
+{
+  "id": "gh:obsidianmd/obsidian-skills",
+  "what": "Official skills that teach AI agents to write Obsidian notes, Bases, Canvas files and use the Obsidian CLI.",
+  "who": "Teams and people who already keep their notes or wiki in Obsidian.",
+  "business": "Lets an AI assistant draft and tidy notes in your vault, saving manual formatting and filing time.",
+  "technical": "Markdown skill files from the Obsidian team, MIT licence. Works with Claude Code, Codex, Cursor and others. Needs Obsidian.",
+  "effort": "easy",
+  "verdict": "worth",
+  "reason": "Free, official and a one-line install for anyone already on Obsidian.",
+  "run": [
+    "npx skills add https://github.com/obsidianmd/obsidian-skills"
+  ],
+  "run_note": "From its README. Claude Code users can run: claude plugin marketplace add obsidianmd/obsidian-skills",
+  "uses": [
+    "knowledge",
+    "content"
+  ]
+}

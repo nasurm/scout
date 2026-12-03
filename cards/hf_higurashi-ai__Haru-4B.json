@@ -1,0 +1,19 @@
+{
+  "id": "hf:higurashi-ai/Haru-4B",
+  "what": "A voice model that listens and talks at the same time, like a phone call, in nine languages.",
+  "who": "Researchers and developers experimenting with real-time voice agents.",
+  "business": "No direct business change yet: it is a research base model, not a ready assistant for customer calls.",
+  "technical": "About 5B parameters, Apache-2.0. Needs an NVIDIA GPU with about 12 GB, or a Mac via MLX. Released Nov 2026.",
+  "effort": "medium",
+  "verdict": "not",
+  "reason": "Research base model that does not follow instructions; fun to try, not ready for customers.",
+  "run": [
+    "git clone https://github.com/higurashi-ai/Haru && cd Haru",
+    "pip install -e ./haru",
+    "python -m haru.server --hf-repo higurashi-ai/Haru-4B"
+  ],
+  "run_note": "From its model card. Then open http://localhost:8998 and give it a voice clip.",
+  "uses": [
+    "support"
+  ]
+}

@@ -885,4 +885,41 @@ assert c[0]["cache_control"] == {"type": "ephemeral"} and c[0]["text"] == h1 and
 t = tophub.claude_tokens()
 assert t["cache_read_input_tokens"] >= 950 and t["calls"] >= 1
 tophub.fetch = _real_fetch
+# ---------- re-reviews through a Claude batch: sent once, collected when ended, hand-written cards left alone ----------
+_real_read, _real_ep = tophub.read_item, tophub.claude_ep
+tophub.read_item = lambda it: ("A README.", {"package.json"}, None, {})
+tophub.claude_ep = lambda: ("claude", None, "k", "claude-sonnet-5-5")
+calls = []
+def _batch_fetch(url, headers=None, data=None, timeout=20, method=None):
+    calls.append((url, json.loads(data) if data else None))
+    if url.endswith("/v1/messages/batches"):
+        return json.dumps({"id": "msgbatch_1", "processing_status": "in_progress"}).encode()
+    if url.endswith("/v1/messages/batches/msgbatch_1"):
+        return json.dumps({"id": "msgbatch_1", "processing_status": "ended", "results_url": "https://api.anthropic.com/r/1"}).encode()
+    if url == "https://api.anthropic.com/r/1":
+        ans = {"items": [{"id": "gh:fresh/one", "what": "Rewritten in a batch.", "verdict": "maybe", "reason": "Young.", "effort": "medium"}]}
+        return (json.dumps({"custom_id": "r0", "result": {"type": "succeeded", "message": {"content": [{"type": "text", "text": json.dumps(ans)}],
+                "usage": {"input_tokens": 10, "output_tokens": 5}}}}) + "\n").encode()
+    raise AssertionError(url)
+tophub.fetch = _batch_fetch
+tophub.CARDS = _cards = tempfile.mkdtemp()
+json.dump({"id": "gh:old/one", "what": "Mine.", "verdict": "maybe"}, open(os.path.join(_cards, "o.json"), "w"))
+r = tophub.rereview(["gh:fresh/one", "gh:old/one", "gh:nope/none"])
+assert r == {"batch": "msgbatch_1", "requests": 1, "projects": 1}  # the hand-written and the unknown ones are not sent
+req = calls[0][1]["requests"][0]
+assert req["custom_id"] == "r0" and req["params"]["messages"][0]["content"][0]["cache_control"] == {"type": "ephemeral"} and "fallbacks" not in req["params"]
+assert "error" in tophub.rereview(["gh:fresh/one"])  # one batch at a time
+assert tophub.collect_batch() == 1 and tophub.item("gh:fresh/one")["what"] == "Rewritten in a batch."
+assert not tophub.meta("review_batch") and tophub.collect_batch() == 0
+shutil.rmtree(_cards)
+tophub.CARDS = os.path.join(os.path.dirname(os.path.abspath(tophub.__file__)), "cards")
+tophub.read_item, tophub.claude_ep, tophub.fetch = _real_read, _real_ep, _real_fetch
+# ---------- rules from the December 2026 audit ----------
+_g = {"source": "github", "sort": "repo", "pushed": tophub.now().strftime("%Y-%m-%d"), "created": "2025-01-01", "stars": 9000, "downloads": 0,
+      "licence_kind": "open", "licence": "MIT", "lang": "Python", "readme_len": 5000, "health": "{}"}
+assert tophub.guard({**_g, "early": True}, {"verdict": "worth", "effort": "easy"})[0] == "maybe"
+assert tophub.guard({**_g, "licence": "cc-by-nc-4.0"}, {"verdict": "worth", "effort": "easy"})[1].endswith("commercial use.")
+assert tophub.EARLY.search("A developer preview: expect breaking changes.") and not tophub.EARLY.search("Docs are a work in progress.")
+assert tophub.run_from_files({"name": "a/skill", "source": "github", "topic": "skills", "lang": "JavaScript", "tags": ""}, {"package.json"})[0] == []
+assert "Facts before impressions" in tophub.review_prompt("x", "y")[0]
 print("ok")

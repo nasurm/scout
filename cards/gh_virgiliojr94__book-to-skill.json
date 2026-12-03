@@ -1,0 +1,19 @@
+{
+  "id": "gh:virgiliojr94/book-to-skill",
+  "what": "Turns a PDF, EPUB or document folder into an agent skill your coding assistant can look things up in.",
+  "who": "Developers and teams who keep going back to the same technical books, specs or internal docs.",
+  "business": "Answers come from your own documents, not guesses; the author reports far fewer tokens than pasting whole books.",
+  "technical": "Agent skill with Python extractors for PDF, EPUB, DOCX and more, MIT licence. Seven months old, one main maintainer.",
+  "effort": "easy",
+  "verdict": "worth",
+  "reason": "Free, simple install, and a clear use for any team with reference docs.",
+  "run": [
+    "npx skills add virgiliojr94/book-to-skill",
+    "git clone https://github.com/virgiliojr94/book-to-skill.git ~/.claude/skills/book-to-skill"
+  ],
+  "run_note": "From its README. Pick one; extra pip packages may be needed per file type.",
+  "uses": [
+    "knowledge",
+    "coding"
+  ]
+}

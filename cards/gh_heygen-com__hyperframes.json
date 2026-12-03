@@ -1,0 +1,21 @@
+{
+  "id": "gh:heygen-com/hyperframes",
+  "what": "Turns HTML, CSS and media into MP4 videos, by hand from a command line or by asking an AI coding agent.",
+  "who": "Teams making product, social or explainer videos who have a developer or use coding agents.",
+  "business": "Cheaper repeatable videos: change a title or caption and re-render instead of re-editing by hand.",
+  "technical": "TypeScript, Apache-2.0, by HeyGen. Needs Node.js 22.19+ and FFmpeg; renders in headless Chrome. Very active.",
+  "effort": "medium",
+  "verdict": "worth",
+  "reason": "Free, permissive licence, and a clear way to make repeatable videos without an editor.",
+  "run": [
+    "npx hyperframes init my-video",
+    "cd my-video",
+    "npx hyperframes preview",
+    "npx hyperframes render"
+  ],
+  "run_note": "From its README. Needs Node.js 22.19+ and FFmpeg installed first.",
+  "uses": [
+    "content",
+    "automation"
+  ]
+}

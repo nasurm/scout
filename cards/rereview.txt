@@ -1,0 +1,2 @@
+# Projects for the Ops workflow's "rereview" task: one id a line (gh:owner/repo, hf:org/name).
+# "all-worth" on a line means every "Worth it" review the model wrote. Hand-written cards are never sent.

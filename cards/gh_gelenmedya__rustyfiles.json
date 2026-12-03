@@ -1,0 +1,19 @@
+{
+  "id": "gh:gelenmedya/rustyfiles",
+  "what": "A free Windows file manager, with a macOS beta, that stays responsive on huge folders and slow network shares.",
+  "who": "Windows users who work with large folders, archives or network drives.",
+  "business": "Less time lost to frozen Explorer windows and slow copies; no account or data sent anywhere.",
+  "technical": "Rust with a GPUI fork; Windows 11 required; one maintainer; unsigned installer; MIT; about a month old.",
+  "effort": "easy",
+  "verdict": "maybe",
+  "reason": "Fast and easy to uninstall, but young, unsigned and with many open issues.",
+  "run": [
+    "git clone https://github.com/gelenmedya/rustyfiles",
+    "cd rustyfiles",
+    "cargo run --release -p rf-app --bin rustyfiles"
+  ],
+  "run_note": "From its README. Needs Rust 1.95+ and Visual Studio Build Tools; most people should use the Setup.exe from Releases instead.",
+  "uses": [
+    "data"
+  ]
+}

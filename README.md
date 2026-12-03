@@ -42,6 +42,18 @@ is re-read after a week (stars, health, commands) without the model, and a revie
 **Hand-written cards** (`cards/*.json`, one file a project: its `id` and the card's `what`, `who`, `business`,
 `technical`, `effort`, `verdict`, `reason`, `run`, `run_note`, `uses`) replace the model's review for that project and
 are put back every hour, exactly as written. `cards/nasurm__scout.json` is Nextfit's own.
+The 29 others came from a December 2026 audit of the most-seen cards (Top 10 skills, top rated) against their repos.
+
+**What that audit changed in the reviewer** (4 of 34 cards were right): the prompt now asks for facts before impressions
+(real requirements, paid tiers, telemetry, the licence as given, "young" under three months; skills are Markdown, not
+packages; no repeating a project's own claims; run commands that install *and* start it). Two rules cap "Worth it" at
+"Maybe": a README that calls itself a preview or warns of breaking changes, and a non-commercial licence. A skill whose
+README gives no commands gets none, instead of a guessed `npm install`.
+
+**Cost**: on Claude, the review instructions (the same on every call) are sent first and cached, so they are billed at a
+tenth after the first call of the hour; the admin AI page shows this month's tokens and the cached share. **Re-reviews**
+go through Claude's Message Batches API at half price: list ids in `cards/rereview.txt` (or `all-worth`), run the Ops
+workflow's `rereview` task, and the next hourly cycle saves the new cards.
 
 **Search** covers the whole catalog (SQLite full-text search). When it finds fewer than five, Nextfit asks GitHub and
 Hugging Face directly, adds what they return and reviews those first (a few lookups a minute per visitor).

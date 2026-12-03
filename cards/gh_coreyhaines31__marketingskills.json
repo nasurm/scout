@@ -1,0 +1,19 @@
+{
+  "id": "gh:coreyhaines31/marketingskills",
+  "what": "Ready-made marketing instructions (conversion, copywriting, SEO, analytics) that AI coding agents like Claude Code can follow.",
+  "who": "Founders and technical marketers who already use an AI coding agent.",
+  "business": "Gives your agent proven marketing checklists, so landing pages, copy and SEO work need less hand-holding.",
+  "technical": "Markdown skill files, MIT licence, works with Claude Code, Codex, Cursor and others. Nothing to host.",
+  "effort": "easy",
+  "verdict": "worth",
+  "reason": "Free, installs in one command, and useful at once if you already use an agent.",
+  "run": [
+    "npx skills add coreyhaines31/marketingskills",
+    "npx skills add coreyhaines31/marketingskills --list"
+  ],
+  "run_note": "From its README.",
+  "uses": [
+    "content",
+    "sales"
+  ]
+}

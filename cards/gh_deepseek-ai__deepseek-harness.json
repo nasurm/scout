@@ -1,0 +1,18 @@
+{
+  "id": "gh:deepseek-ai/deepseek-harness",
+  "what": "An AI agent app with a web UI that reads, edits and runs code in a folder you choose, using a DeepSeek API key.",
+  "who": "Developers who want to try a new open-source coding agent and can tolerate breaking changes.",
+  "business": "A free alternative to paid coding agents, but you pay for model API calls and accept preview-quality risk.",
+  "technical": "TypeScript and Node, plug-ins via Cordis; MIT; developer preview, no security audit, run it in a sandbox.",
+  "effort": "medium",
+  "verdict": "maybe",
+  "reason": "Easy to try, but its own README warns of breaking changes and security risk.",
+  "run": [
+    "npx @deepseek-ai/dsh web"
+  ],
+  "run_note": "From its README. Opens http://127.0.0.1:3080; add an API key under Settings, then choose a workspace.",
+  "uses": [
+    "coding",
+    "automation"
+  ]
+}

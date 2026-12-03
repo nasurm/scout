@@ -1,0 +1,18 @@
+{
+  "id": "gh:thedotmack/claude-mem",
+  "what": "Gives AI coding agents memory across sessions by recording and summarising past work.",
+  "who": "Developers who use Claude Code or similar agents every day.",
+  "business": "Less re-explaining the codebase each session, but memory costs tokens on your plan or a paid add-on.",
+  "technical": "TypeScript, Node 20+, a local Bun worker with SQLite and Chroma; Apache 2.0; telemetry on by default.",
+  "effort": "medium",
+  "verdict": "maybe",
+  "reason": "Useful and mature, but needs sign-in, a background worker and token spend to run.",
+  "run": [
+    "npx claude-mem install"
+  ],
+  "run_note": "From its README. Turn analytics off with npx claude-mem telemetry disable.",
+  "uses": [
+    "coding",
+    "knowledge"
+  ]
+}

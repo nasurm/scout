@@ -1,0 +1,19 @@
+{
+  "id": "gh:sickn33/agentic-awesome-skills",
+  "what": "A catalog of over 3,200 community SKILL.md playbooks you can install one by one into AI coding agents.",
+  "who": "Teams using Claude Code, Codex, Cursor or Gemini CLI who want ready-made agent instructions.",
+  "business": "Saves writing your own agent playbooks, but each skill needs a quick review before you trust it.",
+  "technical": "Markdown skills; code MIT, text CC BY 4.0, imported skills keep their own licences; npm releases paused.",
+  "effort": "easy",
+  "verdict": "maybe",
+  "reason": "Huge and active, but quality and licences vary skill by skill.",
+  "run": [
+    "gh skill preview sickn33/agentic-awesome-skills skills/brainstorming/SKILL.md@v21.8.0",
+    "gh skill install sickn33/agentic-awesome-skills skills/brainstorming/SKILL.md --agent codex --scope user --pin v21.8.0"
+  ],
+  "run_note": "From its README. Needs the GitHub CLI; swap codex for your agent, such as claude-code or cursor.",
+  "uses": [
+    "coding",
+    "content"
+  ]
+}

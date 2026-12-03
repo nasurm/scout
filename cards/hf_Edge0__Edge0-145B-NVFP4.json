@@ -1,0 +1,18 @@
+{
+  "id": "hf:Edge0/Edge0-145B-NVFP4",
+  "what": "A large coding and agent language model built to run on one 24 GB graphics card plus plenty of system memory.",
+  "who": "Teams wanting a strong private coding model on their own hardware.",
+  "business": "Could replace some paid AI API use for coding, if you have the hardware and skills to run it.",
+  "technical": "145B MoE, about 48 GiB weights. Needs its own engine built from source; 24 GB GPU plus ~38 GB RAM, or Apple silicon. Custom licence.",
+  "effort": "hard",
+  "verdict": "maybe",
+  "reason": "Strong claims, but custom licence and a build-from-source engine make it a project, not a quick win.",
+  "run": [
+    "git clone https://github.com/Edge0-AI/Edge0.git edge0",
+    "build/cpu/bin/edge0-infer serve --model /path/to/Edge0-145B-NVFP4"
+  ],
+  "run_note": "From its model card. Build the engine first by following its build guides, and download the model folder.",
+  "uses": [
+    "coding"
+  ]
+}

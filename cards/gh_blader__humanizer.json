@@ -1,0 +1,18 @@
+{
+  "id": "gh:blader/humanizer",
+  "what": "An agent skill that rewrites AI-written text so it reads like a person wrote it, keeping the meaning.",
+  "who": "Content teams and anyone cleaning up AI-drafted posts, docs or emails.",
+  "business": "Cuts manual editing of AI drafts and makes published text read less generic.",
+  "technical": "A single SKILL.md prompt for Claude Code, Codex and other agents; no server, MIT licence, active.",
+  "effort": "easy",
+  "verdict": "worth",
+  "reason": "Free, one-command install, and it fixes a daily writing chore right away.",
+  "run": [
+    "npx skills add blader/humanizer --global --agent codex",
+    "npx skills add blader/humanizer --global --agent '*'"
+  ],
+  "run_note": "From its README. In Claude Code, use /plugin install humanizer@humanizer instead. Then run /humanizer.",
+  "uses": [
+    "content"
+  ]
+}

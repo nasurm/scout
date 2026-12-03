@@ -1,0 +1,19 @@
+{
+  "id": "gh:firecrawl/firecrawl",
+  "what": "Turns web pages, whole sites and documents into clean Markdown that AI tools can read.",
+  "who": "Developers feeding web content into chatbots, agents or search.",
+  "business": "Saves building and fixing your own scrapers; a free local mode avoids per-page fees.",
+  "technical": "TypeScript and Rust, AGPL-3.0. Local binary or Docker server. Local mode falls back to their cloud unless turned off.",
+  "effort": "medium",
+  "verdict": "worth",
+  "reason": "Mature, widely used and has a free local mode; check AGPL if you ship it.",
+  "run": [
+    "cargo install firecrawl-local",
+    "firecrawl-local scrape https://firecrawl.dev --markdown"
+  ],
+  "run_note": "From its README. Needs Rust and a C compiler. Without Rust: npx -y firecrawl-cli@latest scrape https://firecrawl.dev",
+  "uses": [
+    "data",
+    "automation"
+  ]
+}

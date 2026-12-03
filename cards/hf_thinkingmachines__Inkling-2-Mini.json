@@ -1,0 +1,20 @@
+{
+  "id": "hf:thinkingmachines/Inkling-2-Mini",
+  "what": "An open model that reads text and images and writes text, for chatbots, coding helpers and AI agents.",
+  "who": "Teams that want a capable AI model on their own Mac or GPU instead of a paid API.",
+  "business": "Can replace some paid AI API calls and keep data in-house, if you have the hardware.",
+  "technical": "26.4B parameters (5.4B active), ~20GB download, 32GB Mac or GPU. Apache 2.0. Works with Ollama, vLLM, llama.cpp. Released Nov 2026.",
+  "effort": "medium",
+  "verdict": "worth",
+  "reason": "Open licence, broad tool support and fits on one 32GB machine.",
+  "run": [
+    "pip install -U huggingface_hub",
+    "hf download thinkingmachines/Inkling-2-Mini --local-dir Inkling-2-Mini"
+  ],
+  "run_note": "Downloads the weights; the model card links ready recipes for Ollama, vLLM and llama.cpp.",
+  "uses": [
+    "coding",
+    "support",
+    "knowledge"
+  ]
+}

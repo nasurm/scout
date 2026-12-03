@@ -1,0 +1,18 @@
+{
+  "id": "gh:DietrichGebert/ponytail",
+  "what": "A prompt skill that makes AI coding agents reuse existing code and write only what a task needs.",
+  "who": "Developers and small teams using Claude Code, Codex, Cursor or similar agents.",
+  "business": "Smaller, easier-to-review changes; the author's benchmark claims about a quarter lower AI cost.",
+  "technical": "One prompt file plus agent plugins, MIT licence, nothing to host. Very active; benchmark figures are self-reported.",
+  "effort": "easy",
+  "verdict": "worth",
+  "reason": "Two commands to install, free, and easy to remove if it does not help.",
+  "run": [
+    "/plugin marketplace add DietrichGebert/ponytail",
+    "/plugin install ponytail@ponytail"
+  ],
+  "run_note": "From its README. Type these inside Claude Code; Codex and other agents have their own steps.",
+  "uses": [
+    "coding"
+  ]
+}

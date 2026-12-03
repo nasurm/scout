@@ -1,0 +1,19 @@
+{
+  "id": "gh:debpalash/VoiceStudio",
+  "what": "A desktop app for voice cloning, text-to-speech, dubbing and transcription that runs on your own computer.",
+  "who": "Content creators and small teams making voiceovers, dubs or podcasts.",
+  "business": "Can cut voice tool subscriptions, but the default voice model is not licensed for commercial use.",
+  "technical": "Electron app, Python backend, AGPL-3.0. Runs on CPU, faster with GPU. Paid Pro tier. Check each model's licence.",
+  "effort": "easy",
+  "verdict": "maybe",
+  "reason": "Easy and capable, but commercial use needs care over model licences.",
+  "run": [
+    "brew tap debpalash/tap",
+    "brew trust --cask debpalash/tap/voicestudio",
+    "brew install --cask debpalash/tap/voicestudio"
+  ],
+  "run_note": "From its README, for macOS. On Linux: curl -fsSL https://voicestudio.sh/install | sh. Windows installers are on the releases page.",
+  "uses": [
+    "content"
+  ]
+}

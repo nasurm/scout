@@ -1,0 +1,19 @@
+{
+  "id": "gh:mvanhorn/last30days-skill",
+  "what": "An agent skill that searches Reddit, X, YouTube, HN and more for the last 30 days on a topic and writes one brief.",
+  "who": "Founders, marketers and sales people who need a quick read on a company, person or trend.",
+  "business": "Cuts prep time before sales calls or market checks by pulling recent public chatter into one summary.",
+  "technical": "Python skill for Claude Code, Codex, Cursor and others, MIT licence. Some sources need your API keys or browser logins.",
+  "effort": "easy",
+  "verdict": "worth",
+  "reason": "Free to install and useful at once; Reddit, HN and GitHub work with no keys.",
+  "run": [
+    "npx skills add mvanhorn/last30days-skill -g"
+  ],
+  "run_note": "From its README. In Claude Code you can also use /plugin marketplace add mvanhorn/last30days-skill.",
+  "uses": [
+    "sales",
+    "content",
+    "data"
+  ]
+}

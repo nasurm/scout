@@ -1,0 +1,17 @@
+{
+  "id": "hf:Qwen/Qwen3.8-27B",
+  "what": "A 27B open AI model that reads text, images and video, built for coding and multi-step agent work.",
+  "who": "Teams with their own GPU servers who want a strong model they can host privately.",
+  "business": "Can replace paid API calls and keep data in-house, if you can afford the GPU.",
+  "technical": "27.8B parameters, about 56 GB of weights in BF16 plus room for context; vLLM or SGLang; Apache 2.0.",
+  "effort": "hard",
+  "verdict": "maybe",
+  "reason": "Very capable and freely licensed, but full precision needs a large data-centre GPU.",
+  "run": [],
+  "run_note": "The README gives no single local start command; follow its vLLM or SGLang recipe, or try a smaller quantised build.",
+  "uses": [
+    "coding",
+    "automation",
+    "data"
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "id": "hf:prism-ml/Ternary-Bonsai-2.5-27B-GGUF",
+  "what": "A roughly 6 GB compressed version of Qwen3.8-27B for running coding and tool-calling agents on one ordinary GPU.",
+  "who": "Developers building local AI agents on a single consumer GPU or a Mac.",
+  "business": "Can cut cloud API costs and keep data local, with some loss in coding quality.",
+  "technical": "GGUF files of 6 to 8 GB; a 10 GB GPU works; best format needs PrismML's llama.cpp fork; Apache 2.0; days old.",
+  "effort": "medium",
+  "verdict": "maybe",
+  "reason": "Impressive size-to-quality claims, but very new and tied to a forked runtime for best results.",
+  "run": [
+    "git clone https://github.com/PrismML-Eng/llama.cpp && cd llama.cpp",
+    "cmake -B build -DGGML_CUDA=ON && cmake --build build -j    # drop -DGGML_CUDA=ON on macOS, Metal is default",
+    "hf download prism-ml/Ternary-Bonsai-2.5-27B-gguf Ternary-Bonsai-2.5-27B-PTQ1_0.gguf --local-dir .",
+    "./bin/llama-cli -m Ternary-Bonsai-2.5-27B-PTQ1_0.gguf -ngl 99 -fa on -c 32768 --temp 1.0 --top-p 0.95 --top-k 20 --min-p 0 -p \"Explain quantum computing in simple terms.\" -n 16384"
+  ],
+  "run_note": "From its README. If you built the fork yourself the binary is ./build/bin/llama-cli. Needs the hf CLI.",
+  "uses": [
+    "coding",
+    "automation"
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "id": "gh:BaaRai/ARTEX",
+  "what": "A self-hosted tool where AI agents run real hacking tools against your systems and record evidence for each finding.",
+  "who": "Security teams and pentesters testing systems they are allowed to test.",
+  "business": "Can speed up routine penetration tests and produce evidence-backed reports, but needs an expert watching it.",
+  "technical": "Go backend, Next.js UI, PostgreSQL, Docker. Needs an Anthropic, OpenAI or Ollama model. AGPL-3.0. Pre-1.0, two months old.",
+  "effort": "medium",
+  "verdict": "maybe",
+  "reason": "Promising for security teams, but young and risky to run without expertise.",
+  "run": [
+    "git clone https://github.com/BaaRai/ARTEX.git",
+    "cd ARTEX",
+    "cp .env.example .env",
+    "docker compose up -d --build"
+  ],
+  "run_note": "From its README. Edit .env first, then open http://localhost:8787. Only test systems you own or may test.",
+  "uses": [
+    "security"
+  ]
+}

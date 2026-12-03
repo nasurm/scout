@@ -1,0 +1,19 @@
+{
+  "id": "gh:wrong-nebula/forma",
+  "what": "A small Rust 3D modelling engine and command-line tool that AI agents drive without the Blender desktop app.",
+  "who": "Teams building AI agents that create 3D parts or drawings",
+  "business": "Swaps a 953 MB Blender install for a 1.7 MB binary; speed figures are self-reported.",
+  "technical": "Rust engine with npm and WebAssembly builds, no GPU needed, GPL-3.0 licence. One contributor and one release so far.",
+  "effort": "medium",
+  "verdict": "maybe",
+  "reason": "Clear gain for scripted 3D exports, but too new and single-maintainer to depend on yet.",
+  "run": [
+    "npm install forma-3d",
+    "npx -y forma-3d eval --strict --out part.glb script.forma"
+  ],
+  "run_note": "From its README. Needs Node.js. Write script.forma first, for example the flange example in the README.",
+  "uses": [
+    "content",
+    "coding"
+  ]
+}

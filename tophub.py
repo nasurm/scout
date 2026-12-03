@@ -391,6 +391,11 @@ def verdict_rule(it):
     return "maybe", "Solid, but check it fits your stack before you commit."
 
 
+EARLY = re.compile(r"\b(developer preview|early preview|alpha (release|version|software)|experimental (release|project|software)|"
+                   r"not (yet )?(ready )?for production|not production[- ]ready|breaking changes (are )?(expected|likely))", re.I)
+NONCOMMERCIAL = re.compile(r"(\bnc\b|non-?commercial|research[- ]only)", re.I)
+
+
 def guard(it, card):
     """Facts the review must agree with before "Worth it" stands: (verdict, reason). The model judges; these rules keep
     "Worth it" for projects you could actually adopt today (licensed, maintained, a reasonable setup, used by someone)."""
@@ -400,6 +405,10 @@ def guard(it, card):
         return "not", "No update in over a year, so you would be maintaining it yourself."
     if v != "worth":
         return v, why
+    if it.get("early"):
+        return "maybe", "Useful, but its README calls it a preview with changes to come: try it, don't build on it yet."
+    if NONCOMMERCIAL.search((it.get("licence") or "").replace("-", " ")):
+        return "maybe", "Good, but its licence rules out commercial use."
     if it["source"] == "github" and it["licence_kind"] == "none" and it["lang"] not in NOT_CODE:
         return "maybe", "Good, but it has no licence yet: fine to try, not to build on."
     if pushed > 180:
@@ -988,6 +997,8 @@ def run_from_files(it, files):
         return ["pip install -U huggingface_hub", f"hf download {name} --local-dir {short}"], \
             "Downloads the weights; the model card shows the code to run it."
     full, short = name, name.split("/")[1]
+    if it.get("topic") == "skills":
+        return [], "A skill for Claude or another agent: add it as its README says."
     head = [f"git clone https://github.com/{full}.git", f"cd {short}"]
     compose = next((f for f in RUN_FILES if "compose" in f and f in files), None)
     if compose:
@@ -997,7 +1008,7 @@ def run_from_files(it, files):
         scripts, pm = package_scripts(full)
         tool = "pnpm" if pm.startswith("pnpm") else "yarn" if pm.startswith("yarn") else "bun" if pm.startswith("bun") else "npm"
         go = "dev" if "dev" in scripts else "start" if "start" in scripts else None
-        return head + [f"{tool} install", f"{tool} run {go}" if go else "# see package.json for how to start it"], "Needs Node.js."
+        return head + [f"{tool} install"] + ([f"{tool} run {go}"] if go else []), "Needs Node.js." + ("" if go else " The README says how to start it.")
     if "pyproject.toml" in files or "requirements.txt" in files:
         inst = "pip install -r requirements.txt" if "requirements.txt" in files else "pip install -e ."
         return head + ["python3 -m venv .venv && . .venv/bin/activate", inst], "Needs Python 3. The README says what to run next."
@@ -1549,6 +1560,22 @@ before. Each "business" line must be specific to that project, never a line that
   Bad: "Powerful model, but needs heavy GPUs."  Good: "Good video quality, but needs a 48 GB GPU."
   Bad: "Boosts developer output."  Good: "Runs five coding agents at once, each in its own copy of the repo."
 
+Facts before impressions (each of these was a common mistake):
+- Stars, likes and famous names are not evidence it fits. "worth" needs a clear benefit AND a low cost to adopt: no
+  heavy hardware, no required sign-in or paid service, no "preview", "alpha" or "breaking changes" warning in its README.
+- "technical" names the real requirements: runtime versions (Node 22, Python 3.11, Bun, FFmpeg), GPU memory and RAM,
+  accounts, paid API keys or paid tiers, telemetry or analytics on by default, and the licence as given in "licence"
+  (say when it is copyleft like AGPL or GPL, or non-commercial). Created under three months ago: say it is young.
+- A Claude or agent skill, a prompt pack or a list is Markdown instructions. An installer (npx, pip) does not make it a
+  JavaScript or Python package, and its repo language is not its stack.
+- Do not repeat the project's own claims as facts: its benchmarks, "production-ready", "safe", "formally verified",
+  "mature". Say what it does; if a claim matters, write "claims".
+- For a model, read the model card's warnings: a base model that does not follow instructions, research-only or
+  non-commercial terms, a custom engine it needs. Weights size and memory come from "size" and "self_host", not guesses.
+- "run": in order, the README commands that install it AND then start or use it, for one platform. Leave out
+  contributor setup (git lfs, tests, building docs) and options for other installs. [] when its README gives none.
+- "uses": only the ones that truly fit; [] is fine. Do not add "coding" by default.
+
 Return only JSON: {{"items": [{{
   "id": "<project id as given>",
   "what": "what it does, in one plain sentence",
@@ -1603,6 +1630,15 @@ def review_prompt(projects, repos):
 
 def word(ep, batch):
     """{id: {...}} from the model for a few projects, or {} if it fails."""
+    try:
+        return parse_words(ask(ep, review_prompt(*word_parts(batch))), batch)
+    except Exception as e:
+        print(f"tophub: model skipped a batch ({type(e).__name__})", flush=True)
+        return {}
+
+
+def word_parts(batch):
+    """(the owner's projects, one JSON line a project): what the model is told about this batch."""
     projects = "; ".join(f"{p} ({g})" for p, (g, _) in PROJECTS.items())
     parts = []
     for it, text, files, cmds in batch:
@@ -1617,12 +1653,12 @@ def word(ep, batch):
             "health": health_for_model(it),
             "commands": cmds, "readme": clean(re.sub(r"<[^>]+>", " ", text), 2500),
             **({"self_host": sh} if sh else {}), **({"model_notices": notes} if notes else {})}.items() if v not in (None, "", [], {})}, ensure_ascii=False))
-    try:
-        text = ask(ep, review_prompt(projects, "\n".join(parts)))
-        items = json.loads(text[text.find("{"):text.rfind("}") + 1]).get("items", [])
-    except Exception as e:
-        print(f"tophub: model skipped a batch ({type(e).__name__})", flush=True)
-        return {}
+    return projects, "\n".join(parts)
+
+
+def parse_words(text, batch):
+    """{id: {...}} from the model's answer, each field checked and trimmed."""
+    items = json.loads(text[text.find("{"):text.rfind("}") + 1]).get("items", [])
     out = {}
     for i in items:
         if not isinstance(i, dict) or not i.get("id") or not i.get("what"):
@@ -1774,12 +1810,7 @@ def work(read_limit, word_limit):
     todo, n_words = to_do(read_limit, allowance)
     if not todo:
         return 0, 0
-    with ThreadPoolExecutor(4) as ex:
-        looked = list(ex.map(read_item, todo))
-    for it, (_t, _f, _p, health) in zip(todo, looked):  # the model sees this read's health signals
-        old = json.loads(it.get("health") or "{}")
-        keep = ("licence_change",) + EXT  # outside signals are refreshed weekly, not on every read
-        it["health"] = json.dumps({**{k: v for k, v in old.items() if k in keep}, **health})
+    looked = read_all(todo)
     batch = [(it, text, files, readme_commands(text)) for it, (text, files, _p, _h) in zip(todo, looked)][:n_words]
     words = {}
     for i in range(0, len(batch), 5):
@@ -1787,6 +1818,23 @@ def work(read_limit, word_limit):
         words.update(got)
         count_words(len(got))
         time.sleep(4)  # inside the free tier's requests per minute
+    save_cards(todo, looked, words)
+    return len(todo), len(words)
+
+
+def read_all(todo):
+    """Reads each project (README, files, size, health); its health goes on the row, so the model sees this read's."""
+    with ThreadPoolExecutor(4) as ex:
+        looked = list(ex.map(read_item, todo))
+    for it, (_t, _f, _p, health) in zip(todo, looked):
+        old = json.loads(it.get("health") or "{}")
+        keep = ("licence_change",) + EXT  # outside signals are refreshed weekly, not on every read
+        it["health"] = json.dumps({**{k: v for k, v in old.items() if k in keep}, **health})
+    return looked
+
+
+def save_cards(todo, looked, words):
+    """Stores each read project's card: the model's words where it has new ones, else what it had (or the quick card)."""
     t = iso(now())
     with lock:
         for it, (text, files, params, _health) in zip(todo, looked):
@@ -1808,7 +1856,8 @@ def work(read_limit, word_limit):
                 "uses": w.get("uses") or before.get("uses") or [],
                 "uses_ai": bool(words.get(it["id"])) or before.get("uses_ai", False),
             }
-            card["verdict"], card["reason"] = guard({**it, "readme_len": len(text or "") or it.get("readme_len")}, card)
+            card["verdict"], card["reason"] = guard({**it, "readme_len": len(text or "") or it.get("readme_len"),
+                                                     "early": bool(EARLY.search((text or "")[:5000]))}, card)
             db().execute("""UPDATE items SET card=?, files=?, read_at=?, params=COALESCE(?, params), priority=0, verdict=?,
                             health=?, readme_len=?, worded_at=CASE WHEN ? THEN ? ELSE worded_at END WHERE id=?""",
                          (json.dumps(card, ensure_ascii=False), json.dumps(sorted(files)), t, params, card["verdict"],
@@ -1816,7 +1865,76 @@ def work(read_limit, word_limit):
             db().execute("UPDATE items SET uses=? WHERE id=?", (" ".join(uses_of(it, card)), it["id"]))
             index(it["id"])
         db().commit()
-    return len(todo), len(words)
+
+
+# ---------- re-reviews through Claude's Message Batches API: half the price, results within the hour as a rule ----------
+# For a set of projects whose reviews should be written again (cards/rereview.txt, one id a line, run by the Ops
+# workflow's "rereview" task). Each request is a normal review of five projects; the next cycle collects the answers.
+
+def claude_ep():
+    return next((e for e in (llm_endpoint() or []) if e[0] == "claude"), None)
+
+
+def anthropic(key, path, body=None):
+    h = {"x-api-key": key, "anthropic-version": "2023-06-01", **({"Content-Type": "application/json"} if body is not None else {})}
+    return fetch("https://api.anthropic.com" + path, h, json.dumps(body).encode() if body is not None else None, 60)
+
+
+def rereview(ids):
+    """Sends these projects' reviews to Claude as one Message Batch. Hand-written cards are left alone."""
+    ep = claude_ep()
+    if not ep:
+        return {"error": "a re-review batch needs Claude as the admin's AI provider"}
+    if meta("review_batch"):
+        return {"error": "a re-review batch is already running", "batch": json.loads(meta("review_batch"))["id"]}
+    manual = set(manual_cards())
+    rows = [dict(r) for r in (db().execute("SELECT * FROM items WHERE id=?", (i,)).fetchone() for i in dict.fromkeys(ids)) if r and r["id"] not in manual]
+    reqs, groups = [], {}
+    for n in range(0, len(rows), 5):
+        chunk = rows[n:n + 5]
+        looked = read_all(chunk)
+        head, tail = review_prompt(*word_parts([(it, text, files, readme_commands(text)) for it, (text, files, _p, _h) in zip(chunk, looked)]))
+        cid = f"r{n // 5}"
+        reqs.append({"custom_id": cid, "params": {"model": ep[3], "max_tokens": 16000, "messages": [{"role": "user", "content": [
+            {"type": "text", "text": head, "cache_control": {"type": "ephemeral"}}, {"type": "text", "text": tail}]}]}})
+        groups[cid] = [it["id"] for it in chunk]
+    if not reqs:
+        return {"error": "none of those projects is in the catalog (or each has a hand-written card)"}
+    out = json.loads(anthropic(ep[2], "/v1/messages/batches", {"requests": reqs}))
+    meta("review_batch", json.dumps({"id": out["id"], "at": iso(now()), "groups": groups}))
+    return {"batch": out["id"], "requests": len(reqs), "projects": sum(len(g) for g in groups.values())}
+
+
+def collect_batch():
+    """Saves a finished re-review batch's cards (each project read again first). Returns how many were rewritten."""
+    b = json.loads(meta("review_batch") or "null")
+    ep = claude_ep() if b else None
+    if not ep:
+        return 0
+    st = json.loads(anthropic(ep[2], f"/v1/messages/batches/{b['id']}"))
+    if st.get("processing_status") != "ended":
+        return 0
+    done = 0
+    for line in fetch(st["results_url"], {"x-api-key": ep[2], "anthropic-version": "2023-06-01"}, None, 60).decode().splitlines():
+        r = json.loads(line) if line.strip() else {}
+        ids = b["groups"].get(r.get("custom_id"))
+        if not ids or (r.get("result") or {}).get("type") != "succeeded":
+            continue
+        msg = r["result"]["message"]
+        count_tokens(msg.get("usage") or {})
+        todo = [dict(x) for x in (db().execute("SELECT * FROM items WHERE id=?", (i,)).fetchone() for i in ids) if x]
+        looked = read_all(todo)
+        try:
+            words = parse_words("".join(c.get("text", "") for c in msg.get("content") or [] if c.get("type") == "text"),
+                                [(it, text, files, readme_commands(text)) for it, (text, files, _p, _h) in zip(todo, looked)])
+        except Exception as e:
+            print(f"tophub: re-review answer unreadable ({type(e).__name__})", flush=True)
+            continue
+        save_cards(todo, looked, words)
+        done += len(words)
+    meta("review_batch", "")
+    print(f"tophub: re-review batch {b['id']} saved {done} cards", flush=True)
+    return done
 
 
 def cycle():
@@ -1832,6 +1950,10 @@ def cycle():
         benchlm_refresh()
     except Exception as e:
         errors.append(f"benchlm: {e}")
+    try:
+        collect_batch()  # a re-review batch that has finished: its cards first
+    except Exception as e:
+        errors.append(f"re-review batch: {e}")
     read, worded = work(READS_PER_HOUR, words_per_hour())
     try:
         apply_manual_cards()  # after the re-read, so a hand-written card always reads exactly as written
@@ -4075,6 +4197,12 @@ if __name__ == "__main__":
         print(json.dumps(newsletter().first_briefing(), indent=1))
     elif sys.argv[1:] == ["preview-briefing"]:  # the admins get a preview of their next edition (not recorded)
         newsletter().preview_briefing()
+    elif sys.argv[1:] == ["rereview"]:  # the projects in cards/rereview.txt, re-reviewed through a Claude batch (the Ops workflow)
+        with open(os.path.join(CARDS, "rereview.txt"), encoding="utf-8") as f:
+            want = [x.split("#")[0].strip() for x in f if x.split("#")[0].strip()]
+        if "all-worth" in want:  # every "Worth it" review the model wrote: the ones people see first
+            want = [r["id"] for r in db().execute("SELECT id FROM items WHERE verdict='worth' AND worded_at IS NOT NULL ORDER BY score DESC")]
+        print(json.dumps(rereview(want), indent=1))
     elif sys.argv[1:] == ["briefings"]:  # one pass of the delivery path, now
         print(json.dumps(newsletter().run_briefings(), indent=1))
     elif sys.argv[1:] == ["once"]:

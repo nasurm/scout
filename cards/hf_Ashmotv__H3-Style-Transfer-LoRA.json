@@ -1,0 +1,18 @@
+{
+  "id": "hf:Ashmotv/H3-Style-Transfer-LoRA",
+  "what": "An add-on for the MiniMax H3 video model that makes a new video in the style of a reference image or clip.",
+  "who": "Video creators already running MiniMax H3 in ComfyUI.",
+  "business": "Gives brand or campaign videos a consistent look without restyling each clip by hand.",
+  "technical": "LoRA weights for MiniMax H3 Ref2VA in ComfyUI; needs a large GPU. MiniMax community licence. Small evaluation only.",
+  "effort": "hard",
+  "verdict": "maybe",
+  "reason": "Niche add-on that only helps if you already run a heavy video model.",
+  "run": [
+    "pip install -U huggingface_hub",
+    "hf download Ashmotv/H3-Style-Transfer-LoRA --local-dir H3-Style-Transfer-LoRA"
+  ],
+  "run_note": "Downloads the weights; load them in ComfyUI with LoraLoaderModelOnly as the model card describes.",
+  "uses": [
+    "content"
+  ]
+}

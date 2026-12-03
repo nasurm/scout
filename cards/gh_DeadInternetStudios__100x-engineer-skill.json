@@ -1,0 +1,18 @@
+{
+  "id": "gh:DeadInternetStudios/100x-engineer-skill",
+  "what": "An agent skill that plans, builds, reviews and model-checks a coding job, then reports results with tests and screenshots.",
+  "who": "Developers using Claude Code, Cursor, Codex or Pi on features big enough to deserve a review.",
+  "business": "Could cut bugs that slip into releases, but each run takes hours and a large share of your AI plan.",
+  "technical": "Node 22+, beta 0.1.5 from late November 2026, single author, MIT; uses a second model for review.",
+  "effort": "medium",
+  "verdict": "maybe",
+  "reason": "Interesting checks on agent code, but brand new, costly to run and its claims are unproven.",
+  "run": [
+    "npx skills add DeadInternetStudios/100x-engineer-skill --skill '*' -g",
+    "100x install"
+  ],
+  "run_note": "From its README. First install the 100x tool with the pinned-release steps in docs/install.md, then run /100x-setup.",
+  "uses": [
+    "coding"
+  ]
+}
