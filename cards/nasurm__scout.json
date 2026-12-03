@@ -1,0 +1,13 @@
+{
+  "id": "gh:nasurm/scout",
+  "what": "The code behind nextfit.dev: an hourly catalog of new GitHub and Hugging Face projects, each explained in plain English with a verdict.",
+  "who": "Developers, founders and teams keeping up with open source",
+  "business": "Replaces reading hundreds of READMEs with a short, judged list: what each project does, what it takes to run, a ready command to try it, and optional email briefings matched to each reader.",
+  "technical": "Python standard library only, one SQLite file with full-text search, no build step, one small container. Full reviews need a Gemini, Claude or OpenAI key (capped per day); briefings need Resend or Gmail. Has tests, an MCP server and a browser extension. One maintainer, young, no releases yet.",
+  "effort": "medium",
+  "verdict": "maybe",
+  "reason": "A complete open-source radar you can run yourself, but young and shaped around one site: fork it rather than depend on it.",
+  "run": ["git clone https://github.com/nasurm/scout && cd scout", "python3 test_tophub.py", "python3 tophub.py serve"],
+  "run_note": "Opens on http://127.0.0.1:8080/. Add GEMINI_API_KEY (or another provider) for full reviews; without one it shows quick cards.",
+  "uses": ["coding", "automation"]
+}

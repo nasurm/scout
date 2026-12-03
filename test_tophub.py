@@ -841,4 +841,32 @@ print("ok")
 pp = tophub.project_page(it)
 assert "linkedin.com/feed/?shareActive=true&amp;text=" in pp and "share-offsite" not in pp
 assert "Full%20review%20on%20Nextfit" in pp and f'og:title" content="{it["name"]}: ' in pp
+# ---------- hand-written cards, and the model only for new projects ----------
+import shutil
+_cards = tempfile.mkdtemp()
+tophub.CARDS = _cards
+json.dump({"id": "gh:hand/made", "what": "Written by hand.", "who": "Us", "verdict": "maybe", "reason": "Young.", "effort": "medium",
+           "run": ["python3 app.py"], "uses": ["coding", "nonsense"]}, open(os.path.join(_cards, "hand__made.json"), "w"))
+open(os.path.join(_cards, "broken.json"), "w").write("{not json")
+_t = tophub.iso(tophub.now())
+with tophub.lock:
+    for pid, days in (("gh:hand/made", 0), ("gh:fresh/one", 1), ("gh:old/one", 30), ("gh:asked/old", 30)):
+        tophub.upsert({**gh, "id": pid, "name": pid[3:], "stars": 9999}, tophub.iso(tophub.now() - timedelta(days=days)))
+        tophub.db().execute("UPDATE items SET first_seen=?, worded_at=NULL WHERE id=?", (tophub.iso(tophub.now() - timedelta(days=days)), pid))
+    tophub.db().execute("UPDATE items SET priority=1 WHERE id='gh:asked/old'")
+    tophub.db().commit()
+assert list(tophub.manual_cards()) == ["gh:hand/made"]  # the unreadable file is skipped, not fatal
+ids = [i["id"] for i in tophub.to_do(0, 500)[0]]
+assert "gh:fresh/one" in ids and "gh:asked/old" in ids  # new, or asked for by name
+assert "gh:old/one" not in ids and "gh:hand/made" not in ids  # old ones keep their quick card; hand-written never go to the model
+assert tophub.apply_manual_cards() == 1 and tophub.apply_manual_cards() == 0
+hm = tophub.item("gh:hand/made")
+assert hm["what"] == "Written by hand." and hm["verdict"] == "maybe" and hm["worded"] and hm["uses"] == ["coding"] and hm["run"] == ["python3 app.py"]
+with tophub.lock:  # a re-read rebuilds the card from what is stored; the next cycle puts the hand-written words back
+    tophub.db().execute("UPDATE items SET card=json_set(card, '$.what', 'changed') WHERE id='gh:hand/made'")
+    tophub.db().commit()
+assert tophub.apply_manual_cards() == 1 and tophub.item("gh:hand/made")["what"] == "Written by hand."
+shutil.rmtree(_cards)
+tophub.CARDS = os.path.join(os.path.dirname(os.path.abspath(tophub.__file__)), "cards")
+assert "gh:nasurm/scout" in tophub.manual_cards()  # the repo's own card is valid
 print("ok")

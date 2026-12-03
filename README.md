@@ -35,7 +35,13 @@ Every hour Nextfit gathers, without ever dropping anything:
 
 New projects get a **quick card** from their own metadata at once. Then, hottest first, Nextfit reads them (README and
 the files that say how they run) and Gemini writes the **full review**: at most **1,000 a day**, spread over the
-hours, so the shared Gemini key stays free for the owner's other projects. Reviews are redone after a week.
+hours, so the shared Gemini key stays free for the owner's other projects. To save that budget, the model only
+reviews projects first seen in the last 7 days (or asked for by name); older ones keep their quick card. Every project
+is re-read after a week (stars, health, commands) without the model, and a review is never rewritten.
+
+**Hand-written cards** (`cards/*.json`, one file a project: its `id` and the card's `what`, `who`, `business`,
+`technical`, `effort`, `verdict`, `reason`, `run`, `run_note`, `uses`) replace the model's review for that project and
+are put back every hour, exactly as written. `cards/nasurm__scout.json` is Nextfit's own.
 
 **Search** covers the whole catalog (SQLite full-text search). When it finds fewer than five, Nextfit asks GitHub and
 Hugging Face directly, adds what they return and reviews those first (a few lookups a minute per visitor).

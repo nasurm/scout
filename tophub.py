@@ -21,7 +21,7 @@ Standard library only. `python3 tophub.py serve` runs it (page at /, data under 
 Settings: TOPHUB_GITHUB_TOKEN (GitHub search 30 a minute instead of 10), GEMINI_API_KEY / GEMINI_MODEL, or the shared
 gateway TOPHUB_LLM_KEY / TOPHUB_LLM_URL / TOPHUB_LLM_MODEL, OLLAMA_URL; STATE_DIRECTORY for the database.
 """
-import base64, hashlib, hmac, html, json, math, os, re, secrets, sqlite3, struct, sys, threading, time, unicodedata, urllib.error, urllib.parse, urllib.request, zlib
+import base64, glob, hashlib, hmac, html, json, math, os, re, secrets, sqlite3, struct, sys, threading, time, unicodedata, urllib.error, urllib.parse, urllib.request, zlib
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -44,6 +44,8 @@ OLD_JSON = os.path.join(STATE, "scout.json")  # the shelf before the catalog: it
 BRAND = os.path.join(os.path.dirname(os.path.abspath(__file__)), "brand")  # the logo, icons and link preview
 TOUR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "tour")  # the first-visit tour on the landing page
 HERO3D = os.path.join(os.path.dirname(os.path.abspath(__file__)), "hero3d")  # the landing page's 3D map of where repos sit
+CARDS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "cards")  # hand-written cards (one JSON file a project): the model never words these
+AI_NEW_DAYS = 7  # the model writes full reviews only for projects first seen this recently, or asked for by name; older ones keep their quick card
 SITE = os.environ.get("TOPHUB_SITE", "https://nextfit.dev")
 EVERY = 3600
 WORDS_PER_DAY = int(os.environ.get("TOPHUB_WORDS_PER_DAY", "1000"))  # cards the model writes a day, at most
@@ -1678,12 +1680,57 @@ def count_words(n):
 
 # ---------- reading and wording, most important first ----------
 
+def manual_cards():
+    """The hand-written cards in cards/: {project id: card}. Each file holds one project's "id" and the card's fields
+    (what, who, business, technical, effort, verdict, reason, run, run_note, uses)."""
+    out = {}
+    for f in sorted(glob.glob(os.path.join(CARDS, "*.json"))):
+        try:
+            with open(f, encoding="utf-8") as fh:
+                c = json.load(fh)
+            if isinstance(c, dict) and c.get("id") and c.get("what") and c.get("verdict") in ("worth", "maybe", "not"):
+                out[c["id"]] = c
+            else:
+                print(f"tophub: hand-written card {os.path.basename(f)} skipped (needs id, what and a verdict)", flush=True)
+        except Exception as e:
+            print(f"tophub: hand-written card {os.path.basename(f)} unreadable ({type(e).__name__})", flush=True)
+    return out
+
+
+def apply_manual_cards():
+    """Puts each hand-written card on its project (once the catalog has it) and marks it reviewed, so the model never
+    words it. Run every cycle: a re-read rebuilds the card from what is stored, and this keeps it exactly as written."""
+    keys = ("what", "who", "business", "technical", "effort", "verdict", "reason", "run", "run_note", "ours", "uses")
+    n = 0
+    with lock:
+        for pid, c in manual_cards().items():
+            r = db().execute("SELECT * FROM items WHERE id=?", (pid,)).fetchone()
+            if not r:
+                continue
+            before = json.loads(r["card"] or "{}")
+            card = {**before, **{k: c[k] for k in keys if k in c}, "uses": [u for u in c.get("uses") or [] if u in USE][:3],
+                    "uses_ai": True, "manual": True}
+            if card == before and r["worded_at"]:
+                continue
+            db().execute("UPDATE items SET card=?, verdict=?, priority=0, worded_at=COALESCE(worded_at, ?) WHERE id=?",
+                         (json.dumps(card, ensure_ascii=False), card["verdict"], iso(now()), pid))
+            db().execute("UPDATE items SET uses=? WHERE id=?", (" ".join(uses_of(dict(r), card)), pid))
+            index(pid)
+            n += 1
+        db().commit()
+    return n
+
+
 def to_do(read_limit, words):
-    """What to read next. First the projects the model will word now (asked-for ones, then the hottest without a full
-    card); then, without words, the hottest unread or stale ones, so their quick cards get a command and real facts."""
+    """What to read next. First the projects the model will word now (asked-for ones, then the hottest new ones without
+    a full card; older ones keep their quick card, to save the model's budget); then, without words, the hottest unread
+    or stale ones, so their quick cards get a command and real facts."""
     stale = iso(now() - timedelta(days=7))
+    manual = list(manual_cards())
+    skip = f" AND id NOT IN ({','.join('?' * len(manual))})" if manual else ""
     first = [dict(r) for r in db().execute(
-        "SELECT * FROM items WHERE worded_at IS NULL ORDER BY priority DESC, score DESC LIMIT ?", (words,)).fetchall()] if words else []
+        f"SELECT * FROM items WHERE worded_at IS NULL AND (priority > 0 OR first_seen >= ?){skip} ORDER BY priority DESC, score DESC LIMIT ?",
+        (iso(now() - timedelta(days=AI_NEW_DAYS)), *manual, words)).fetchall()] if words else []
     have = {i["id"] for i in first}
     rest = [dict(r) for r in db().execute(
         "SELECT * FROM items WHERE (read_at IS NULL OR read_at < ?) ORDER BY priority DESC, score DESC LIMIT ?", (stale, read_limit + len(first))).fetchall()]
@@ -1757,9 +1804,11 @@ def cycle():
         errors.append(f"benchlm: {e}")
     read, worded = work(READS_PER_HOUR, words_per_hour())
     try:
-        classify_uses(llm_endpoint())  # the reviews written before use cases existed get theirs from the model
+        apply_manual_cards()  # after the re-read, so a hand-written card always reads exactly as written
     except Exception as e:
-        errors.append(f"uses: {e}")
+        errors.append(f"cards: {e}")
+    # classify_uses (the model's use cases for reviews written before use cases existed) is off: new reviews get theirs as
+    # they are written, and the old ones keep the use cases matched from their words, to save the model's budget.
     try:
         skill_upkeep()  # /skills: which are real skills, and the examples it plays for the best of them
     except Exception as e:
