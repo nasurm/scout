@@ -772,7 +772,7 @@ png = tophub.og_for(it)
 assert png[:8] == bytes.fromhex("89504e470d0a1a0a") and struct.unpack(">II", png[16:24]) == (1200, 630)
 assert tophub.og_for(it) is png  # drawn once, then kept
 assert "/og/gh:o/ai1.png?v=" in tophub.project_page(it) and tophub.og_url(it) in tophub.project_page(it)
-assert tophub.og_fit("name80", "x" * 200, 400).endswith("…") and tophub.og_width("name80", tophub.og_fit("name80", "x" * 200, 400)) <= 400
+assert tophub.og_fit("name112", "x" * 200, 400).endswith("…") and tophub.og_width("name112", tophub.og_fit("name112", "x" * 200, 400)) <= 400
 assert tophub.og_plain("Café “quoted” 日本", "reason") == 'Cafe "quoted"'
 
 # spotted early: counting starts once, and a Worth it project that grew shows up with its count then and now
@@ -835,4 +835,10 @@ sp = tophub.search_page("")
 assert "Nextfit is a directory" in sp and "noindex" in sp and "/search?q=" in sp
 assert "Nextfit is a directory" in tophub.llms_txt() and "directory" in tophub.MCP_INSTRUCTIONS
 assert "For AI assistants" in tophub.landing_seo("<html><head></head><body class=x><nav class=\"nav\" id=\"nav\" aria-label=\"Topics\"></nav></body></html>")
+print("ok")
+
+# LinkedIn opens its post box with a written post (the verdict, reason and link), and the card's title says the verdict
+pp = tophub.project_page(it)
+assert "linkedin.com/feed/?shareActive=true&amp;text=" in pp and "share-offsite" not in pp
+assert "Full%20review%20on%20Nextfit" in pp and f'og:title" content="{it["name"]}: ' in pp
 print("ok")

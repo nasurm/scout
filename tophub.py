@@ -2438,10 +2438,11 @@ def project_page(it):
     q = lambda x: urllib.parse.quote(x, safe="")
     page = f"{SITE}/p/{it['id']}"
     said = f"{it['name']}: {VERDICT_EN[it['verdict']]} on Nextfit. {it['reason']}"
+    post = f"{it['name']}: {VERDICT_EN[it['verdict']]}\n\n{it['reason']}\n\n{it['what']}\n\nFull review on Nextfit: {page}"  # LinkedIn's post box
     share = "".join(f'<a href="{e(h)}" target="_blank" rel="noopener noreferrer" title="{SHARE_ICONS[k][0]}" aria-label="{SHARE_ICONS[k][0]}" style="background:{SHARE_ICONS[k][1]}">'
                     f'<svg viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><path d="{SHARE_ICONS[k][2]}"/></svg></a>' for k, h in (
         ("x", f"https://x.com/intent/post?text={q(said)}&url={q(page)}"),
-        ("linkedin", f"https://www.linkedin.com/sharing/share-offsite/?url={q(page)}"),
+        ("linkedin", f"https://www.linkedin.com/feed/?shareActive=true&text={q(post)}"),
         ("whatsapp", f"https://wa.me/?text={q(said + ' ' + page)}"),
         ("reddit", f"https://www.reddit.com/submit?url={q(page)}&title={q(said)}")))
     lic = {"open": "free to use and change", "copyleft": "share your changes if you ship it", "none": "no licence stated", "other": "check its terms"}.get(it["licence_kind"], "")
@@ -2451,7 +2452,7 @@ def project_page(it):
         ("Setup", e(str(it["effort"]).capitalize())), ("Licence", e(it["licence"] or "None stated") + (f" · {lic}" if lic else ""))) if b)
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{e(title)}</title><meta name="description" content="{e(desc[:300])}"><link rel="canonical" href="{SITE}/p/{e(it['id'])}">
-<meta property="og:title" content="{e(title)}"><meta property="og:description" content="{e(desc[:300])}">
+<meta property="og:title" content="{e(f"{it['name']}: {VERDICT_EN[it['verdict']]}. {it['reason']}")}"><meta property="og:description" content="{e(desc[:300])}">
 {brand_tags(f"{SITE}/p/{e(it['id'])}", "article", og_url(it), f"{it['name']}: {VERDICT_EN[it['verdict']]} on Nextfit. {it['reason']}")}
 <style>body{{font:15px/1.65 Manrope,system-ui,sans-serif;max-width:760px;margin:0 auto;padding:28px 18px 48px;color:#C3CAD6;background:#0F141D}}
 h1,h2,b,dd{{color:#F5F7FA}}h1{{font-size:30px;line-height:1.15;letter-spacing:-.03em;margin:18px 0 8px}}h2{{font-size:16px;margin:28px 0 6px}}
@@ -2519,7 +2520,7 @@ def ld_project(it):
 
 # ---------- share images: each project's own link preview, drawn with the standard library ----------
 # brand/og-kit.bin holds Manrope's letters as alpha masks, the logo and the verdict pills (tools/build_og_kit.py makes it).
-# A card is 1200x630: the verdict's colour along the top, the name, the verdict, the reason in two lines and the facts.
+# A card is 1200x630: the verdict's colour along the top, the name, the verdict and its stars, the reason in two lines.
 
 OG_W, OG_H, OG_M = 1200, 630, 80
 _og_kit, _og_cache, _og_lock = {}, {}, threading.Lock()
@@ -2638,36 +2639,34 @@ def og_count(n):
 
 
 def og_image(it):
-    """A project's share card as PNG bytes."""
+    """A project's share card as PNG bytes. Few words in big letters, so it still reads as a small thumbnail."""
     c, width = OgCanvas(), OG_W - 2 * OG_M
+    kit = og_kit()["styles"]
     v = it["verdict"] if it.get("verdict") in VERDICT_EN else "maybe"
-    c.rect(0, 0, OG_W, 10, og_hex(VERDICT_COLOUR[v]))
-    lw, lh = c.image("logo", OG_M, 58)
+    c.rect(0, 0, OG_W, 12, og_hex(VERDICT_COLOUR[v]))
+    c.image("logo", OG_M, 46)
     site = og_plain(urllib.parse.urlparse(SITE).hostname or "nextfit.dev", "meta")
-    c.text("meta", site, OG_W - OG_M - int(og_width("meta", site)), 64, og_hex("#8C96A8"))
+    c.text("meta", site, OG_W - OG_M - int(og_width("meta", site)), 52, og_hex("#8C96A8"))
     owner, _, repo = str(it["name"]).rpartition("/")
     if owner:
-        c.text("owner", og_fit("owner", og_plain(owner + " /", "owner"), width), OG_M, 150, og_hex("#8C96A8"))
-    repo = og_plain(repo, "name80") or og_plain(it["name"], "name80") or "Project"
-    style = next((s for s in ("name80", "name64", "name52") if og_width(s, repo) <= width), "name52")
-    c.text(style, og_fit(style, repo, width), OG_M, 190, og_hex("#F5F7FA"))
-    c.image("pill_" + v, OG_M, 318)
-    top = 408
-    for line in og_wrap("reason", og_plain(it.get("reason") or it.get("what") or "", "reason"), width):
-        top += c.text("reason", line, OG_M, top, og_hex("#C3CAD6"))
-    facts = []
+        c.text("owner", og_fit("owner", og_plain(owner + " /", "owner"), width), OG_M, 122, og_hex("#8C96A8"))
+    repo = og_plain(repo, "name112") or og_plain(it["name"], "name112") or "Project"
+    style = next((s for s in ("name112", "name92", "name76") if og_width(s, repo) <= width), "name76")
+    c.text(style, og_fit(style, repo, width), OG_M, 286 - kit[style]["ascent"], og_hex("#F5F7FA"))  # same baseline at every size
+    pw, ph = c.image("pill_" + v, OG_M, 320)
     if it.get("source") == "github" and it.get("stars"):
-        facts.append(f"{og_count(it['stars'])} stars")
+        stat = f"{og_count(it['stars'])} stars on GitHub"
     elif it.get("downloads"):
-        facts.append(f"{og_count(it['downloads'])} downloads")
+        stat = f"{og_count(it['downloads'])} downloads"
     elif it.get("stars"):
-        facts.append(f"{og_count(it['stars'])} likes")
-    if it.get("licence"):
-        facts.append(str(it["licence"]))
-    if it.get("effort"):
-        facts.append(f"Setup {it['effort']}")
-    facts.append("GitHub" if it.get("source") == "github" else "Hugging Face")
-    c.text("meta", og_fit("meta", og_plain(" · ".join(facts), "meta"), width), OG_M, 560, og_hex("#8C96A8"))
+        stat = f"{og_count(it['stars'])} likes on Hugging Face"
+    else:
+        stat = "on GitHub" if it.get("source") == "github" else "on Hugging Face"
+    sx = OG_M + pw + 28
+    c.text("stat", og_fit("stat", og_plain(stat, "stat"), OG_W - OG_M - sx), sx, 320 + (ph - kit["stat"]["ascent"] - kit["stat"]["descent"]) // 2, og_hex("#C3CAD6"))
+    top = 440
+    for line in og_wrap("reason", og_plain(it.get("reason") or it.get("what") or "", "reason"), width):
+        top += c.text("reason", line, OG_M, top, og_hex("#F5F7FA"))
     return c.png()
 
 
@@ -2683,7 +2682,7 @@ def og_for(it):
 
 
 def og_url(it):
-    return f"{SITE}/og/{urllib.parse.quote(it['id'], safe=':/')}.png?v={it.get('verdict') or ''}{(it.get('reviewed_at') or '')[:10]}"
+    return f"{SITE}/og/{urllib.parse.quote(it['id'], safe=':/')}.png?v={it.get('verdict') or ''}{(it.get('reviewed_at') or '')[:10]}b"
 
 
 # ---------- spotted early: the finds that kept growing after Nextfit first saw them ----------

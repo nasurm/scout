@@ -11,8 +11,10 @@ BRAND = os.path.join(HERE, "..", "brand")
 BG = (15, 20, 29)          # #0F141D, the site's background
 INK = (15, 20, 29)         # the pill's words
 VERDICTS = {"worth": ("Worth it", (63, 207, 142)), "maybe": ("Maybe", (242, 181, 68)), "not": ("Not worth it", (242, 109, 109))}
-# style: (weight, size). The name shrinks through three sizes before it is cut.
-STYLES = {"name80": (800, 80), "name64": (800, 64), "name52": (800, 52), "owner": (500, 34), "reason": (600, 36), "meta": (500, 28)}
+# style: (weight, size). Big enough to read when LinkedIn and others show the card as a small thumbnail.
+# The name shrinks through three sizes before it is cut.
+STYLES = {"name112": (800, 112), "name92": (800, 92), "name76": (800, 76), "owner": (600, 40), "reason": (600, 46),
+          "stat": (700, 40), "meta": (600, 30)}
 CHARS = [chr(c) for c in range(32, 127)] + list("·…–—’‘“”•×é")
 
 
@@ -52,9 +54,9 @@ def rgb(im, blob):
 
 
 def pill(path, word, colour, scale=4):
-    f = font(path, 800, 34 * scale)
+    f = font(path, 800, 46 * scale)
     tw = f.getlength(word)
-    h, pad = 64 * scale, 30 * scale
+    h, pad = 84 * scale, 36 * scale
     w = int(tw + 2 * pad)
     im = Image.new("RGB", (w, h), BG)
     d = ImageDraw.Draw(im)
