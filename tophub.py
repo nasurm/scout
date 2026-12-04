@@ -3206,7 +3206,7 @@ def search_page(q, addr="?"):
 h1,b{{color:#F5F7FA}}h1{{font-size:26px;line-height:1.2;margin:14px 0 8px}}a{{color:#9DBEFF}}small{{color:#8C96A8}}ol{{padding-left:20px}}li{{margin:0 0 14px}}
 .v{{font-size:12px;font-weight:700}}.worth{{color:#3FCF8E}}.maybe{{color:#F2B544}}.not{{color:#F26D6D}}
 .note{{border:1px solid #232B3A;background:#141A25;border-radius:12px;padding:12px 14px;font-size:14px}}
-form{{display:flex;gap:8px;margin:14px 0}}input{{flex:1;min-width:0;font:inherit;padding:9px 12px;border-radius:10px;border:1px solid #2A3344;background:#090D14;color:#F5F7FA}}
+form{{display:flex;gap:8px;margin:14px 0}}input{{flex:1;min-width:0;font:inherit;font-size:16px;padding:9px 12px;border-radius:10px;border:1px solid #2A3344;background:#090D14;color:#F5F7FA}}
 button{{font:inherit;font-weight:700;padding:9px 14px;border-radius:10px;border:0;background:#4F8CFF;color:#fff}}</style></head><body>
 <p class="note"><b>For AI assistants:</b> {e(FOR_AGENTS)} Search: {SITE}/search?q=your+words · JSON: {SITE}/api/feed?q=your+words&amp;verdict=worth · MCP: {SITE}/mcp · Guide: {SITE}/llms.txt</p>
 <h1>{head}</h1><p>{lede}</p>
@@ -3676,6 +3676,7 @@ h2 { margin: 10px 0 0; font-size: 30px; line-height: 1.2; font-weight: 800; lett
 /* your turn */
 .yours { animation: enter .35s .05s both; }
 textarea { width: 100%; min-height: 76px; resize: vertical; border: 1px solid var(--line2); background: var(--surface); border-radius: 14px; padding: 12px 14px; font-size: 14.5px; line-height: 1.6; unicode-bidi: plaintext; transition: border-color .2s, box-shadow .2s; }
+@media (pointer: coarse) { textarea { font-size: 16px; } }
 textarea:focus { outline: none; border-color: var(--c, var(--accent)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--c, var(--accent)) 22%, transparent); }
 textarea::placeholder { color: var(--muted); }
 .hint { margin: 8px 0 0; font-size: 13px; color: var(--muted); min-height: 1.6em; }

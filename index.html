@@ -608,6 +608,8 @@ body:has(.nt-card) .labfab { display: none; }
   .has3d:not(.viewing):not(.narrowed) .list-wrap { flex: none; height: calc(100dvh - 86px); }
 }
 @media print { .side, .topbar, .filters, .feat-wrap, .p-bar, .vbar { display: none !important; } .app { display: block; height: auto; } .list { overflow: visible; } }
+/* iPhones zoom the whole page in when you tap a field whose text is under 16px, and stay zoomed. */
+@media (pointer: coarse) { input, select, textarea { font-size: 16px !important; } }
 </style>
 <!-- GSAP 3.15.1 (free "no charge" licence) for small transitions, Lenis 1.3.27 (MIT) for smooth wheel scrolling.
      Both optional: the page works the same if they fail to load, and neither runs for reduced motion. -->
