@@ -152,8 +152,9 @@ agents and paid APIs. Each step shows a costly ask and a lean one with rough tok
 check that estimates tokens and points out what to trim.
 
 Both run in the browser: no AI is called and nothing typed is sent anywhere. A Prompts | Tokens switch links them.
-On the homepage a round button in the bottom corner opens both; it moves up while the first-visit tour pill is
-showing, and "Hide this button" removes it for good.
+On the homepage two small blue index tabs, Prompts and Tokens, stick out from the top corner (right in English, left
+in Arabic). Tapping one slides its page out with the tab attached; swiping the page sideways (or the arrow keys) turns
+to the other lab, and "Hide these tabs" removes them for good.
 
 ## Locally
 
