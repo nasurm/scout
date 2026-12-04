@@ -617,7 +617,7 @@ assert "Top 10 skills for Claude" in page and "--worth:" in page and "og-skills.
 assert tophub.ads_txt().startswith("google.com, pub-")
 # /prompts: the Prompt lab renders in both languages, calls no AI, and is in the sitemap
 lab = tophub.lab_page()
-assert "--worth:" in lab and "%%" not in lab and "gets it the first time" in lab and "الذكاء الاصطناعي" in lab and "/api/" not in lab
+assert "--worth:" in lab and "%%" not in lab and "understand you the first time" in lab and "الذكاء الاصطناعي" in lab and "/api/" not in lab
 assert 'data-lab="prompts" aria-current="page"' in lab and "<title>Prompt lab" in lab
 # /tokens: the Token lab, same shell, also no AI calls, also in the sitemap
 tl = tophub.token_lab_page()

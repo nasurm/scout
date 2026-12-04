@@ -3539,7 +3539,7 @@ def _site_tokens():
 LABS = {
     "prompts": ("Prompt lab", "Learn to ask AI for what you want: the five parts of a clear request, side-by-side examples, and a "
                 "live check for your own prompt. Free, in English and Arabic."),
-    "tokens": ("Token lab", "Spend fewer tokens for the same answer: five habits for chat apps, coding agents and paid APIs, "
+    "tokens": ("Token lab", "Same results, fewer tokens: five habits for chat apps, coding agents and paid APIs, "
                "and a rough token count for anything you paste. Free, in English and Arabic."),
 }
 
@@ -3636,6 +3636,8 @@ h1 em { font-style: normal; color: var(--accent); }
 h2 { margin: 10px 0 0; font-size: 30px; line-height: 1.2; font-weight: 800; letter-spacing: -.03em; outline: none; }
 :root[lang="ar"] h2 { letter-spacing: 0; line-height: 1.4; }
 .lede { margin: 6px 0 0; color: var(--ink2); font-size: 15.5px; max-width: 58ch; }
+.win { margin: 8px 0 0; color: var(--ink); font-size: 16px; font-weight: 750; }
+.world .waste { margin-top: 4px; color: var(--ink2); } .world .waste b { font-size: inherit; color: var(--not); }
 .tag { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 800; color: var(--c); text-transform: uppercase; letter-spacing: .08em; }
 .tag::before { content: ""; width: 10px; height: 10px; border-radius: 3px; background: var(--c); }
 :root[lang="ar"] .tag { letter-spacing: 0; text-transform: none; font-size: 13px; }
@@ -3826,11 +3828,11 @@ LAB_COMMON_JS = r"""
 PROMPT_LAB_JS = r"""
   var T = {
     en: {
-      kick: "2 min · free", h1: "Ask AI so it <em>gets it the first time</em>",
-      lede: "Most bad answers come from a one-line ask. Build a better one in about two minutes.",
+      kick: "2 min · free", h1: "Make AI <em>understand you the first time</em>", win: "Better answers. Less back and forth.",
+      lede: "Most bad answers start with a one-line ask. Fix yours in about two minutes.",
       pick: "What are you working on?", start: "Start", skip: "Just let me write", resume: "Pick up where I left off",
-      w_founder: "Founder", w_founder_d: "A launch email", w_dev: "Developer", w_dev_d: "A bug that won't go away",
-      w_vibe: "Vibecoder", w_vibe_d: "My first website", w_life: "Everyday", w_life_d: "A weekend trip",
+      w_founder: "Founder", w_founder_d: "Launching our new app", w_dev: "Developer", w_dev_d: "A bug that won't go away",
+      w_vibe: "Vibecoder", w_vibe_d: "My first website", w_student: "Student", w_student_d: "Studying for a final",
       step: "{n}/5", spot: "Which one would you send?", right: "Right.", wrong: "The other one gets the better answer.",
       yours: "Now write yours", use: "Use the example", finish: "See my prompt",
       ok: "{part} ✓", keys: "Ctrl + Enter for the next step",
@@ -3856,10 +3858,11 @@ PROMPT_LAB_JS = r"""
     },
     ar: {
       kick: "دقيقتان · مجانًا", h1: "اسأل الذكاء الاصطناعي <em>يفهمك من أول مرة</em>",
-      lede: "أغلب الإجابات الضعيفة سببها طلب من سطر واحد. ابنِ طلبًا أفضل في دقيقتين تقريبًا.",
+      win: "إجابات أفضل، وأخذ وعطا أقل.",
+      lede: "أغلب الإجابات الضعيفة تبدأ بطلب من سطر واحد. صلّح طلبك في دقيقتين تقريبًا.",
       pick: "على إيش تشتغل؟", start: "ابدأ", skip: "خلّني أكتب على طول", resume: "أكمل من حيث وقفت",
-      w_founder: "رائد أعمال", w_founder_d: "إيميل إطلاق", w_dev: "مطوّر", w_dev_d: "خطأ ما يبي ينحل",
-      w_vibe: "مبرمج بالذكاء", w_vibe_d: "أول موقع لي", w_life: "حياة يومية", w_life_d: "رحلة نهاية أسبوع",
+      w_founder: "رائد أعمال", w_founder_d: "إطلاق تطبيقنا الجديد", w_dev: "مطوّر", w_dev_d: "خطأ ما يبي ينحل",
+      w_vibe: "مبرمج بالذكاء", w_vibe_d: "أول موقع لي", w_student: "طالب", w_student_d: "مذاكرة للاختبار النهائي",
       step: "{n}/5", spot: "أيهم بترسل؟", right: "صح.", wrong: "الثاني يجيب إجابة أفضل.",
       yours: "الحين اكتب طلبك", use: "استخدم المثال", finish: "شوف طلبي",
       ok: "{part} ✓", keys: "Ctrl + Enter للخطوة التالية",
@@ -3905,12 +3908,12 @@ PROMPT_LAB_JS = r"""
         "only html and css in one file. it must work on phones, in arabic and english",
         "send the whole file, then 3 steps to get it online for free",
         "menu items written like \"Spanish latte - 14 SAR\""] },
-      life: { weak: "help me plan a trip", p: [
-        "can you plan a 3 day trip to alula for me and my wife",
-        "it's our first time there. we're into history and short hikes, not really nightlife",
-        "budget is around 4000 SAR not counting flights, and we don't want to drive after dark",
-        "put it in a table, one row per day with morning / afternoon / evening",
-        "like \"day 1 morning: hegra tour (book ahead)\""] }
+      student: { weak: "help me study", p: [
+        "can you make me a study plan for my biology final",
+        "I'm a first year student at king saud uni. the exam covers 6 chapters and I'm weakest on genetics",
+        "I only have 5 days, about 3 hours a day, and don't give me long readings",
+        "put it in a table, one row per day, then 10 practice questions at the end",
+        "questions like \"what's the difference between a gene and an allele?\""] }
     },
     ar: {
       founder: { weak: "اكتب لي إيميل تسويقي", p: [
@@ -3931,12 +3934,12 @@ PROMPT_LAB_JS = r"""
         "HTML و CSS فقط في ملف واحد، ولازم يشتغل على الجوال بالعربي والإنجليزي",
         "أرسل الملف كامل، وبعدين 3 خطوات أنشره فيها مجانًا",
         "المنيو مكتوب مثل: «سبانش لاتيه - 14 ريال»"] },
-      life: { weak: "ساعدني أخطط لرحلة", p: [
-        "خطط لنا رحلة 3 أيام للعلا، أنا وزوجتي",
-        "إحنا أول مرة نروح، نحب التاريخ والمشي الخفيف، والسهر مو لنا",
-        "الميزانية حول 4,000 ريال بدون الطيران، وما نبي نسوق بعد المغرب",
-        "حطها في جدول، كل يوم صف فيه صباح وعصر ومساء",
-        "مثل: «اليوم 1 الصبح: جولة الحِجر (احجز قبل)»"] }
+      student: { weak: "ساعدني أذاكر", p: [
+        "ممكن تسوي لي خطة مذاكرة لاختبار الأحياء النهائي",
+        "أنا طالب سنة أولى في جامعة الملك سعود، الاختبار 6 فصول وأضعف شي عندي الوراثة",
+        "عندي 5 أيام بس، حوالي 3 ساعات في اليوم، وبدون قراءات طويلة",
+        "حطها في جدول، كل يوم صف، وبعدها 10 أسئلة تدريب",
+        "أسئلة مثل: «وش الفرق بين الجين والأليل؟»"] }
     }
   };
   // what each part looks like in a prompt: a light check in the browser, in English and Arabic
@@ -3988,8 +3991,8 @@ PROMPT_LAB_JS = r"""
 
   function intro() {
     var mid = n() && n() < 5, first = PARTS.findIndex(function (p) { return !filled(p); }) + 1;
-    return '<div class="enter"><span class="kick">' + esc(t("kick")) + "</span><h1>" + t("h1") + '</h1><p class="lede">' + esc(t("lede")) + "</p>" +
-      '<p class="lbl">' + esc(t("pick")) + '</p><div class="worlds" role="group" aria-label="' + esc(t("pick")) + '">' + ["founder", "dev", "vibe", "life"].map(function (w) {
+    return '<div class="enter"><span class="kick">' + esc(t("kick")) + "</span><h1>" + t("h1") + '</h1><p class="win">' + esc(t("win")) + '</p><p class="lede">' + esc(t("lede")) + "</p>" +
+      '<p class="lbl">' + esc(t("pick")) + '</p><div class="worlds" role="group" aria-label="' + esc(t("pick")) + '">' + ["founder", "dev", "vibe", "student"].map(function (w) {
         return '<button type="button" class="world" data-w="' + w + '" aria-pressed="' + (S.w === w) + '"><b>' + esc(t("w_" + w)) + "</b><small>" + esc(t("w_" + w + "_d")) + "</small></button>";
       }).join("") + "</div>" +
       '<div class="row"><button type="button" class="btn pri" data-go="' + (mid ? first : 1) + '">' + esc(mid ? t("resume") : t("start")) + ARR + "</button>" +
@@ -4082,16 +4085,22 @@ PROMPT_LAB_JS = r"""
 TOKEN_LAB_JS = r"""
   var T = {
     en: {
-      kick: "2 min · free", h1: "Spend fewer tokens <em>for the same answer</em>",
-      lede: "Five habits that cut what a chat, a coding agent or an API bill costs you. Pick the one closest to how you use AI.",
+      kick: "2 min · free", h1: "Same results. <em>Fewer tokens.</em>", win: "Chat limits that last longer. API bills that shrink.",
+      lede: "Five habits, about two minutes. Pick the one closest to how you use AI.",
       pick: "How do you use AI?", skip: "Just check a prompt",
       w_chat: "I chat with it", w_chat_d: "ChatGPT, Claude or Gemini apps",
       w_code: "I code with an agent", w_code_d: "Claude Code, Cursor, Copilot",
-      w_api: "I pay for an API", w_api_d: "My app calls a model",
-      step: "{n}/5", spot: "Which one costs less?", right: "Right.", wrong: "It's the other one.",
+      w_api: "I pay for an API", w_api_d: "My app calls a model", waste: "Wasted on:",
+      w_chat_x: "whole files pasted in, one endless chat, screenshots",
+      w_code_x: "the agent opening every file, old sessions, long rule files",
+      w_api_x: "too many chunks, long answers, history sent again",
+      step: "{n}/5", spot: "Which one uses fewer tokens?", right: "Right.", wrong: "It's the other one.",
       saved: "{p}% fewer tokens", tk: "~{n} tokens", tk_b: "billed as ~{n} tokens", finish: "See my habits",
       side_h: "Tokens per ask", side_avg: "fewer tokens on average", side_empty: "Your picks show up here.",
       done_h: "Your five habits", done_p: "On these asks the lean version used about {p}% fewer tokens. You spotted it {n} times out of 5.",
+      done_chat: "On a ChatGPT, Claude or Gemini plan, that means hitting your usage limit later.",
+      done_code: "On a Claude Code or Cursor plan your limits last longer; on API pricing it's the same cut on the bill.",
+      done_api: "On API pricing, that's roughly the same cut on your bill.",
       extra: "For any of these: small jobs like a quick rewrite or a yes/no label rarely need the biggest model, and the smaller ones cost a fraction per token.",
       copy_list: "Copy the list", to_prompts: "Next: write clearer prompts", again: "Try another",
       chk_h: "Check a prompt", chk_p: "Paste something you're about to send. You'll get a rough token count and what you could trim.",
@@ -4107,16 +4116,22 @@ TOKEN_LAB_JS = r"""
       live_step: "Step {n} of 5", live_done: "Your five habits."
     },
     ar: {
-      kick: "دقيقتان · مجانًا", h1: "توكنز أقل <em>لنفس الإجابة</em>",
-      lede: "خمس عادات تخفف اللي تصرفه في المحادثة أو مع وكيل البرمجة أو في فاتورة الـ API. اختر الأقرب لطريقتك.",
+      kick: "دقيقتان · مجانًا", h1: "نفس النتيجة، <em>بتوكنز أقل</em>", win: "حدود المحادثة تطول، وفاتورة الـ API تنزل.",
+      lede: "خمس عادات في دقيقتين تقريبًا. اختر الأقرب لطريقتك.",
       pick: "كيف تستخدم الذكاء الاصطناعي؟", skip: "بس افحص طلب",
       w_chat: "أسولف معه", w_chat_d: "تطبيقات ChatGPT أو Claude أو Gemini",
       w_code: "أبرمج مع وكيل", w_code_d: "Claude Code أو Cursor أو Copilot",
-      w_api: "أدفع على API", w_api_d: "تطبيقي يكلّم نموذج",
-      step: "{n}/5", spot: "أيهم أرخص؟", right: "صح.", wrong: "الثاني هو الأرخص.",
+      w_api: "أدفع على API", w_api_d: "تطبيقي يكلّم نموذج", waste: "تروح على:",
+      w_chat_x: "ملفات كاملة، محادثة ما تخلص، صور شاشة",
+      w_code_x: "وكيل يفتح كل ملف، جلسات قديمة، ملف قواعد طويل",
+      w_api_x: "مقاطع كثيرة، ردود طويلة، سجل ينعاد كامل",
+      step: "{n}/5", spot: "أيهم ياخذ توكنز أقل؟", right: "صح.", wrong: "الثاني ياخذ أقل.",
       saved: "توكنز أقل بـ {p}%", tk: "~{n} توكن", tk_b: "يُحسب كـ ~{n} توكن", finish: "شوف عاداتي",
       side_h: "التوكنز لكل طلب", side_avg: "أقل في المتوسط", side_empty: "اختياراتك تطلع هنا.",
       done_h: "عاداتك الخمس", done_p: "في هذي الطلبات النسخة المختصرة استهلكت توكنز أقل بحوالي {p}%. عرفتها {n} من 5.",
+      done_chat: "في اشتراك ChatGPT أو Claude أو Gemini، هذا يعني توصل لحدّك متأخر.",
+      done_code: "في اشتراك Claude Code أو Cursor حدودك تطول، وبتسعير الـ API نفس النسبة تنقص من الفاتورة.",
+      done_api: "بتسعير الـ API، هذي تقريبًا نفس النسبة تنقص من فاتورتك.",
       extra: "ولكل الحالات: المهام الصغيرة مثل إعادة صياغة سريعة أو تصنيف نعم/لا نادرًا تحتاج أكبر نموذج، والنماذج الأصغر سعر التوكن فيها جزء بسيط.",
       copy_list: "انسخ القائمة", to_prompts: "التالي: اكتب طلبات أوضح", again: "جرّب غيره",
       chk_h: "افحص طلب", chk_p: "الصق شي ناوي ترسله، وتطلع لك تقدير للتوكنز ووش تقدر تشيل.",
@@ -4137,11 +4152,11 @@ TOKEN_LAB_JS = r"""
   var W = {
     en: {
       chat: [
-        { t: "Paste only the part you're asking about", l: "Everything you paste gets read, and it stays in the chat, so you pay for it again with every follow-up.",
+        { t: "Paste only the part you're asking about", l: "Everything you paste gets read, and it stays in the chat, so it counts again with every follow-up.",
           a: "[pastes the whole 40-page lease]\nwhat's the notice period if I want to move out early?", ta: 20000,
           b: "[pastes only section 12, Ending the lease]\nwhat's the notice period if I want to move out early?", tb: 700,
           y: "Same answer. The other 39 pages had nothing to do with the question." },
-        { t: "Say how long the answer should be", l: "What the AI writes back costs more than what you send. Paid APIs usually charge several times more per output token.",
+        { t: "Say how long the answer should be", l: "What the AI writes back is the costly part. Paid APIs charge several times more for it, and in a chat app long answers use up your limit faster.",
           a: "explain intermittent fasting", ta: 1400,
           b: "explain intermittent fasting in 5 bullets, I just want the basics", tb: 220,
           y: "Without a length it tends to write a whole article, with history and a meal plan you didn't ask for." },
@@ -4205,11 +4220,11 @@ TOKEN_LAB_JS = r"""
     },
     ar: {
       chat: [
-        { t: "الصق الجزء اللي تسأل عنه بس", l: "كل شي تلصقه ينقرأ، ويبقى في المحادثة، فتدفع حقه مرة ثانية مع كل سؤال بعده.",
+        { t: "الصق الجزء اللي تسأل عنه بس", l: "كل شي تلصقه ينقرأ، ويبقى في المحادثة، فينحسب عليك مرة ثانية مع كل سؤال بعده.",
           a: "[يلصق عقد الإيجار كامل، 40 صفحة]\nكم مدة الإشعار إذا بطلع من الشقة بدري؟", ta: 20000,
           b: "[يلصق البند 12 بس، إنهاء العقد]\nكم مدة الإشعار إذا بطلع من الشقة بدري؟", tb: 700,
           y: "نفس الإجابة. الـ 39 صفحة الباقية ما لها دخل بالسؤال." },
-        { t: "حدد طول الإجابة", l: "اللي يكتبه لك أغلى من اللي ترسله. الـ API المدفوعة غالبًا تحسب توكن الرد بأضعاف توكن السؤال.",
+        { t: "حدد طول الإجابة", l: "اللي يكتبه لك هو الجزء الغالي. الـ API المدفوعة تحسبه بأضعاف السؤال، وفي تطبيق المحادثة الردود الطويلة تخلّص حدّك أسرع.",
           a: "اشرح لي الصيام المتقطع", ta: 1400,
           b: "اشرح لي الصيام المتقطع في 5 نقاط، أبي الأساسيات بس", tb: 220,
           y: "بدون طول محدد يكتب لك مقال كامل، فيه تاريخ وجدول وجبات ما طلبته." },
@@ -4306,9 +4321,9 @@ TOKEN_LAB_JS = r"""
       }).join("") + "</ul></div>";
   }
   function intro() {
-    return '<div class="enter"><span class="kick">' + esc(t("kick")) + "</span><h1>" + t("h1") + '</h1><p class="lede">' + esc(t("lede")) + "</p>" +
+    return '<div class="enter"><span class="kick">' + esc(t("kick")) + "</span><h1>" + t("h1") + '</h1><p class="win">' + esc(t("win")) + '</p><p class="lede">' + esc(t("lede")) + "</p>" +
       '<p class="lbl">' + esc(t("pick")) + '</p><div class="worlds" role="group" aria-label="' + esc(t("pick")) + '">' + ["chat", "code", "api"].map(function (w) {
-        return '<button type="button" class="world" data-w="' + w + '"><b>' + esc(t("w_" + w)) + "</b><small>" + esc(t("w_" + w + "_d")) + "</small></button>";
+        return '<button type="button" class="world" data-w="' + w + '"><b>' + esc(t("w_" + w)) + "</b><small>" + esc(t("w_" + w + "_d")) + '</small><small class="waste"><b>' + esc(t("waste")) + "</b> " + esc(t("w_" + w + "_x")) + "</small></button>";
       }).join("") + "</div>" +
       '<div class="row"><button type="button" class="link" data-go="6">' + esc(t("skip")) + "</button></div></div>";
   }
@@ -4331,7 +4346,7 @@ TOKEN_LAB_JS = r"""
   function done() {
     var hh = hs(), k = Object.keys(S.p).length;
     return '<div class="enter">' + (k ? '<span class="badge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>' +
-        '<h2 tabindex="-1" id="st-h">' + esc(t("done_h")) + '</h2><p class="lede">' + esc(t("done_p", { p: avg(), n: right() })) + "</p>" +
+        '<h2 tabindex="-1" id="st-h">' + esc(t("done_h")) + '</h2><p class="lede">' + esc(t("done_p", { p: avg(), n: right() })) + " " + esc(t("done_" + S.w)) + "</p>" +
         '<ol class="habits">' + hh.map(function (h, i) { return "<li " + cssc(i) + "><span>" + esc(h.t) + "</span></li>"; }).join("") + "</ol>" +
         '<p class="empty-note" style="margin-top:12px">' + esc(t("extra")) + "</p>" +
         '<div class="row"><button type="button" class="btn pri" data-copy>' + esc(t("copy_list")) + '</button><a class="btn" href="/prompts">' + esc(t("to_prompts")) + ARR + "</a></div>" +
