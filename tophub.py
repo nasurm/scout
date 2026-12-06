@@ -51,6 +51,8 @@ EVERY = 3600
 WORDS_PER_DAY = int(os.environ.get("TOPHUB_WORDS_PER_DAY", "1000"))  # cards the model writes a day, at most
 WORDS_PER_HOUR = max(1, -(-WORDS_PER_DAY // 22))                    # spread over the day, a little ahead
 READS_PER_HOUR = 160
+QWEN_WORDS_PER_HOUR = 200  # while the hub's own Qwen runs on Kaggle (free GPU time): this many cards an hour, oldest first
+QWEN_FRESH_DAYS = 14       # ... rewriting cards older than this, outside the daily limit (that budget is for paid models)
 UA = "tophub"  # a plain name: nothing about the owner leaves the server
 
 # The thirteen topics: id, colour, name, Arabic name (for the office), lane, a verb, one line about it, and the GitHub
@@ -1170,12 +1172,32 @@ def admin_endpoint():
     return (kind, None, key, model, "admin")
 
 
+_qwen = {"t": 0.0, "on": False}
+
+
+def qwen_live():
+    """True while the AI hub's own Qwen is serving from Kaggle: its /v1/models then lists "qwen" owned by "kaggle".
+    Asked at most every 10 minutes; any error means no."""
+    key = os.environ.get("TOPHUB_LLM_KEY", "")
+    if not key or time.time() - _qwen["t"] < 600:
+        return _qwen["on"] and bool(key)
+    _qwen["t"] = time.time()
+    try:
+        url = (os.environ.get("TOPHUB_LLM_URL") or "http://127.0.0.1:8087/v1").rstrip("/") + "/models"
+        first = (get_json(url, headers={"Authorization": "Bearer " + key}, timeout=10).get("data") or [{}])[0]
+        _qwen["on"] = first.get("id") == "qwen" and first.get("owned_by") == "kaggle"
+    except Exception:
+        _qwen["on"] = False
+    return _qwen["on"]
+
+
 def server_endpoint():
     """("openai", url, key, model) | ("gemini", None, key, model) | ("ollama", url, None, model) | None."""
     key = os.environ.get("TOPHUB_LLM_KEY", "")
     if key:  # the gateway only counts with its key: without one it would just refuse
         url = os.environ.get("TOPHUB_LLM_URL") or "http://127.0.0.1:8087/v1"
-        return ("openai", url.rstrip("/"), key, os.environ.get("TOPHUB_LLM_MODEL", "gpt-oss-120b"))
+        model = "qwen" if qwen_live() else os.environ.get("TOPHUB_LLM_MODEL", "gpt-oss-120b")  # our own Qwen while it runs
+        return ("openai", url.rstrip("/"), key, model)
     if os.environ.get("GEMINI_API_KEY"):
         return ("gemini", None, os.environ["GEMINI_API_KEY"], os.environ.get("GEMINI_MODEL", "gemini-flash-lite-latest"))
     base = os.environ.get("OLLAMA_URL", "http://127.0.0.1:11434").rstrip("/")
@@ -1788,7 +1810,7 @@ def apply_manual_cards():
     return n
 
 
-def to_do(read_limit, words):
+def to_do(read_limit, words, refresh=False):
     """What to read next. First the projects the model will word now (asked-for ones, then the hottest new ones without
     a full card; older ones keep their quick card, to save the model's budget); then, without words, the hottest unread
     or stale ones, so their quick cards get a command and real facts."""
@@ -1798,6 +1820,11 @@ def to_do(read_limit, words):
     first = [dict(r) for r in db().execute(
         f"SELECT * FROM items WHERE worded_at IS NULL AND (priority > 0 OR first_seen >= ?){skip} ORDER BY priority DESC, score DESC LIMIT ?",
         (iso(now() - timedelta(days=AI_NEW_DAYS)), *manual, words)).fetchall()] if words else []
+    if refresh and len(first) < words:  # free model time: rewrite the oldest cards too
+        old = [dict(r) for r in db().execute(
+            f"SELECT * FROM items WHERE worded_at < ?{skip} ORDER BY worded_at LIMIT ?",
+            (iso(now() - timedelta(days=QWEN_FRESH_DAYS)), *manual, words - len(first))).fetchall()]
+        first += [i for i in old if i["id"] not in {f["id"] for f in first}]
     have = {i["id"] for i in first}
     rest = [dict(r) for r in db().execute(
         "SELECT * FROM items WHERE (read_at IS NULL OR read_at < ?) ORDER BY priority DESC, score DESC LIMIT ?", (stale, read_limit + len(first))).fetchall()]
@@ -1807,8 +1834,9 @@ def to_do(read_limit, words):
 def work(read_limit, word_limit):
     """Read up to read_limit projects and word up to word_limit of them (inside today's allowance)."""
     ep = llm_endpoint()
-    allowance = max(0, min(word_limit, words_per_day() - words_today())) if ep else 0
-    todo, n_words = to_do(read_limit, allowance)
+    free = bool(ep) and qwen_live() and ep[0][3] == "qwen"  # the hub's Qwen answers first: no paid budget used
+    allowance = QWEN_WORDS_PER_HOUR if free else max(0, min(word_limit, words_per_day() - words_today())) if ep else 0
+    todo, n_words = to_do(max(read_limit, allowance) if free else read_limit, allowance, refresh=free)
     if not todo:
         return 0, 0
     looked = read_all(todo)
@@ -1817,7 +1845,8 @@ def work(read_limit, word_limit):
     for i in range(0, len(batch), 5):
         got = word(ep, batch[i:i + 5])
         words.update(got)
-        count_words(len(got))
+        if not free:  # Qwen's cards don't spend the daily limit
+            count_words(len(got))
         time.sleep(4)  # inside the free tier's requests per minute
     save_cards(todo, looked, words)
     return len(todo), len(words)

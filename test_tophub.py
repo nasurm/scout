@@ -933,4 +933,27 @@ assert tophub.EARLY.search("A developer preview: expect breaking changes.") and 
 assert tophub.run_from_files({"name": "a/skill", "source": "github", "topic": "skills", "lang": "JavaScript", "tags": ""}, {"package.json"})[0] == []
 assert "Facts before impressions" in tophub.review_prompt("x", "y")[0]
 tophub.reguard()  # the start-up re-check runs the rules on database rows, not dicts
+# While the hub's Qwen serves from Kaggle, Scout asks for "qwen"; otherwise its own model. Errors mean "not live".
+os.environ["TOPHUB_LLM_KEY"], os.environ["TOPHUB_LLM_URL"] = "hub-test", "https://hub.test/v1"
+_real_fetch = tophub.fetch
+def _models(owner):
+    def f(url, headers=None, data=None, timeout=20, method=None):
+        assert url == "https://hub.test/v1/models" and headers["Authorization"] == "Bearer hub-test"
+        return json.dumps({"data": [{"id": "qwen", "owned_by": owner}]}).encode()
+    return f
+tophub.fetch, tophub._qwen["t"] = _models("kaggle"), 0
+assert tophub.qwen_live() and tophub.server_endpoint()[3] == "qwen"
+tophub.fetch, tophub._qwen["t"] = _models("freellm"), 0
+assert not tophub.qwen_live() and tophub.server_endpoint()[3] == os.environ.get("TOPHUB_LLM_MODEL", "gpt-oss-120b")
+def _down(*a, **k): raise OSError("down")
+tophub.fetch, tophub._qwen["t"] = _down, 0
+assert not tophub.qwen_live()
+tophub.fetch = _real_fetch
+os.environ.pop("TOPHUB_LLM_KEY"); os.environ.pop("TOPHUB_LLM_URL")
+# refresh=True adds the oldest cards after the new ones; without it old cards are left alone
+old = tophub.db().execute("SELECT id FROM items WHERE worded_at IS NOT NULL ORDER BY worded_at LIMIT 1").fetchone()
+if old:
+    tophub.db().execute("UPDATE items SET worded_at=? WHERE id=?", (tophub.iso(tophub.now() - tophub.timedelta(days=40)), old[0]))
+    assert old[0] in [i["id"] for i in tophub.to_do(500, 500, refresh=True)[0]]
+    assert old[0] not in [i["id"] for i in tophub.to_do(0, 5)[0][:tophub.to_do(0, 5)[1]]]
 print("ok")
