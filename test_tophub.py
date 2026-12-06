@@ -558,7 +558,8 @@ st = tophub.ai_settings()
 assert st["hint"] == "abcd" and "sk-ant" not in json.dumps(st) and tophub.words_per_day() == 200 and tophub.words_per_hour() == 10
 os.environ["GEMINI_API_KEY"] = "g-key"
 eps = tophub.llm_endpoint()
-assert [e[0] for e in eps] == ["claude", "gemini"] and eps[0][3] == "claude-haiku-5-5"
+assert [e[0] for e in eps] == ["gemini", "claude"] and eps[1][3] == "claude-haiku-5-5"
+eps = eps[::-1]  # Claude first below, to test its request and the fallback after it
 sent = []
 def _claude_ok(url, headers=None, data=None, timeout=20, method=None):
     sent.append((url, headers, json.loads(data) if data else None))
