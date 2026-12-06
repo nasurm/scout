@@ -580,7 +580,7 @@ assert tophub.ask(eps, "hi") == '{"from": "gemini"}'  # a bad key: the server's 
 assert json.loads(tophub.meta("ai_last_error"))["who"] == "admin:claude"
 tophub.set_ai_settings(model="claude-opus-5-5")
 tophub.fetch = _claude_ok; sent.clear()
-tophub.ask(tophub.llm_endpoint(), "hi")
+tophub.ask([tophub.admin_endpoint()], "hi")
 assert sent[0][2]["fallbacks"] == "default" and sent[0][1]["anthropic-beta"] == "server-side-fallback-2026-07-01"
 tophub.set_ai_settings(provider="", clear_key=True, per_day=1000)
 assert tophub.admin_endpoint() is None and "key" not in tophub.ai_settings()
