@@ -64,12 +64,31 @@ services:
       timeout: 5s
       start_period: 15s
       retries: 3
-    # Small and capped: it works a few minutes an hour (the catalog is a SQLite file in the data volume).
+    # Small and capped: it works a few minutes an hour (the catalog is a SQLite file in the data volume). Search by
+    # meaning compares the question with every project's vector here, so a little more CPU than before.
     mem_limit: 256m
-    cpus: 0.25
+    cpus: 0.5
+
+  # Meaning: Qwen3-Embedding-0.6B on the CPU (llama.cpp). Gives each new project its vector every hour and each search
+  # its question's vector, so similar projects and search by meaning work without a GPU. Reached only by tophub.
+  embed:
+    image: ghcr.io/ggml-org/llama.cpp:server
+    restart: unless-stopped
+    command: ["-hf", "Qwen/Qwen3-Embedding-0.6B-GGUF:Q8_0", "--embedding", "--pooling", "last",
+              "-c", "8192", "-ub", "8192", "-np", "2", "--host", "0.0.0.0", "--port", "8080"]
+    environment:
+      LLAMA_CACHE: /models
+    volumes:
+      - models:/models
+    networks:
+      default: {}
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 1536m
+    cpus: 1.0
 
 volumes:
   data: {}
+  models: {}  # the model file (about 640 MB), downloaded once
 
 networks:
   ai-shared:

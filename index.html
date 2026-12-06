@@ -424,6 +424,11 @@ svg { flex: none; }
 /* the bottom: try it, and the project's health */
 .p-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px 32px; align-items: start; }
 .p-grid > section { min-width: 0; display: grid; gap: 10px; align-content: start; }
+.simsec { display: grid; gap: 10px; margin-top: 18px; }
+.simsec .sec-h small { color: var(--ink2); }
+.sim { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+@media (max-width: 700px) { .sim { grid-auto-flow: column; grid-auto-columns: 80%; grid-template-columns: none; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 4px; } .sim .rcard { scroll-snap-align: start; } }
+.sim .rc-why { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin: 0; }
 .run { background: var(--code-bg); border-radius: 14px; border: 1px solid var(--line); overflow: hidden; }
 .run-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--code-muted); padding: 9px 10px 6px 14px; font-size: 12px; }
 .run-head b { color: var(--code-ink); font-weight: 650; }
@@ -695,7 +700,7 @@ body:has(.nt-card) .ixt { display: none; }
       <div class="search" role="search">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21 21-4.34-4.34" /> <circle cx="11" cy="11" r="8" /></svg>
         <label class="sr" for="q" data-i="search_label">Search projects</label>
-        <input id="q" type="search" data-i-ph="search_ph" placeholder="Search a tool, a need, a language…" autocomplete="off">
+        <input id="q" type="search" data-i-ph="search_ph" placeholder="Search a tool, or describe what you need…" autocomplete="off">
       </div>
       <button type="button" class="pillbtn" id="myproj-btn" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 21h8" /> <path d="m15 5 4 4" /> <path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z" /></svg><span id="myproj-label">Describe my project</span></button>
     </header>
@@ -770,6 +775,7 @@ body:has(.nt-card) .ixt { display: none; }
         <li><b>Read.</b> The README or model card, the files that say how it runs, and health signals: releases, issues and pull requests closed in 90 days and how fast, contributors, published security advisories, licence changes, downloads, and whether a demo runs. From public sources too: a repo's security score from OpenSSF Scorecard, the npm, PyPI or crates.io package built from it (found through deps.dev) and its weekly downloads, its Hacker News discussions, and a model's paper on arXiv. These are refreshed once a week.</li>
         <li><b>Review.</b> The model writes what it does and who it is for, then judges its two kinds of fit: <b>Business fit</b> (what it would change in time, money, risk or customers) and <b>Technical fit</b> (stack, setup, hosting, maintenance, licence). Then the setup effort and a verdict for a small team. A library, a model, a dataset and a demo are each judged by their own criteria.</li>
         <li><b>Rules on top.</b> "Worth it" only ever comes from a full review, and only stands if the facts agree: the project has a licence, was updated in the last six months, is not a serious setup, has real users or a proper README. Otherwise it becomes "Maybe", with the reason. No update in a year is "Not worth it". Models over 100B parameters are at most "Maybe", since few teams can run them. A repo with an OpenSSF security score under 3 out of 10 is at most "Maybe" (weak security practices). Commands are only ones the project's README really contains, or built from its setup files; lines that pipe a script into a shell carry a warning.</li>
+        <li><b>Match by meaning.</b> Every project also gets a meaning fingerprint from an open embedding model (Qwen3-Embedding). So search understands what you mean, not only the words you type: "turn PDFs into text" finds document converters that never use those words. Each project also shows the projects closest to it in what they do.</li>
       </ol>
       <p><b>Confidence</b> (the three bars) says how much the review had to go on: high when the README is solid, the project is active, the licence is clear and its health signals are good; lower when any of these is thin. When a repo shows few releases or closed issues, strong real use elsewhere counts instead: 1,000+ package downloads a week, or a Hacker News story with 100+ points. A <b>quick card</b> (dashed) is a first look from the project's own description, before its review.</p>
       <p>Reviews are redone every week; up to 1,000 a day, hottest first. "Check the fit for my project" turns any project into a prompt that judges it for <i>your</i> project.</p>
@@ -781,6 +787,7 @@ body:has(.nt-card) .ixt { display: none; }
         <li><b>القراءة.</b> ملف README أو بطاقة النموذج، والملفات التي تشرح طريقة التشغيل، وعلامات الصحة: الإصدارات، والمشكلات وطلبات الدمج المغلقة خلال 90 يومًا وسرعة إغلاقها، والمساهمون، والتنبيهات الأمنية، وتغييرات الرخصة، والتنزيلات، وهل العرض التجريبي يعمل. ومن مصادر عامة أيضًا: درجة أمان المستودع من OpenSSF Scorecard، وحزمة npm أو PyPI أو crates.io المبنية منه (عبر deps.dev) وتنزيلاتها الأسبوعية، ونقاشاته في Hacker News، وورقة النموذج البحثية في arXiv. وتُحدَّث هذه مرة في الأسبوع.</li>
         <li><b>المراجعة.</b> يكتب النموذج ماذا يفعل المشروع ولمن يناسب، ثم يحكم على نوعين من الملاءمة: <b>الملاءمة للأعمال</b> (ما الذي يغيّره في الوقت والمال والمخاطر والعملاء) و<b>الملاءمة التقنية</b> (التقنيات والإعداد والاستضافة والصيانة والرخصة)، ثم جهد الإعداد وحكمًا لفريق صغير. المكتبة والنموذج ومجموعة البيانات والعرض التجريبي لكلٍّ معاييره.</li>
         <li><b>قواعد فوق ذلك.</b> حكم «يستحق» لا يأتي إلا من مراجعة كاملة، ولا يثبت إلا إذا وافقته الحقائق: رخصة واضحة، وتحديث خلال ستة أشهر، وإعداد غير معقد، ومستخدمون حقيقيون أو README وافٍ؛ وإلا صار «ربما» مع السبب. ومن لم يُحدَّث منذ عام فحكمه «لا يستحق». النماذج الأكبر من 100 مليار مُعامل حكمها «ربما» على الأكثر لأن قلة من الفرق تستطيع تشغيلها. والمستودع الذي تقل درجة أمانه في OpenSSF عن 3 من 10 حكمه «ربما» على الأكثر (ممارسات أمان ضعيفة). الأوامر مأخوذة فقط مما يحتويه README فعلًا أو من ملفات الإعداد، والأوامر التي تشغّل سكربتًا من الإنترنت تحمل تحذيرًا.</li>
+        <li><b>المطابقة بالمعنى.</b> لكل مشروع أيضًا بصمة معنى من نموذج تضمين مفتوح (Qwen3-Embedding)، فيفهم البحث ما تقصده لا الكلمات التي تكتبها فقط: «حوّل ملفات PDF إلى نص» يجد أدوات تحويل المستندات وإن لم تذكر هذه الكلمات. وتعرض صفحة كل مشروع أقرب المشاريع إليه فيما تفعله.</li>
       </ol>
       <p><b>الثقة</b> (الأشرطة الثلاثة) تعني كم كان لدى المراجعة ما تبني عليه: عالية حين يكون README متينًا والمشروع نشطًا والرخصة واضحة وعلامات الصحة جيدة، وأقل حين يضعف أيٌّ منها. وإن قلّت إصدارات المستودع أو مشكلاته المغلقة، يُحتسب بدلًا منها استخدام حقيقي واسع: أكثر من 1,000 تنزيل أسبوعي لحزمته، أو قصة في Hacker News بأكثر من 100 نقطة. <b>البطاقة السريعة</b> (بإطار متقطع) نظرة أولى من وصف المشروع نفسه قبل مراجعته.</p>
       <p>تُعاد المراجعات كل أسبوع، حتى 1,000 مراجعة يوميًا والأكثر رواجًا أولًا. وزر «افحص ملاءمته لمشروعي» يحوّل أي مشروع إلى نص جاهز يحكم عليه لمشروعك أنت.</p>
@@ -840,7 +847,7 @@ addEventListener("DOMContentLoaded", function () {
       tagline: "The next thing that fits.", hero1: "Find it", hero2: "before anyone else does.",
       hero_p: "New open-source tools and AI models, rated the hour they start trending.",
       stats: "{n} projects · {w} full reviews · updated {a}",
-      search_label: "Search projects", search_ph: "Search a tool, a need, a language…",
+      search_label: "Search projects", search_ph: "Search a tool, or describe what you need…",
       myproj: "Describe my project", myproj_set: "My project ✓", myproj_tip: "Describe your project once; every AI prompt judges projects for it", myproj_yours: "Your project: {p}",
       rising: "Rising this week", rising_sub: "", hide: "Hide", show: "Show", nothing_rising: "Nothing rising here yet.",
       this_week: "+{n} this week", a_day: "{n} a day",
@@ -869,7 +876,7 @@ addEventListener("DOMContentLoaded", function () {
       read_more: "Read more", not_assessed: "Not assessed yet.",
       try_it: "Try it", on_machine: "On your machine", copy: "Copy", piped: "Runs a script from the internet: open the link and read it first.",
       no_cmd: "No ready command; the original page explains how to run it.", in_browser: "In the browser",
-      health: "Project health", to_watch: "{n} to watch", nothing_watch: "Nothing to watch", health_none: "Nextfit has not read this project's health signals yet; they come on its next pass.",
+      similar: "Similar projects", similar_hint: "close in what they do, not just in name", health: "Project health", to_watch: "{n} to watch", nothing_watch: "Nothing to watch", health_none: "Nextfit has not read this project's health signals yet; they come on its next pass.",
       check: "Check it yourself", copied: "Copied", copy_hand: "Select and copy it by hand",
       ask_title: "Ask an AI about {n}", ask_p: "A ready prompt that reviews it for your project. Copy it or open it in an assistant.",
       your_project: "Your project", the_prompt: "The prompt", open_chatgpt: "Open in ChatGPT", open_claude: "Open in Claude", close: "Close",
@@ -890,7 +897,7 @@ addEventListener("DOMContentLoaded", function () {
       tagline: "الشيء القادم الذي يناسبك.", hero1: "تلقاه", hero2: "قبل أي أحد.",
       hero_p: "أدوات مفتوحة المصدر ونماذج ذكاء اصطناعي جديدة، مُقيَّمة في الساعة التي تبدأ فيها بالانتشار.",
       stats: "{n} مشروع · {w} مراجعة كاملة · آخر تحديث {a}",
-      search_label: "ابحث في المشاريع", search_ph: "ابحث عن أداة أو حاجة أو لغة برمجة…",
+      search_label: "ابحث في المشاريع", search_ph: "ابحث عن أداة، أو صف ما تحتاجه…",
       myproj: "صِف مشروعك", myproj_set: "مشروعي ✓", myproj_tip: "صِف مشروعك مرة واحدة، وكل نص للذكاء الاصطناعي يحكم على المشاريع لأجله", myproj_yours: "مشروعك: {p}",
       rising: "صاعدة هذا الأسبوع", rising_sub: "", hide: "إخفاء", show: "إظهار", nothing_rising: "لا شيء صاعد هنا بعد.",
       this_week: "+{n} هذا الأسبوع", a_day: "{n} يوميًا",
@@ -919,7 +926,7 @@ addEventListener("DOMContentLoaded", function () {
       read_more: "اقرأ المزيد", not_assessed: "لم يُقيَّم بعد.",
       try_it: "جرّبه", on_machine: "على جهازك", copy: "نسخ", piped: "يشغّل سكربتًا من الإنترنت: افتح الرابط واقرأه أولًا.",
       no_cmd: "لا يوجد أمر جاهز؛ الصفحة الأصلية تشرح طريقة التشغيل.", in_browser: "في المتصفح",
-      health: "صحة المشروع", to_watch: "{n} للمتابعة", nothing_watch: "لا شيء مقلق", health_none: "لم يقرأ Nextfit علامات صحة هذا المشروع بعد؛ تأتي في الجولة القادمة.",
+      similar: "مشاريع مشابهة", similar_hint: "قريبة فيما تفعله، لا في الاسم فقط", health: "صحة المشروع", to_watch: "{n} للمتابعة", nothing_watch: "لا شيء مقلق", health_none: "لم يقرأ Nextfit علامات صحة هذا المشروع بعد؛ تأتي في الجولة القادمة.",
       check: "تحقق بنفسك", copied: "تم النسخ", copy_hand: "حدّده وانسخه يدويًا",
       ask_title: "اسأل الذكاء الاصطناعي عن {n}", ask_p: "طلب جاهز يراجعه لمشروعك. انسخه أو افتحه في مساعد.",
       your_project: "مشروعك", the_prompt: "النص", open_chatgpt: "افتح في ChatGPT", open_claude: "افتح في Claude", close: "إغلاق",
@@ -1416,7 +1423,8 @@ addEventListener("DOMContentLoaded", function () {
     d.innerHTML =
       '<div class="p-bar"><button type="button" class="ibtn side-show" title="' + esc(t("side_show")) + '" aria-label="' + esc(t("side_show")) + '">' + SIDE_OPEN + '</button><button type="button" class="back" id="d-close"><svg class="flip" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>' + t("back") + "</button><small>" + crumb + "</small>" +
         '<button type="button" class="back share" id="d-share" aria-haspopup="menu" aria-expanded="false">' + svg(I.share) + t("share") + '</button><div class="share-menu" id="d-share-menu" role="menu" hidden></div></div>' +
-      top + fit + '<div class="p-grid">' + tryit + health + "</div>";
+      top + fit + '<div class="p-grid">' + tryit + health + "</div>" + '<section class="simsec" id="d-sim" aria-labelledby="sim-h" hidden></section>';
+    similar(c);
     $("d-ask").addEventListener("click", function () { ask(c); });
     if ($("d-mine")) $("d-mine").addEventListener("click", function (e) { var b = e.target.closest("[data-a]"); if (b) mark(c.id, b.dataset.a); });
     d.querySelectorAll("[data-how]").forEach(function (b) { b.addEventListener("click", function () { $("how").showModal(); }); });
@@ -1497,6 +1505,21 @@ addEventListener("DOMContentLoaded", function () {
     if (byId[id]) return show(byId[id]);
     fetch("api/item?id=" + encodeURIComponent(id)).then(function (r) { return r.ok ? r.json() : null; }).then(function (c) { if (c) { remember([c]); show(c); } }).catch(function () {});
   }
+  // projects close in meaning to this one (Qwen3 embeddings on the server): a row of small cards under the details
+  function similar(c) {
+    fetch("api/similar?id=" + encodeURIComponent(c.id)).then(function (r) { return r.ok ? r.json() : null; }).then(function (x) {
+      var box = $("d-sim"); if (!x || !x.items.length || !box || sel !== c) return;
+      remember(x.items);
+      box.innerHTML = '<div class="sec-h"><h3 id="sim-h">' + t("similar") + "</h3><small>" + t("similar_hint") + '</small></div><div class="sim">' +
+        x.items.map(function (s) {
+          return '<button type="button" class="rcard" data-n="' + esc(s.id) + '"><span class="rc-top">' + avatar(s) + '<span class="rc-nm"><b class="en">' + esc(s.name.split("/")[1] || s.name) + "</b><small>" + (s.source === "huggingface" ? "🤗 " : "") + esc(tname(topicOf(s.topic))) + "</small></span></span>" +
+            '<p class="rc-why en" lang="en" dir="auto">' + esc(s.what || s.reason) + "</p></button>";
+        }).join("") + "</div>";
+      box.hidden = false;
+      enter("#d-sim .rcard", 30);
+    }).catch(function () {});
+  }
+  $("detail").addEventListener("click", function (e) { var b = e.target.closest("#d-sim [data-n]"); if (b) { leave.pushed = true; pick(b.dataset.n); } });
   function close() {
     document.body.classList.remove("viewing");
     if (wide.matches) { $("list-wrap").scrollTop = listScroll; if (lenis.list) lenis.list.scrollTo(listScroll, { immediate: true }); } else scrollTo(0, listScroll);

@@ -133,6 +133,7 @@ and due briefings are written to `outbox/` in the data volume and recorded as *h
 | Read by | the office's showcase service (`oci-edge/ops/showcase.py`, `/server/api/scout`), which applies the shelf's public / private / hidden setting from the black box |
 | Data | the `tophub_data` volume: `tophub.db`, the catalog (SQLite with full-text search) and the subscriber tables; `outbox/` when no email sender is set |
 | Model | Gemini (`GEMINI_API_KEY`), or the AI hub `https://qwen.nassirmajed.sa/v1` once `LLM_GATEWAY_KEY` holds Scout's hub key |
+| Meaning | `embed`: Qwen3-Embedding-0.6B on the CPU (llama.cpp, `ghcr.io/ggml-org/llama.cpp:server`). Each project has a 256-number vector in `vecs`; search blends the closest projects into the word matches, and `/api/similar?id=` lists a project's nearest. The first 4,170 came from a Kaggle batch (`kaggle-batch/jobs/scout-embed`), new ones each hour |
 
 Standard library only, no build step. Pushes to `main` deploy it (`.github/workflows/deploy.yml`), using the same
 `OCI_SSH_KEY`, `OCI_HOST` and `OCI_USER` secrets as the other projects, plus `GEMINI_API_KEY` (Kalemat's second

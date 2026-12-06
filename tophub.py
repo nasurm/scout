@@ -248,6 +248,7 @@ CREATE INDEX IF NOT EXISTS items_score ON items(score DESC);
 CREATE INDEX IF NOT EXISTS items_topic ON items(topic, score DESC);
 CREATE INDEX IF NOT EXISTS items_worded ON items(worded_at, score DESC);
 CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT);
+CREATE TABLE IF NOT EXISTS vecs (id TEXT PRIMARY KEY, v BLOB);  -- meaning: 256 float32, unit length (see embed_missing)
 CREATE VIRTUAL TABLE IF NOT EXISTS search USING fts5(id UNINDEXED, name, body, tokenize='unicode61 remove_diacritics 2');
 """
 
@@ -1972,6 +1973,10 @@ def cycle():
         errors.append(f"gone: {e}")
     track_spotted()
     try:
+        embed_missing()  # new projects get their vector: similar projects and search by meaning
+    except Exception as e:
+        errors.append(f"meaning: {e}")
+    try:
         indexnow()  # search engines hear about this hour's new reviews at once
     except Exception as e:
         errors.append(f"indexnow: {e}")
@@ -2547,6 +2552,14 @@ def feed(params, addr="?"):
         if len(ids) < 10 and page == 0 and fts_any(q):  # few have every word: the ones with any of them follow
             more = [r["id"] for r in db().execute("SELECT id FROM search WHERE search MATCH ? ORDER BY bm25(search, 0, 10.0, 1.0) LIMIT 200", (fts_any(q),))]
             ids += [i for i in more if i not in set(ids)]
+        if not small and len(q) > 2:  # by meaning too: "turn PDFs into text" finds converters that never say those words
+            meant = meaning_ids(q)
+            if meant:  # one list from both, each counting by its place in its own list (reciprocal rank fusion)
+                score = {}
+                for lst in (ids, meant):
+                    for n, i in enumerate(lst):
+                        score[i] = score.get(i, 0) + 1 / (20 + n)
+                ids = sorted(score, key=score.get, reverse=True)[:400]
         looking = None
         if len(ids) < 20 and page == 0 and not small:  # not much in the catalog: look further on GitHub and Hugging Face, in the background
             looking = start_lookup(q, addr)
@@ -2613,6 +2626,120 @@ def item(item_id):
 def item_nocase(item_id):
     r = db().execute("SELECT * FROM items WHERE lower(id)=lower(?) LIMIT 1", (item_id[:200],)).fetchone() if item_id else None
     return out_item(r) if r else None
+
+
+# ---------- meaning: similar projects and search by meaning ----------
+# Every project gets a vector from Qwen3-Embedding-0.6B (the embed container next to this one, llama.cpp on the CPU),
+# cut to its first 256 numbers: projects about the same thing point the same way. The catalog's first vectors came
+# from a Kaggle batch (kaggle-batch/jobs/scout-embed); new projects get theirs each hour. Search asks the same model
+# for the question's vector and blends the closest projects into the word matches.
+EMBED_URL = os.environ.get("EMBED_URL", "http://embed:8080").rstrip("/")
+EMBED_MODEL = os.environ.get("EMBED_MODEL", "qwen3-embedding")  # the embed container serves one model whatever the name
+DIMS = 256
+QUERY_TASK = "Instruct: Given a search for a software tool, model or dataset, find the projects that do what it asks\nQuery: "
+_vec = {"n": -1, "ids": [], "m": [], "sim": {}}
+_vec_lock = threading.Lock()
+
+
+def item_text(r):
+    """What a project's vector is made from: its name, description, task, the card's plain words and its tags."""
+    card = json.loads(r["card"]) if r["card"] and r["card"].startswith("{") else {}
+    parts = [r["name"].replace("/", " / "), r["about"] or "", ("Task: " + r["task"]) if r["task"] else "",
+             card.get("what", ""), card.get("who", ""), card.get("business", ""), card.get("technical", ""),
+             ("Tags: " + r["tags"]) if r["tags"] else ""]
+    return "\n".join(x for x in parts if x)[:3000]
+
+
+def unit_vec(v):
+    v = v[:DIMS]
+    n = math.sqrt(sum(x * x for x in v)) or 1.0
+    return [x / n for x in v]
+
+
+def embed(texts, timeout=60):
+    """Vectors for texts from the embed container (OpenAI-style /v1/embeddings), or None when it is not there."""
+    try:
+        body = json.dumps({"input": texts, "model": EMBED_MODEL}).encode()
+        req = urllib.request.Request(EMBED_URL + "/v1/embeddings", data=body, headers={"Content-Type": "application/json"})
+        data = json.load(urllib.request.urlopen(req, timeout=timeout))["data"]
+        return [unit_vec(d["embedding"]) for d in sorted(data, key=lambda d: d["index"])]
+    except Exception as e:
+        print(f"tophub: embed failed ({type(e).__name__}: {e})", flush=True)
+        return None
+
+
+def save_vecs(pairs):
+    with lock:
+        db().executemany("INSERT OR REPLACE INTO vecs(id, v) VALUES(?, ?)",
+                         [(i, struct.pack(f"<{DIMS}f", *v)) for i, v in pairs])
+        db().commit()
+
+
+def embed_missing(limit=400, batch=16):
+    """Vectors for projects that have none yet (new ones, and cards re-worded since), oldest first; drops the gone."""
+    with lock:
+        db().execute("DELETE FROM vecs WHERE id NOT IN (SELECT id FROM items)")
+        db().commit()
+    rows = db().execute("SELECT * FROM items WHERE id NOT IN (SELECT id FROM vecs) ORDER BY first_seen LIMIT ?", (limit,)).fetchall()
+    done = 0
+    for s in range(0, len(rows), batch):
+        part = rows[s:s + batch]
+        vs = embed([item_text(r) for r in part], timeout=180)
+        if not vs:
+            break
+        save_vecs(zip([r["id"] for r in part], vs))
+        done += len(part)
+    return done
+
+
+def vectors():
+    """The catalog's vectors in memory, reloaded when their number changes."""
+    n = db().execute("SELECT COUNT(*) n FROM vecs").fetchone()["n"]
+    with _vec_lock:
+        if n != _vec["n"]:
+            rows = db().execute("SELECT id, v FROM vecs").fetchall()
+            _vec.update(n=n, ids=[r["id"] for r in rows], m=[struct.unpack(f"<{DIMS}f", r["v"]) for r in rows], sim={})
+        return _vec
+
+
+def closest(q, count, skip=None):
+    vs = vectors()
+    scored = [(sum(a * b for a, b in zip(q, v)), i) for i, v in zip(vs["ids"], vs["m"]) if i != skip]
+    scored.sort(reverse=True)
+    return scored[:count]
+
+
+def similar(item_id, count=6):
+    """The projects closest in meaning to this one (kept until the catalog's vectors change)."""
+    vs = vectors()
+    if item_id in vs["sim"]:
+        return vs["sim"][item_id]
+    try:
+        q = vs["m"][vs["ids"].index(item_id)]
+    except ValueError:
+        return []
+    ids = [i for score, i in closest(q, count, skip=item_id) if score > 0.5]
+    if len(vs["sim"]) > 5000:
+        vs["sim"].clear()
+    vs["sim"][item_id] = ids
+    return ids
+
+
+def meaning_ids(q, count=60):
+    """Projects closest in meaning to a search, best first; [] when the model is not there."""
+    key = (q.lower(), count, vectors()["n"])
+    if key in _meant:  # the next page of the same search asks again
+        return _meant[key]
+    v = embed([QUERY_TASK + q], timeout=4)
+    if not v:
+        return []
+    if len(_meant) > 300:
+        _meant.clear()
+    _meant[key] = [i for score, i in closest(v[0], count) if score > 0.35]
+    return _meant[key]
+
+
+_meant = {}
 
 
 # ---------- pages that search engines can read, a sitemap and a feed ----------
@@ -4799,6 +4926,7 @@ def llms_txt():
     lines += ["", "## Data", "",
               f"- [Catalog API]({SITE}/api/feed): JSON, open (CORS *). Parameters: q, topic, source (github|huggingface), kind (rising|proven), use ({'|'.join(USE)}), verdict (worth|maybe|not), sort (rated|rising), page, per.",
               f"- [One project]({SITE}/api/item?id=gh:owner/repo): JSON for a single project.",
+              f"- [Similar projects]({SITE}/api/similar?id=gh:owner/repo): the projects closest in meaning to one (Qwen3 embeddings).",
               f"- [Overview]({SITE}/api/overview): topic counts and the projects rising this week.",
               f"- [MCP server]({SITE}/mcp): connect an AI assistant to Nextfit (Streamable HTTP, no key). Tools: search_projects, get_project, list_topics, spotted_early.",
               f"- [Spotted early]({SITE}/early): Worth it projects that kept growing after Nextfit found them, with their star count then and now.",
@@ -4956,6 +5084,9 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(200, overview())
             if path == "/api/feed":
                 return self.send(200, feed(params, self.addr()))
+            if path == "/api/similar":  # the projects closest in meaning to one
+                rows = [item(i) for i in similar(params.get("id", ""))]
+                return self.send(200, {"items": [r for r in rows if r]})
             if path == "/api/item":  # an id as the catalog writes it, or in any case (links on GitHub and Hugging Face vary)
                 it = item(params.get("id", "")) or item_nocase(params.get("id", ""))
                 return self.send(200 if it else 404, it or {"error": "not found"})
@@ -5065,6 +5196,7 @@ if __name__ == "__main__":
             print(f"tophub: hand-written cards failed ({type(e).__name__}: {e})", flush=True)
         threading.Thread(target=run_forever, daemon=True, name="work").start()
         threading.Thread(target=skill_upkeep, daemon=True, name="skills").start()  # /skills is filled right after a deploy
+        threading.Thread(target=lambda: embed_missing(limit=100000), daemon=True, name="meaning").start()  # vectors still missing
         threading.Thread(target=lambda: prune_gone([it["id"] for it in spotted(60)]), daemon=True, name="gone").start()
         ThreadingHTTPServer(("0.0.0.0", int(os.environ.get("PORT", "8080"))), Handler).serve_forever()
     elif sys.argv[1:] == ["first-briefing"]:  # the admins' own first briefing, now (the ops workflow runs this)
@@ -5077,6 +5209,17 @@ if __name__ == "__main__":
         if "all-worth" in want:  # every "Worth it" review the model wrote: the ones people see first
             want = [r["id"] for r in db().execute("SELECT id FROM items WHERE verdict='worth' AND worded_at IS NOT NULL ORDER BY score DESC")]
         print(json.dumps(rereview(want), indent=1))
+    elif sys.argv[1:2] == ["import-vecs"]:  # vectors made elsewhere (a Kaggle batch): one {"id", "v": base64 float32} a line
+        with open(sys.argv[2], encoding="utf-8") as f:
+            pairs = [(j["id"], unit_vec(struct.unpack(f"<{DIMS}f", base64.b64decode(j["v"])))) for j in map(json.loads, f) if j]
+        have = {r["id"] for r in db().execute("SELECT id FROM items")}
+        save_vecs([(i, v) for i, v in pairs if i in have])
+        print(f"imported {sum(i in have for i, _ in pairs)} of {len(pairs)} vectors")
+    elif sys.argv[1:] == ["embed-check"]:  # how close this server's vectors are to the stored ones, for 20 projects
+        rows = db().execute("SELECT i.*, v.v FROM items i JOIN vecs v ON v.id=i.id ORDER BY random() LIMIT 20").fetchall()
+        new = embed([item_text(r) for r in rows], timeout=300) or []
+        sims = [sum(a * b for a, b in zip(n, struct.unpack(f"<{DIMS}f", r["v"]))) for n, r in zip(new, rows)]
+        print(json.dumps({"compared": len(sims), "min": min(sims, default=0), "mean": sum(sims) / max(1, len(sims))}))
     elif sys.argv[1:] == ["briefings"]:  # one pass of the delivery path, now
         print(json.dumps(newsletter().run_briefings(), indent=1))
     elif sys.argv[1:] == ["once"]:
