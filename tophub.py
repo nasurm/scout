@@ -1189,9 +1189,9 @@ def server_endpoint():
 
 
 def llm_endpoint():
-    """The endpoints to try, in order: the admin's provider first, then the server's own (what ran before the admin
-    chose one), so a bad key, a spent balance or an outage never stops the reviews. None when neither exists."""
-    eps = [e for e in (admin_endpoint(), server_endpoint()) if e]
+    """The endpoints to try, in order: the server's own (the shared AI hub, free) first, then the admin's paid provider
+    as the last fallback, so an outage never stops the reviews. None when neither exists."""
+    eps = [e for e in (server_endpoint(), admin_endpoint()) if e]
     return eps or None
 
 
