@@ -132,7 +132,7 @@ and due briefings are written to `outbox/` in the data volume and recorded as *h
 | Address | [nextfit.dev](https://nextfit.dev), through Caddy in oci-edge, which asks the showcase service first (`/api/pass?tool=scout`); nextfit.nassirmajed.sa, www.nextfit.dev, scout. and tophub. redirect there. DNS: [docs/cloudflare-nextfit-dev.md](docs/cloudflare-nextfit-dev.md) |
 | Read by | the office's showcase service (`oci-edge/ops/showcase.py`, `/server/api/scout`), which applies the shelf's public / private / hidden setting from the black box |
 | Data | the `tophub_data` volume: `tophub.db`, the catalog (SQLite with full-text search) and the subscriber tables; `outbox/` when no email sender is set |
-| Model | Gemini (`GEMINI_API_KEY`), or `http://llm-shared:3001/v1` on the `ai-shared` network once `LLM_GATEWAY_KEY` is set |
+| Model | Gemini (`GEMINI_API_KEY`), or the AI hub `https://qwen.nassirmajed.sa/v1` once `LLM_GATEWAY_KEY` holds Scout's hub key |
 
 Standard library only, no build step. Pushes to `main` deploy it (`.github/workflows/deploy.yml`), using the same
 `OCI_SSH_KEY`, `OCI_HOST` and `OCI_USER` secrets as the other projects, plus `GEMINI_API_KEY` (Kalemat's second

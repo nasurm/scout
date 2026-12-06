@@ -18,7 +18,8 @@ services:
       PORT: "8080"
       STATE_DIRECTORY: /data
       TZ: Asia/Riyadh
-      TOPHUB_LLM_URL: "${TOPHUB_LLM_URL:-http://llm-shared:3001/v1}"
+      # The AI hub (qwen.nassirmajed.sa): FreeLLMAPI behind a per-project key, so Scout's calls show on the hub page.
+      TOPHUB_LLM_URL: "${TOPHUB_LLM_URL:-https://qwen.nassirmajed.sa/v1}"
       GEMINI_API_KEY: "${GEMINI_API_KEY:-}"
       GEMINI_MODEL: "${GEMINI_MODEL:-gemini-flash-lite-latest}"
       TOPHUB_LLM_KEY: "${TOPHUB_LLM_KEY:-}"
