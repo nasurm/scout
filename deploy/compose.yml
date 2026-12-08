@@ -54,6 +54,9 @@ services:
       - ../hero3d:/app/hero3d:ro
       - ../tour:/app/tour:ro
       - ../cards:/app/cards:ro
+      - ../tested.py:/app/tested.py:ro
+      - ../tested.html:/app/tested.html:ro
+      - ../tested:/app/tested:ro
       - data:/data
     read_only: true
     tmpfs: [/tmp]

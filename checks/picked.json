@@ -1,0 +1,26 @@
+{
+ "models": [
+  "LiquidAI/LFM3-1.7B",
+  "XHToken/Spark-X2.6-4B",
+  "microsoft/Aion-1.0-Instruct-2.3B",
+  "KRAFTON/Raon-1-nano",
+  "allenai/olmicro-2.7b-base",
+  "MinimaLabs/KLM-1.6-Chat",
+  "alesha-pro/I-Deleted-Linux-ZeroApp-2B",
+  "Akahsizrr/voltron-1.1-mini",
+  "AuroraAI-Research/Aurora2-400M-A20M",
+  "allenai/DR-Tulu2-4B"
+ ],
+ "datasets": [
+  "fka/prompts.chat",
+  "Anthropic/hh-rlhf",
+  "Angais/pixel-art-atlas-1.4m",
+  "google/multimodal-knowledge-agent",
+  "poseljacob/tweet-human-vs-ai-v5",
+  "Jackrong/Qwen3.8-Flash-Next-Distill",
+  "zai-org/LongAlign-10k",
+  "LiquidAI/audio-fc",
+  "reflection/iris-safety-evals",
+  "openai/gdpval"
+ ]
+}

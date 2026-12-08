@@ -212,6 +212,12 @@ svg { flex: none; }
 /* filters live behind one button: the list keeps the room until someone wants to narrow it */
 .lh-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex: 1 1 auto; min-width: 0; }
 .fbtn { display: inline-flex; align-items: center; gap: 7px; height: 36px; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--ink2); font-size: 13px; font-weight: 600; cursor: pointer; flex: none; }
+.tst { text-decoration: none; } .tst svg { color: var(--worth); }
+/* "Tested by Nextfit": it was downloaded and run (/tested) */
+.tpill { display: inline-flex; align-items: center; flex: none; padding: 0 6px; border-radius: 6px; font-size: 10.5px; font-weight: 700; line-height: 17px; white-space: nowrap; color: var(--worth); background: var(--worth-bg); }
+.tpill.partly { color: var(--maybe); background: var(--maybe-bg); } .tpill.failed { color: var(--not); background: var(--not-bg); }
+.tbox { display: block; margin: 0 0 12px; padding: 9px 12px; border-radius: 12px; border: 1px solid var(--line2); background: var(--app); color: var(--ink2); font-size: 13px; line-height: 1.5; text-decoration: none; }
+.tbox:hover { border-color: var(--muted); } .tbox b { display: block; color: var(--worth); font-size: 12px; } .tbox.partly b { color: var(--maybe); } .tbox.failed b { color: var(--not); }
 .fbtn:hover, .fbtn[aria-expanded="true"] { border-color: var(--accent-line); color: var(--ink); }
 .fbtn[aria-expanded="true"] { background: var(--accent-soft); }
 .fbtn b { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; display: grid; place-items: center; background: var(--accent); color: var(--on-accent); font-size: 11px; }
@@ -719,6 +725,7 @@ body:has(.nt-card) .ixt { display: none; }
           <div class="lh-top">
             <h2 id="l-title"><span data-i="all_projects">All projects</span> <small id="l-count"></small></h2>
             <button type="button" class="fbtn" id="f-btn" aria-expanded="false" aria-controls="f-topic"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 20a1 1 0 0 0 .553.895l2 1A1 1 0 0 0 14 21v-7a2 2 0 0 1 .517-1.341L21.74 4.67A1 1 0 0 0 21 3H3a1 1 0 0 0-.742 1.67l7.225 7.989A2 2 0 0 1 10 14z" /></svg><span data-i="filters">Filters</span><b id="f-n" hidden></b></button>
+            <a class="fbtn tst" href="/tested"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.1V12a9 9 0 1 1-5.3-8.2"/><path d="m8.5 11.5 3 3L21 5"/></svg><span data-i="tested">Tested</span></a>
           </div>
           <div class="filters" role="group" aria-label="Filters">
             <label class="sel topic-sel"><span class="sr" data-i="topic">Topic</span><select id="f-topic"></select></label>
@@ -857,6 +864,7 @@ addEventListener("DOMContentLoaded", function () {
       v_worth: "Worth it", v_maybe: "Maybe", v_not: "Not worth it",
       c_high: "High confidence", c_medium: "Medium confidence", c_low: "Low confidence", how_sure: "confidence",
       quick: "Quick card, review coming", clear: "Clear the search",
+      tested: "Tested", t_by: "Tested by Nextfit", t_ok: "Tested", t_partly: "Tested: a catch", t_failed: "Tested: did not run",
       foot: "That's everything here.", how: "How Nextfit judges", rss: "RSS: every new review (not your briefing)", rss_short: "RSS of all reviews", open_data: "Open data", privacy: "Privacy", code_src: "Source code (MIT)", t9: "Top 10", t9_card: "<b>Use Claude a lot?</b> The 10 best skills, rated out of 10 with an example of each at work.", t9_go: "Top 10", lab_p: "Prompt lab · 2 min", tok_p: "Token lab · 2 min", lab_x: "Hide these tabs", lab_open: "AI labs: better answers, fewer tokens",
       ix_t0: "Prompts", ix_t1: "Tokens", ix_p_h: "Make AI understand you the first time", ix_p_p: "Better answers. Less back and forth.", ix_p_go: "Open the Prompt lab",
       ix_g1: "Goal", ix_g2: "Context", ix_g3: "Limits", ix_g4: "Format", ix_g5: "Example",
@@ -907,6 +915,7 @@ addEventListener("DOMContentLoaded", function () {
       v_worth: "يستحق", v_maybe: "ربما", v_not: "لا يستحق",
       c_high: "ثقة عالية", c_medium: "ثقة متوسطة", c_low: "ثقة منخفضة", how_sure: "الثقة",
       quick: "بطاقة سريعة، المراجعة قادمة", clear: "امسح البحث",
+      tested: "مختبَرة", t_by: "اختبره Nextfit", t_ok: "مختبَر", t_partly: "مختبَر: فيه ملاحظة", t_failed: "مختبَر: لم يعمل",
       foot: "هذا كل شيء هنا.", how: "كيف يحكم Nextfit", rss: "RSS: كل المراجعات الجديدة (غير نشرتك)", rss_short: "RSS لكل المراجعات", open_data: "بيانات مفتوحة", privacy: "الخصوصية", code_src: "الكود المصدري (MIT)", t9: "أفضل 10", t9_card: "<b>تستخدم Claude كثيرًا؟</b> أفضل 10 مهارات، مقيّمة من 10 مع مثال لكل واحدة وهي تشتغل.", t9_go: "أفضل 10", lab_p: "مختبر الطلبات · دقيقتان", tok_p: "مختبر التوكنز · دقيقتان", lab_x: "أخفِ هذي التبويبات", lab_open: "مختبرات الذكاء الاصطناعي: إجابات أفضل وتوكنز أقل",
       ix_t0: "الطلبات", ix_t1: "التوكنز", ix_p_h: "اسأل الذكاء الاصطناعي يفهمك من أول مرة", ix_p_p: "إجابات أفضل، وأخذ وعطا أقل.", ix_p_go: "افتح مختبر الطلبات",
       ix_g1: "الهدف", ix_g2: "السياق", ix_g3: "الحدود", ix_g4: "الشكل", ix_g5: "المثال",
@@ -1192,7 +1201,7 @@ addEventListener("DOMContentLoaded", function () {
   function row(c) {
     var sub = c.week > 0 ? t("this_week", { n: k(c.week) }) : c.source === "huggingface" ? (c.downloads ? k(c.downloads) + " ↓" : sortName(c)) : esc(c.lang || "–");
     return '<button type="button" class="row" role="listitem" data-n="' + esc(c.id) + '" aria-current="' + (sel && sel.id === c.id) + '">' + avatar(c) +
-      '<span class="nm"><b><span class="en" dir="ltr">' + esc(c.name) + "</span>" + (c.new ? '<span class="new">NEW</span>' : "") + (c.source === "huggingface" ? '<span class="src">🤗 ' + esc(sortName(c)) + "</span>" : "") +
+      '<span class="nm"><b><span class="en" dir="ltr">' + esc(c.name) + "</span>" + (c.new ? '<span class="new">NEW</span>' : "") + (c.tested ? '<span class="tpill ' + esc(c.tested.state) + '" title="' + esc(c.tested[lang === "ar" ? "ar" : "en"]) + '">' + esc(t("t_" + c.tested.state)) + "</span>" : "") + (c.source === "huggingface" ? '<span class="src">🤗 ' + esc(sortName(c)) + "</span>" : "") +
       (function (u) { return u && useOf(u) ? '<span class="utag">' + esc(uname(u)) + "</span>" : ""; })((c.uses || []).indexOf(state.use) >= 0 ? state.use : (c.uses || [])[0]) +
       '</b><small class="en" lang="en" dir="auto">' + esc(c.what) + "</small></span>" + vtop(c) +
       '<span class="num"><b>' + starsOf(c) + "</b><small>" + sub + "</small></span></button>";
@@ -1372,6 +1381,7 @@ addEventListener("DOMContentLoaded", function () {
         '<span class="vc-name">' + VERDICT(c.verdict) + "</span>" +
         '<span class="conf3 ' + esc(c.confidence) + '" title="' + esc(c.confidence_why) + '"><i' + (level >= 1 ? ' class="on"' : "") + "></i><i" + (level >= 2 ? ' class="on"' : "") + "></i><i" + (level >= 3 ? ' class="on"' : "") + "></i>" + CONF(c.confidence) + "</span></div>" +
       '<p class="vc-why en" lang="en" dir="auto">' + esc(c.reason) + "</p>" +
+      (c.tested ? '<a class="tbox ' + esc(c.tested.state) + '" href="/tested#' + esc(c.id) + '"><b>' + esc(t("t_by") + " · " + c.tested.date) + "</b>" + esc(c.tested[lang === "ar" ? "ar" : "en"]) + "</a>" : "") +
       '<dl class="fitlist">' +
         item(t("best_for"), c.who ? '<span class="en" lang="en" dir="auto">' + esc(c.who.replace(/[.\s]+$/, "")) + "</span>" : "") +
         item(t("good_for"), (c.uses || []).filter(useOf).length ? '<span class="ugood">' + c.uses.filter(useOf).map(function (u) { return '<button type="button" data-goto-use="' + esc(u) + '">' + esc(uname(u)) + "</button>"; }).join("") + "</span>" : "") +
@@ -1731,7 +1741,7 @@ addEventListener("DOMContentLoaded", function () {
 </script>
 <script type="module">
   // the 3D map: lightweight CSS 3D, no libraries; hidden on phones, where it returns null
-  import { mountHero3D } from "./hero3d/nextfit-hero3d.js?v=5";
+  import { mountHero3D } from "./hero3d/nextfit-hero3d.js?v=6";
   var hero = mountHero3D(document.getElementById("hero3d"), { title: false, minWidth: 0 });
   var wrap = document.getElementById("hero3d-wrap");
   if (wrap.scrollWidth > wrap.clientWidth) wrap.scrollLeft = (wrap.scrollWidth - wrap.clientWidth) / 2 * (document.dir === "rtl" ? -1 : 1);

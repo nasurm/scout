@@ -1,0 +1,137 @@
+<!doctype html><html lang="en" dir="ltr" data-theme="dark"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>AI models and datasets, tested for real · Nextfit</title>
+<meta name="description" content="Nextfit downloads open AI models and datasets and runs them: how fast, how much memory, and what their pages leave out. Failures stay on the list.">
+<link rel="canonical" href="%%SITE%%/tested">
+<meta property="og:site_name" content="Nextfit"><meta property="og:type" content="website"><meta property="og:url" content="%%SITE%%/tested">
+<meta property="og:title" content="Tested by Nextfit, not just read"><meta property="og:description" content="Open AI models and datasets, downloaded and run. Failures stay on the list.">
+<meta property="og:image" content="%%SITE%%/brand/og.png"><meta name="twitter:card" content="summary_large_image"><meta name="theme-color" content="#0F141D">
+<link rel="icon" type="image/png" sizes="32x32" href="/brand/icon-32.png"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script>(function(){var d=document.documentElement,g=function(k){try{return localStorage.getItem("nextfit-"+k)}catch(e){return null}};
+var q=/[?&]lang=(ar|en)\b/.exec(location.search),l=q?q[1]:g("lang")||((navigator.language||"").slice(0,2)==="ar"?"ar":"en");
+d.lang=l;d.dir=l==="ar"?"rtl":"ltr";d.setAttribute("data-theme",g("mode")==="light"?"light":"dark")})();</script>
+<style>%%CSS%%
+/* /tested: the skills page's look, plus the boards and a result's details */
+.pg { gap: 12px; }
+.boards { display: flex; gap: 6px; flex-wrap: wrap; } .boards:empty { display: none; }
+.boards button { height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line2); background: transparent; color: var(--ink2); font-size: 12.5px; font-weight: 650; }
+.boards button[aria-pressed="true"] { border-color: var(--accent-line); background: var(--accent-soft); color: var(--accent-ink); }
+.row { grid-template-columns: 20px minmax(0, 1fr) auto; gap: 10px; padding: 5px 8px; }
+.row .nm b { font-size: 14px; } .row .nm b span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row.say .nm small { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.45; }
+.rt .meter i { background: var(--accent); }
+.dot { width: 18px; height: 18px; display: grid; place-items: center; border-radius: 50%; }
+.dot svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.ok { color: var(--worth); background: var(--worth-bg); } .partly { color: var(--maybe); background: var(--maybe-bg); } .failed { color: var(--not); background: var(--not-bg); }
+dialog { width: min(560px, 100%); max-width: none; max-height: 92dvh; margin: auto; padding: 18px 16px calc(16px + env(safe-area-inset-bottom)); border: 1px solid var(--line2); border-radius: 20px; background: var(--surface); color: var(--ink2); }
+dialog::backdrop { background: rgb(0 0 0 / .6); }
+@media (max-width: 560px) { dialog { margin-bottom: 0; border-radius: 20px 20px 0 0; border-width: 1px 0 0; } }
+dialog[open] { animation: rise .25s cubic-bezier(.2,.8,.2,1); }
+dialog h2 { margin: 10px 0 0; font-size: 19px; line-height: 1.25; color: var(--ink); overflow-wrap: anywhere; text-align: start; }
+dialog .state { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; font-size: 12.5px; font-weight: 700; }
+dialog .line { margin: 8px 0 12px; font-size: 14.5px; line-height: 1.6; }
+dialog dl { margin: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 10px 16px; }
+dialog dt { color: var(--muted); font-size: 12px; } dialog dd { margin: 0; color: var(--ink); font-weight: 700; font-size: 14px; }
+dialog .sub { margin: 12px 0 0; color: var(--muted); font-size: 12.5px; line-height: 1.5; }
+.acts { display: flex; gap: 8px; margin-top: 14px; }
+.acts > * { flex: 1; min-height: 42px; display: grid; place-items: center; border-radius: 12px; border: 1px solid var(--line2); background: transparent; color: var(--ink); font-size: 13.5px; font-weight: 700; text-decoration: none; text-align: center; }
+.acts .main { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+@media (prefers-reduced-motion: reduce) { *, dialog[open] { animation: none !important; transition: none !important; } }
+</style></head><body>
+<div class="pg">
+  <header class="top">
+    <a class="logo" href="/" aria-label="Nextfit"><img class="wm-dark" src="/brand/logo-dark.png" alt="Nextfit"><img class="wm-light" src="/brand/logo-light.png" alt=""></a>
+    <div class="tools">
+      <button class="ibtn" id="lang" type="button" aria-label="العربية / English">ع</button>
+      <button class="ibtn" id="theme" type="button" aria-label="Light or dark"><span class="i-moon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg></span><span class="i-sun"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg></span></button>
+    </div>
+  </header>
+  <section class="hero"><h1><span data-t="h1a">Tested,</span> <span data-t="h1b">not just read</span></h1><p data-t="sub"></p></section>
+  <div class="seg" id="tabs" role="group"></div>
+  <div class="boards" id="boards" role="group"></div>
+  <ol class="list" id="list"></ol>
+  <noscript><ul>%%PLAIN%%</ul></noscript>
+  <p class="foot"><a href="https://github.com/nasurm/scout/tree/main/checks" rel="noopener" data-t="how"></a> · <a href="/" data-t="home"></a></p>
+</div>
+<dialog id="d" aria-labelledby="d-name"></dialog>
+<script>
+(function () {
+  var DATA = %%DATA%%, root = document.documentElement, $ = function (i) { return document.getElementById(i); };
+  var STR = {
+    en: { h1a: "Tested,", h1b: "not just read", sub: "We ran these ourselves. Failures stay listed.", how: "How we test", home: "All of Nextfit",
+      surprises: "Surprises", models: "Models", datasets: "Datasets", speed: "Fastest", gpu_gb: "Lightest", right: "Most right", failed_b: "Did not run",
+      ok: "Works", partly: "Works, with a catch", failed: "Did not run", tps: "tokens/s", gb: "GB", rows: "rows",
+      f_speed: "Speed", f_mem: "GPU memory", f_down: "Download", f_load: "Time to load", f_right: "Right answers", f_rows: "Rows read", f_rep: "Repeated rows", f_empty: "Empty cells",
+      sec: "s", first: "first ", a_sum: "a sum", a_fact: "a fact", a_json: "JSON", a_exact: "an exact reply", a_arabic: "Arabic", wrong: "Missed: ", none_wrong: "Got all five right: a sum, a fact, JSON, an exact reply and Arabic.",
+      on: "Tested {d}, version {v}.", hand: " Confirmed by hand.", safe: " Tested means it ran, not that it is safe.", proof: "See the raw result", open: "Open its review", close: "Close", empty: "Nothing here yet." },
+    ar: { h1a: "جرّبناها،", h1b: "ما اكتفينا بالقراءة", sub: "شغّلناها بأنفسنا، وما فشل يبقى في القائمة.", how: "كيف نختبر", home: "كل Nextfit",
+      surprises: "مفاجآت", models: "النماذج", datasets: "البيانات", speed: "الأسرع", gpu_gb: "الأخف", right: "الأكثر صوابًا", failed_b: "لم تعمل",
+      ok: "يعمل", partly: "يعمل، مع ملاحظة", failed: "لم يعمل", tps: "توكن/ث", gb: "GB", rows: "صف",
+      f_speed: "السرعة", f_mem: "ذاكرة المعالج الرسومي", f_down: "حجم التنزيل", f_load: "وقت التحميل", f_right: "الإجابات الصحيحة", f_rows: "الصفوف المقروءة", f_rep: "الصفوف المكررة", f_empty: "الخانات الفارغة",
+      sec: "ث", first: "أول ", a_sum: "الحساب", a_fact: "معلومة", a_json: "JSON", a_exact: "الرد الحرفي", a_arabic: "العربية", wrong: "أخطأ في: ", none_wrong: "أجاب عن الخمسة: الحساب، معلومة، JSON، الرد الحرفي، والعربية.",
+      on: "اختُبر في {d}، الإصدار {v}.", hand: " وتأكدنا يدويًا.", safe: " «مختبَر» تعني أنه عمل، لا أنه آمن.", proof: "النتيجة الخام", open: "افتح مراجعته", close: "إغلاق", empty: "لا شيء هنا بعد." }
+  };
+  var ICON = { ok: '<path d="M5 12.5l4.5 4.5L19 7.5"/>', partly: '<path d="M12 6v7M12 17.5v.01"/>', failed: '<path d="M7 7l10 10M17 7L7 17"/>' };
+  var lang = root.lang, tab, board = "speed";
+  var t = function (k) { return STR[lang][k]; };
+  var esc = function (s) { return String(s).replace(/[&<>"']/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; }); };
+  var num = function (n) { return Number(n).toLocaleString("en-US"); };
+  var dot = function (s) { return '<span class="dot ' + s + '"><svg viewBox="0 0 24 24" aria-hidden="true">' + ICON[s] + "</svg></span>"; };
+  var by = function (f) { return function (a, b) { return f(a) - f(b) || b.stars - a.stars; }; };
+  var ran = function (r) { return r.sort === "model" && r.state !== "failed"; };
+  var BOARDS = {
+    speed: { list: function () { return DATA.filter(ran).sort(by(function (r) { return -r.speed; })); }, val: function (r) { return Math.round(r.speed); }, unit: "tps", bar: function (r, top) { return r.speed / top; }, size: function (r) { return r.speed; } },
+    gpu_gb: { list: function () { return DATA.filter(ran).sort(by(function (r) { return r.gpu_gb; })); }, val: function (r) { return r.gpu_gb.toFixed(1); }, unit: "gb", size: function (r) { return r.gpu_gb; } },
+    right: { list: function () { return DATA.filter(function (r) { return ran(r) && r.chat; }).sort(by(function (r) { return -r.right * 1e4 - r.speed; })); }, val: function (r) { return r.right; }, of: 5, size: function (r) { return r.right; } },
+    failed_b: { list: function () { return DATA.filter(function (r) { return r.sort === "model" && r.state === "failed"; }); }, say: true }
+  };
+  var TABS = {
+    surprises: function () { return DATA.filter(function (r) { return r.state !== "ok"; }).sort(by(function (r) { return -r.stars; })); },
+    models: null,
+    datasets: function () { return DATA.filter(function (r) { return r.sort === "dataset"; }).sort(by(function (r) { return { ok: 0, partly: 1, failed: 2 }[r.state]; })); }
+  };
+  function draw() {
+    root.lang = lang; root.dir = lang === "ar" ? "rtl" : "ltr"; $("lang").textContent = lang === "ar" ? "EN" : "ع";
+    document.querySelectorAll("[data-t]").forEach(function (e) { e.textContent = t(e.getAttribute("data-t")); });
+    $("tabs").innerHTML = Object.keys(TABS).filter(function (k) { return k === "models" ? DATA.some(function (r) { return r.sort === "model"; }) : TABS[k]().length; })
+      .map(function (k) { return '<button type="button" data-k="' + k + '" aria-pressed="' + (k === tab) + '">' + t(k) + "</button>"; }).join("");
+    $("boards").innerHTML = tab !== "models" ? "" : Object.keys(BOARDS).filter(function (k) { return BOARDS[k].list().length; })
+      .map(function (k) { return '<button type="button" data-b="' + k + '" aria-pressed="' + (k === board) + '">' + t(k) + "</button>"; }).join("");
+    var b = tab === "models" ? BOARDS[board] : null, list = b ? b.list() : TABS[tab](), top = b && b.size ? Math.max.apply(null, list.map(b.size).concat([0.1])) : 1;
+    $("list").innerHTML = list.map(function (r, n) {
+      var ranked = b && !b.say;
+      var right = ranked ? '<span class="rt"><b>' + b.val(r) + "<small>" + (b.of ? "/" + b.of : " " + t(b.unit)) + '</small></b><span class="meter"><i style="width:' + Math.round(100 * b.size(r) / (b.of || top)) + '%"></i></span></span>' : "<span></span>";
+      return '<li style="animation-delay:' + Math.min(n * 25, 250) + 'ms"><button type="button" class="row' + (ranked || tab === "datasets" ? "" : " say") + '" data-id="' + esc(r.id) + '">' + (ranked ? '<span class="rk">' + (n + 1) + "</span>" : dot(r.state)) +
+        '<span class="nm"><b><span class="en">' + esc(r.name.split("/")[1]) + "</span></b><small>" + esc(ranked ? r.name.split("/")[0] : r[lang]) + "</small></span>" + right + "</button></li>";
+    }).join("") || '<li class="empty">' + t("empty") + "</li>";
+  }
+  function open(r) {
+    var f = [], miss = Object.keys(r.answers || {}).filter(function (k) { return !r.answers[k]; });
+    if (r.speed) f = [["f_speed", Math.round(r.speed) + " " + t("tps")], ["f_mem", r.gpu_gb.toFixed(1) + " GB"], ["f_down", r.download_gb.toFixed(1) + " GB"], ["f_load", Math.round(r.load_s) + " " + t("sec")]];
+    if (r.rows) f = [["f_rows", (r.cut ? t("first") : "") + num(r.rows)], ["f_rep", num(r.repeated)], ["f_empty", r.empty + "%"]];
+    if (r.chat) f.push(["f_right", r.right + " / " + r.asked]);
+    $("d").innerHTML = '<span class="state ' + r.state + '">' + t(r.state) + '</span><h2 id="d-name"><span class="en">' + esc(r.name) + '</span></h2><p class="line">' + esc(r[lang]) + "</p>" +
+      (f.length ? "<dl>" + f.map(function (x) { return "<div><dt>" + t(x[0]) + '</dt><dd><bdi>' + esc(x[1]) + "</bdi></dd></div>"; }).join("") + "</dl>" : "") +
+      (r.chat ? '<p class="sub">' + (miss.length ? t("wrong") + miss.map(function (k) { return t("a_" + k); }).join(lang === "ar" ? "، " : ", ") + "." : t("none_wrong")) + "</p>" : "") +
+      '<p class="sub">' + esc(t("on").replace("{d}", r.date).replace("{v}", r.version || "?")) + (r.by_hand ? t("hand") : "") + t("safe") + ' <a href="' + esc(r.proof) + '" target="_blank" rel="noopener">' + t("proof") + "</a></p>" +
+      '<div class="acts"><button type="button" data-x>' + t("close") + "</button>" + (r.listed ? '<a class="main" href="/#' + esc(r.id) + '">' + t("open") + "</a>" : "") + "</div>";
+    $("d").showModal();
+  }
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest("button");
+    if (e.target === $("d") || (b && b.hasAttribute("data-x"))) return $("d").close();
+    if (!b) return;
+    if (b.dataset.k) { tab = b.dataset.k; history.replaceState(null, "", "#" + tab); draw(); }
+    else if (b.dataset.b) { board = b.dataset.b; draw(); }
+    else if (b.dataset.id) open(DATA.filter(function (r) { return r.id === b.dataset.id; })[0]);
+  });
+  $("lang").onclick = function () { lang = lang === "ar" ? "en" : "ar"; try { localStorage.setItem("nextfit-lang", lang); } catch (e) {} draw(); };
+  $("theme").onclick = function () { var m = root.getAttribute("data-theme") === "light" ? "dark" : "light"; root.setAttribute("data-theme", m); try { localStorage.setItem("nextfit-mode", m); } catch (e) {} };
+  var h = decodeURIComponent(location.hash.slice(1)), one = DATA.filter(function (r) { return r.id === h; })[0];
+  tab = TABS.hasOwnProperty(h) ? h : one ? one.sort + "s" : TABS.surprises().length ? "surprises" : "datasets";
+  draw();
+  if (one) open(one);
+})();
+</script></body></html>

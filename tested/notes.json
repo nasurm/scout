@@ -1,0 +1,14 @@
+{
+ "hfd:Anthropic/hh-rlhf": {"state": "partly",
+  "en": "Opens fine, but in 740 training pairs the better and the worse answer are the same text, and 92% of test rows start with a question that is also in training.",
+  "ar": "تفتح بلا مشاكل، لكن في 740 زوجًا من بيانات التدريب الإجابة الأفضل والأسوأ نص واحد، و92% من صفوف الاختبار تبدأ بسؤال موجود في التدريب."},
+ "hfd:poseljacob/tweet-human-vs-ai-v5": {"state": "partly",
+  "en": "Opened the usual way, you get 14 rows of an evaluation log. The 2,526 training rows are there, but you have to name their file.",
+  "ar": "بالفتح المعتاد تحصل على 14 صفًا من سجل تقييم. صفوف التدريب الـ2,526 موجودة، لكن عليك أن تحدد ملفها بالاسم."},
+ "hfd:google/multimodal-knowledge-agent": {"state": "partly",
+  "en": "Opened the usual way, you get one image. The 10 showcase tasks are folders you have to download yourself.",
+  "ar": "بالفتح المعتاد تحصل على صورة واحدة. المهام العشر مجلدات عليك تنزيلها بنفسك."},
+ "hfd:Jackrong/Qwen3.8-Flash-Next-Distill": {"state": "ok",
+  "en": "49,019 rows, exactly what its page promises. No repeated rows, nothing empty.",
+  "ar": "49,019 صفًا، كما تعد صفحتها تمامًا. لا صفوف مكررة ولا خانات فارغة."}
+}

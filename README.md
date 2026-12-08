@@ -70,6 +70,10 @@ RSS feed of the newest reviews.
   `list_topics` and `spotted_early`, for Claude, ChatGPT, Cursor and other MCP clients. Answers link each project's page.
 - **README badge** (`/badge/<id>.svg`) and the **browser extension** in `extension/`, which shows the verdict on GitHub and
   Hugging Face pages.
+- **Tested by Nextfit** (`/tested`, data at `/api/tested`): models and datasets that were downloaded and run, not only read
+  about. Three views: surprises (what their pages leave out), model boards (fastest, lightest, most right answers) and
+  datasets; failures stay listed. A tested project shows it in the list, under its verdict and on its page, and has a README
+  badge (`/badge/<id>.svg?show=tested`). "Tested" means it ran that day, not that it is safe. How: [checks/](checks/README.md).
 - **IndexNow**: after each hour's reviews, Bing and the other IndexNow engines are told about the new pages.
 
 ## Briefings and accounts

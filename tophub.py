@@ -26,6 +26,8 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+import tested  # what Nextfit ran itself: models and datasets (checks/)
+
 sys.modules.setdefault("tophub", sys.modules[__name__])  # run as a script, this module is still "tophub" to newsletter.py
 
 
@@ -2504,6 +2506,7 @@ def out_item(r, day=None):
         "health": [{"label": a, "value": v, "tone": tone} for a, v, tone in health_lines(r, h)],
         "evidence": [{"label": a, "url": b} for a, b in evidence(r, h)],
         "try": [{"label": a, "url": b} for a, b in try_links(r, h, files)],
+        "tested": tested.RESULTS.get(r["id"]),
     }
 
 
@@ -2824,7 +2827,7 @@ ul.rel{{padding-left:18px}}.share{{display:flex;align-items:center;gap:8px;margi
 <h1>{e(it['name'])}</h1><p>{e(it['what'])}</p>
 <section class="fit"><small>DOES IT FIT?</small><div class="v">{VERDICT_EN[it['verdict']]}</div><p><b>{e(it['reason'])}</b></p>
 <small>{it['confidence'].capitalize()} confidence. {"AI review, " + e(it['reviewed_at']) + ". No person checked it." if it['worded'] else "Quick card from rules, before its review."} {e(it['confidence_why'])}</small>
-<dl>{fits}</dl>
+<dl>{fits}</dl>{tested.line(it.get("tested"), it["id"])}
 <p class="share"><small>SHARE</small>{share}<button type="button" data-pic="Instagram" title="Instagram" aria-label="Instagram" style="background:linear-gradient(45deg,#F58529,#DD2A7B 50%,#8134AF 75%,#515BD4);border-color:transparent"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="20" x="2" y="2" rx="5" ry="5" /><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" /><line x1="17.5" x2="17.51" y1="6.5" y2="6.5" /></svg></button><button type="button" data-pic="TikTok" title="TikTok" aria-label="TikTok" style="background:#000"><svg viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><path d="M12.525.02c1.31-.02 2.61-.01 3.91-.02.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79v4.03c-1.44-.05-2.89-.35-4.2-.97-.57-.26-1.1-.59-1.62-.93-.01 2.92.01 5.84-.02 8.75-.08 1.4-.54 2.79-1.35 3.94-1.31 1.92-3.58 3.17-5.91 3.21-1.43.08-2.86-.31-4.08-1.03-2.02-1.19-3.44-3.37-3.65-5.71-.02-.5-.03-1-.01-1.49.18-1.9 1.12-3.72 2.58-4.96 1.66-1.44 3.98-2.13 6.15-1.72.02 1.48-.04 2.96-.04 4.44-.99-.32-2.15-.23-3.02.37-.63.41-1.11 1.04-1.36 1.75-.21.51-.15 1.07-.14 1.61.24 1.64 1.82 3.02 3.5 2.87 1.12-.01 2.19-.66 2.77-1.61.19-.33.4-.67.41-1.06.1-1.79.06-3.57.07-5.36.01-4.03-.01-8.05.02-12.07z"/></svg></button><button type="button" title="Copy link" aria-label="Copy link" onclick="navigator.clipboard.writeText(location.href.split('#')[0]).then(()=>{{this.title='Copied';this.style.borderColor='#3FCF8E'}})"><svg viewBox="0 0 24 24" fill="none" stroke="#F5F7FA" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" /><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" /></svg></button></p></section>
 {f"<h2>Business fit</h2><p>{e(it['business'])}</p>" if it['business'] else ""}<h2>Technical fit</h2><p>{e(it['technical'])}</p>
 {f"<h2>Try it locally</h2><pre>{e(run)}</pre>" if run else ""}
@@ -5004,10 +5007,15 @@ def indexnow(limit=10000):
     return len(urls)
 
 
-def badge_svg(it):
-    """A README badge with a project's verdict: maintainers who add it link their visitors to its review."""
+def badge_svg(it, test=False):
+    """A README badge with a project's verdict: maintainers who add it link their visitors to its review. With test, what
+    happened when Nextfit ran it."""
     label, value = "Nextfit", VERDICT_EN.get((it or {}).get("verdict"), "Not reviewed yet")
     colour = VERDICT_COLOUR.get((it or {}).get("verdict"), "#8C96A8")
+    if test:
+        got = (it or {}).get("tested")
+        label, value = "Tested by Nextfit", f"{tested.BADGE[got['state']]} · {got['date']}" if got else "not tested yet"
+        colour = tested.COLOUR[got["state"]] if got else "#8C96A8"
     lw, vw = 10 + round(6.6 * len(label)), 10 + round(6.6 * len(value))
     w = lw + vw
     t = html.escape(f"{label}: {value}")
@@ -5020,12 +5028,17 @@ def badge_svg(it):
             f'<text x="{lw + vw / 2}" y="14" fill="{"#0F141D" if colour != "#8C96A8" else "#fff"}" font-weight="bold">{html.escape(value)}</text></g></svg>')
 
 
+def tested_page():
+    css = SKILLS_HTML.split("<style>", 1)[1].split("</style>", 1)[0].replace("%%TOKENS%%", _site_tokens())
+    return tested.page(SITE, css, {i: it for i in tested.RESULTS if (it := item(i))})
+
+
 def sitemap():
     rows =db().execute("SELECT id, worded_at FROM items WHERE worded_at IS NOT NULL ORDER BY score DESC LIMIT 45000").fetchall()
     urls = "".join(f"<url><loc>{SITE}/p/{html.escape(urllib.parse.quote(r['id'], safe=':/'))}</loc><lastmod>{r['worded_at'][:10]}</lastmod></url>" for r in rows)
     topics = "".join(f"<url><loc>{SITE}/t/{t[0]}</loc><changefreq>hourly</changefreq></url>" for t in TOPICS)
     topics += "".join(f"<url><loc>{SITE}/u/{u[0]}</loc><changefreq>hourly</changefreq></url>" for u in USES)
-    return f'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>{SITE}/</loc><changefreq>hourly</changefreq></url><url><loc>{SITE}/skills</loc><changefreq>daily</changefreq></url><url><loc>{SITE}/prompts</loc><changefreq>monthly</changefreq></url><url><loc>{SITE}/tokens</loc><changefreq>monthly</changefreq></url><url><loc>{SITE}/early</loc><changefreq>daily</changefreq></url><url><loc>{SITE}/privacy</loc></url>{topics}{urls}</urlset>'
+    return f'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>{SITE}/</loc><changefreq>hourly</changefreq></url><url><loc>{SITE}/skills</loc><changefreq>daily</changefreq></url><url><loc>{SITE}/prompts</loc><changefreq>monthly</changefreq></url><url><loc>{SITE}/tokens</loc><changefreq>monthly</changefreq></url><url><loc>{SITE}/early</loc><changefreq>daily</changefreq></url><url><loc>{SITE}/tested</loc><changefreq>weekly</changefreq></url><url><loc>{SITE}/privacy</loc></url>{topics}{urls}</urlset>'
 
 
 def rss():
@@ -5152,6 +5165,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(200, token_lab_page(), "text/html; charset=utf-8", "public, max-age=900")
             if path in ("/skills", "/skills/"):
                 return self.send(200, skills_page(), "text/html; charset=utf-8", "public, max-age=900")
+            if path in ("/tested", "/tested/"):
+                return self.send(200, tested_page(), "text/html; charset=utf-8", "public, max-age=900")
+            if path == "/api/tested":  # what Nextfit ran itself, as data
+                return self.send(200, {"items": [{"id": i, **t} for i, t in tested.RESULTS.items()]})
             if path == "/ads.txt":
                 return self.send(200, ads_txt(), "text/plain; charset=utf-8", "public, max-age=86400")
             if path in ("/early", "/early/"):
@@ -5172,7 +5189,7 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send(200, f.read(), "image/png", "public, max-age=86400")
             if path.startswith("/badge/") and path.endswith(".svg"):
                 it = item(urllib.parse.unquote(path[7:-4]))
-                return self.send(200, badge_svg(it).encode(), "image/svg+xml; charset=utf-8", "public, max-age=86400")
+                return self.send(200, badge_svg(it, test=params.get("show") == "tested").encode(), "image/svg+xml; charset=utf-8", "public, max-age=86400")
             if re.fullmatch(r"/[0-9A-Za-z-]{8,128}\.txt", path) and path[1:-4] == indexnow_key():
                 return self.send(200, indexnow_key(), "text/plain; charset=utf-8", "public, max-age=86400")
             if path == "/robots.txt":
