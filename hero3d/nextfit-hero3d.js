@@ -350,16 +350,20 @@ export function mountHero3D(container, opts = {}) {
     const s = spots.find((p) => p[0]) || (vw - r.right > r.left ? [1, vw - tw - m, midY] : [1, m, midY]);
     tip.style.transform = `translate(${Math.round(s[1])}px, ${Math.round(s[2])}px)`;
   }
+  function hideTip() {
+    clearTimeout(tipTimer);
+    tip.hidden = true;
+    tipFor = null;
+  }
   function hideTipSoon() {
     clearTimeout(tipTimer);
-    tipTimer = setTimeout(() => {
-      tip.hidden = true;
-      tipFor = null;
-    }, 200);
+    tipTimer = setTimeout(hideTip, 200);
   }
 
   // ------------------------------------------------ actions
+  // both leave the map, so its card goes too: on a phone no mouse leaves it and the page may not scroll
   function openRepo(id) {
+    hideTip();
     const repo = (overview && overview.featured.find((r) => r.id === id)) || { id };
     if (typeof o.onOpen === 'function') return o.onOpen(repo);
     location.hash = id; // the site's hashchange handler opens the project page
@@ -367,6 +371,7 @@ export function mountHero3D(container, opts = {}) {
   function browse(k) {
     const def = COMPONENTS[k] || {};
     if (!def.topics && !def.q) return;
+    hideTip();
     if (typeof o.onBrowse === 'function') return o.onBrowse(k, def);
     if (def.topics) {
       const btn = document.querySelector(`#nav .topic[data-t="${def.topics[0]}"]`);
@@ -429,11 +434,11 @@ export function mountHero3D(container, opts = {}) {
   tip.addEventListener('click', onClick);
   tip.addEventListener('focusin', () => clearTimeout(tipTimer));
   tip.addEventListener('focusout', hideTipSoon);
-  const onScroll = () => {
-    tip.hidden = true;
-    tipFor = null;
+  window.addEventListener('scroll', hideTip, { passive: true });
+  const onPress = (e) => {
+    if (!tip.hidden && !tip.contains(e.target) && !(container.contains(e.target) && owner(e.target))) hideTip(); // a tap anywhere else
   };
-  window.addEventListener('scroll', onScroll, { passive: true });
+  document.addEventListener('pointerdown', onPress);
 
   // ------------------------------------------------ scale to the card, pause off-screen, follow language
   function resize() {
@@ -510,7 +515,8 @@ export function mountHero3D(container, opts = {}) {
       container.removeEventListener('keydown', onKey);
       container.removeEventListener('focusin', onFocus);
       container.removeEventListener('focusout', hideTipSoon);
-      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('scroll', hideTip);
+      document.removeEventListener('pointerdown', onPress);
       tip.remove();
       container.innerHTML = '';
       container.classList.remove('nx', 'nx-paused');
