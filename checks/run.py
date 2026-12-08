@@ -3,6 +3,9 @@
     python run.py pick              # choose what to test, by the rule in README.md, into picked.json
     python run.py notebook models   # once: make the private notebook (or: datasets)
     python run.py run models        # test what is left; results into out/models/. Run again if Kaggle ends it early
+    python run.py again models      # second pass, set up as the authors say (authors.json); adds a newer line each
+    python run.py try models        # the second pass with short answers on a processor, only to see that the check works
+                                    # (a word after it: only the names with that word)
 
 Needs the kaggle, requests and websocket-client packages, Kaggle's token (~/.kaggle/access_token) and nasurm/ai-hub next
 to this repository (its kaggle/worker.py drives the session)."""
@@ -74,28 +77,30 @@ def cpu_session(worker, client):
     return s
 
 
-def run(kind):
+def run(kind, how="run", only=""):
     """One live session: sends the check, copies each result home as it lands, always stops the session at the end.
     Live, because saved runs ("Save & Run All", kernels push) can stay queued for a day (seen 2026-12-08)."""
     import worker
     from kaggle.api.kaggle_api_extended import KaggleApi
     code, slug, title = KINDS[kind]
-    names = left(kind)
+    authors = json.loads((HERE / "authors.json").read_text()) if how != "run" else {}
+    before = done(kind) if how != "try" else []
+    names = [n for n in authors if not any(r["id"] == "hf:" + n and r.get("as_authors") for r in before)] if authors else left(kind)
+    names = [n for n in names if only in n]
     if not names:
         return print("nothing left to test")
     api = KaggleApi()
     api.authenticate()
-    out = HERE / "out" / kind
+    out = HERE / "out" / (kind if how != "try" else "try")
     out.mkdir(parents=True, exist_ok=True)
-    before = done(kind)
     with api.build_kaggle_client() as client:
         worker.NOTEBOOK = f"{USER}/{slug}"
-        s = worker.Session(client) if kind == "models" else cpu_session(worker, client)
+        s = worker.Session(client) if kind == "models" and how != "try" else cpu_session(worker, client)
         try:
             s.wait_gpu(lambda: False)
             print("session started,", len(names), "to test", flush=True)
-            s.put("check.py", (HERE / code).read_text(encoding="utf-8").replace("NAMES = []", "NAMES = " + json.dumps(names), 1))
-            s.run("import subprocess, sys\nwith open('log.txt', 'w') as f: subprocess.run([sys.executable, '/kaggle/working/check.py'], stdout=f, stderr=f)")
+            s.put("check.py", (HERE / code).read_text(encoding="utf-8").replace("NAMES = []", "NAMES = " + json.dumps(names), 1).replace("AUTHORS = {}", "AUTHORS = " + json.dumps(authors), 1))
+            s.run(("import os; os.environ['MAX_NEW'] = '60'\n" if how == "try" else "") + "import subprocess, sys\nwith open('log.txt', 'w') as f: subprocess.run([sys.executable, '/kaggle/working/check.py'], stdout=f, stderr=f)")
             seen, lost = 0, 0
             while lost < 20:
                 time.sleep(15)
@@ -120,7 +125,7 @@ def run(kind):
     print(len(left(kind)), "left")
 
 
-def main(cmd, kind=None):
+def main(cmd, kind=None, only=""):
     if cmd == "pick":
         picked = {"models": [], "datasets": []}
         for it in catalog():
@@ -141,12 +146,12 @@ def main(cmd, kind=None):
                 "is_private": True, "enable_gpu": False, "enable_internet": True,
                 "dataset_sources": [], "competition_sources": [], "kernel_sources": []}))
             print(kaggle("kernels", "push", "-p", d, "--no-run"))
-    elif cmd == "run":
+    elif cmd in ("run", "again", "try"):
         sys.path.insert(0, str(HERE.parent.parent / "ai-hub" / "kaggle"))
         import worker
         while True:
             try:
-                return run(kind)
+                return run(kind, cmd, only)
             except worker.NoGpu:
                 print(time.strftime("%H:%M"), "no GPU free, asking again in 5 minutes", flush=True)
                 time.sleep(300)

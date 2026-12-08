@@ -786,13 +786,13 @@ d = tempfile.mkdtemp()
 ans = {"ok": True, "text": "391"}
 with open(os.path.join(d, "m.jsonl"), "w", encoding="utf-8") as f:
     for r in ({"id": "hf:o/a", "sort": "model", "runs": True, "tested_at": "2026-12-08", "tokens_per_s": 31.4, "gpu_gb": 3.61, "download_gb": 3.5, "load_s": 9,
-               "own_code": True, "chat": True, "answers": {"sum": ans, "fact": {**ans, "ok": False}}},
+               "own_code": True, "chat": True, "versions": {"transformers": "5"}, "answers": {"sum": ans, "fact": {**ans, "ok": False}}},
               {"id": "hf:o/b", "sort": "model", "runs": False, "tested_at": "2026-12-08", "errors": ["boom"]}):
         f.write(json.dumps(r) + chr(10))
 with open(os.path.join(d, "notes.json"), "w", encoding="utf-8") as f:
-    json.dump({"hf:o/b": {"state": "failed", "en": "Needs a newer library.", "ar": "يحتاج مكتبة أحدث."}}, f)
+    json.dump({"hf:o/a": {"answers": {"sum": False, "fact": True}}, "hf:o/b": {"state": "failed", "en": "Needs a newer library.", "ar": "يحتاج مكتبة أحدث."}}, f)
 t = tested.load(d)
-assert t["hf:o/a"]["state"] == "ok" and t["hf:o/a"]["right"] == 1 and "31 tokens" in t["hf:o/a"]["en"] and "own code" in t["hf:o/a"]["en"]
+assert t["hf:o/a"]["state"] == "ok" and t["hf:o/a"]["answers"] == {"sum": False, "fact": True} and t["hf:o/a"]["right"] == 1 and "31 tokens" in t["hf:o/a"]["en"] and "own code" in t["hf:o/a"]["en"]
 assert t["hf:o/b"]["state"] == "failed" and t["hf:o/b"]["en"] == "Needs a newer library." and t["hf:o/b"]["by_hand"]
 assert "did not run" in tophub.badge_svg({"verdict": "worth", "tested": t["hf:o/b"]}, test=True)
 assert "not tested yet" in tophub.badge_svg({"verdict": "worth"}, test=True)

@@ -2,7 +2,8 @@
 
 tested/*.jsonl holds what the checks measured (checks/, one JSON a line, newest last), tested/notes.json what was then
 confirmed by hand: {id: {"state": ok | partly | failed, "en": ..., "ar": ...}}. A note's words win over the automatic
-ones. "Tested" means it ran in our setup that day; it says nothing about safety."""
+ones, and its "answers": {question: true | false} over the automatic marking. When a thing was run twice the later line
+counts. "Tested" means it ran in our setup that day; it says nothing about safety."""
 import html, json, os
 
 DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "tested")
@@ -55,10 +56,10 @@ def load(folder=DIR):
                 t = {"state": note.get("state", state), "en": note.get("en", en), "ar": note.get("ar", ar), "date": r["tested_at"],
                      "by_hand": bool(note), "sort": r["sort"], "version": (r.get("revision") or "")[:8], "proof": f"{RAW}{name}#L{n}"}
                 if r["sort"] == "model" and r.get("runs"):
-                    a = r["answers"]
+                    a = {k: note.get("answers", {}).get(k, x["ok"]) for k, x in r["answers"].items()}
                     t.update(speed=r["tokens_per_s"], gpu_gb=r["gpu_gb"], download_gb=r["download_gb"], load_s=r["load_s"], own_code=r["own_code"],
-                             chat=r["chat"], right=sum(x["ok"] for x in a.values()) if r["chat"] else None, asked=len(a),
-                             answers={k: x["ok"] for k, x in a.items()} if r["chat"] else {})
+                             chat=r["chat"], right=sum(a.values()) if r["chat"] else None, asked=len(a),
+                             answers=a if r["chat"] else {}, library=r["versions"]["transformers"])
                 elif r["sort"] == "dataset" and r.get("opens"):
                     s = r["splits"].values()
                     t.update(rows=sum(x["rows"] for x in s), cut=any(x["cut"] for x in s), repeated=sum(x["duplicates"] for x in s),

@@ -27,7 +27,7 @@ d.lang=l;d.dir=l==="ar"?"rtl":"ltr";d.setAttribute("data-theme",g("mode")==="lig
 .ok { color: var(--worth); background: var(--worth-bg); } .partly { color: var(--maybe); background: var(--maybe-bg); } .failed { color: var(--not); background: var(--not-bg); }
 dialog { width: min(560px, 100%); max-width: none; max-height: 92dvh; margin: auto; padding: 18px 16px calc(16px + env(safe-area-inset-bottom)); border: 1px solid var(--line2); border-radius: 20px; background: var(--surface); color: var(--ink2); }
 dialog::backdrop { background: rgb(0 0 0 / .6); }
-@media (max-width: 560px) { dialog { margin-bottom: 0; border-radius: 20px 20px 0 0; border-width: 1px 0 0; } }
+@media (max-width: 560px) { .row { padding: 2px 8px; } .boards { gap: 5px; } .boards button { padding: 0 9px; font-size: 12px; } dialog { margin-bottom: 0; border-radius: 20px 20px 0 0; border-width: 1px 0 0; } }
 dialog[open] { animation: rise .25s cubic-bezier(.2,.8,.2,1); }
 dialog h2 { margin: 10px 0 0; font-size: 19px; line-height: 1.25; color: var(--ink); overflow-wrap: anywhere; text-align: start; }
 dialog .state { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; font-size: 12.5px; font-weight: 700; }
@@ -61,17 +61,17 @@ dialog .sub { margin: 12px 0 0; color: var(--muted); font-size: 12.5px; line-hei
   var DATA = %%DATA%%, root = document.documentElement, $ = function (i) { return document.getElementById(i); };
   var STR = {
     en: { h1a: "Tested,", h1b: "not just read", sub: "We ran these ourselves. Failures stay listed.", how: "How we test", home: "All of Nextfit",
-      surprises: "Surprises", models: "Models", datasets: "Datasets", speed: "Fastest", gpu_gb: "Lightest", right: "Most right", failed_b: "Did not run",
+      surprises: "Surprises", models: "Models", datasets: "Datasets", speed: "Fastest", gpu_gb: "Lightest", right: "Most right", failed_b: "With a catch",
       ok: "Works", partly: "Works, with a catch", failed: "Did not run", tps: "tokens/s", gb: "GB", rows: "rows",
       f_speed: "Speed", f_mem: "GPU memory", f_down: "Download", f_load: "Time to load", f_right: "Right answers", f_rows: "Rows read", f_rep: "Repeated rows", f_empty: "Empty cells",
       sec: "s", first: "first ", a_sum: "a sum", a_fact: "a fact", a_json: "JSON", a_exact: "an exact reply", a_arabic: "Arabic", wrong: "Missed: ", none_wrong: "Got all five right: a sum, a fact, JSON, an exact reply and Arabic.",
-      on: "Tested {d}, version {v}.", hand: " Confirmed by hand.", safe: " Tested means it ran, not that it is safe.", proof: "See the raw result", open: "Open its review", close: "Close", empty: "Nothing here yet." },
+      lib: "Run with transformers {l}.", on: "Tested {d}, version {v}.", hand: " Confirmed by hand.", safe: " Tested means it ran, not that it is safe.", proof: "See the raw result", open: "Open its review", close: "Close", empty: "Nothing here yet." },
     ar: { h1a: "جرّبناها،", h1b: "ما اكتفينا بالقراءة", sub: "شغّلناها بأنفسنا، وما فشل يبقى في القائمة.", how: "كيف نختبر", home: "كل Nextfit",
-      surprises: "مفاجآت", models: "النماذج", datasets: "البيانات", speed: "الأسرع", gpu_gb: "الأخف", right: "الأكثر صوابًا", failed_b: "لم تعمل",
+      surprises: "مفاجآت", models: "النماذج", datasets: "البيانات", speed: "الأسرع", gpu_gb: "الأخف", right: "الأكثر صوابًا", failed_b: "مع ملاحظة",
       ok: "يعمل", partly: "يعمل، مع ملاحظة", failed: "لم يعمل", tps: "توكن/ث", gb: "GB", rows: "صف",
       f_speed: "السرعة", f_mem: "ذاكرة المعالج الرسومي", f_down: "حجم التنزيل", f_load: "وقت التحميل", f_right: "الإجابات الصحيحة", f_rows: "الصفوف المقروءة", f_rep: "الصفوف المكررة", f_empty: "الخانات الفارغة",
       sec: "ث", first: "أول ", a_sum: "الحساب", a_fact: "معلومة", a_json: "JSON", a_exact: "الرد الحرفي", a_arabic: "العربية", wrong: "أخطأ في: ", none_wrong: "أجاب عن الخمسة: الحساب، معلومة، JSON، الرد الحرفي، والعربية.",
-      on: "اختُبر في {d}، الإصدار {v}.", hand: " وتأكدنا يدويًا.", safe: " «مختبَر» تعني أنه عمل، لا أنه آمن.", proof: "النتيجة الخام", open: "افتح مراجعته", close: "إغلاق", empty: "لا شيء هنا بعد." }
+      lib: "شغّلناه بمكتبة transformers {l}.", on: "اختُبر في {d}، الإصدار {v}.", hand: " وتأكدنا يدويًا.", safe: " «مختبَر» تعني أنه عمل، لا أنه آمن.", proof: "النتيجة الخام", open: "افتح مراجعته", close: "إغلاق", empty: "لا شيء هنا بعد." }
   };
   var ICON = { ok: '<path d="M5 12.5l4.5 4.5L19 7.5"/>', partly: '<path d="M12 6v7M12 17.5v.01"/>', failed: '<path d="M7 7l10 10M17 7L7 17"/>' };
   var lang = root.lang, tab, board = "speed";
@@ -85,7 +85,7 @@ dialog .sub { margin: 12px 0 0; color: var(--muted); font-size: 12.5px; line-hei
     speed: { list: function () { return DATA.filter(ran).sort(by(function (r) { return -r.speed; })); }, val: function (r) { return Math.round(r.speed); }, unit: "tps", bar: function (r, top) { return r.speed / top; }, size: function (r) { return r.speed; } },
     gpu_gb: { list: function () { return DATA.filter(ran).sort(by(function (r) { return r.gpu_gb; })); }, val: function (r) { return r.gpu_gb.toFixed(1); }, unit: "gb", size: function (r) { return r.gpu_gb; } },
     right: { list: function () { return DATA.filter(function (r) { return ran(r) && r.chat; }).sort(by(function (r) { return -r.right * 1e4 - r.speed; })); }, val: function (r) { return r.right; }, of: 5, size: function (r) { return r.right; } },
-    failed_b: { list: function () { return DATA.filter(function (r) { return r.sort === "model" && r.state === "failed"; }); }, say: true }
+    failed_b: { list: function () { return DATA.filter(function (r) { return r.sort === "model" && r.state !== "ok"; }); }, say: true }
   };
   var TABS = {
     surprises: function () { return DATA.filter(function (r) { return r.state !== "ok"; }).sort(by(function (r) { return -r.stars; })); },
@@ -115,7 +115,7 @@ dialog .sub { margin: 12px 0 0; color: var(--muted); font-size: 12.5px; line-hei
     $("d").innerHTML = '<span class="state ' + r.state + '">' + t(r.state) + '</span><h2 id="d-name"><span class="en">' + esc(r.name) + '</span></h2><p class="line">' + esc(r[lang]) + "</p>" +
       (f.length ? "<dl>" + f.map(function (x) { return "<div><dt>" + t(x[0]) + '</dt><dd><bdi>' + esc(x[1]) + "</bdi></dd></div>"; }).join("") + "</dl>" : "") +
       (r.chat ? '<p class="sub">' + (miss.length ? t("wrong") + miss.map(function (k) { return t("a_" + k); }).join(lang === "ar" ? "، " : ", ") + "." : t("none_wrong")) + "</p>" : "") +
-      '<p class="sub">' + esc(t("on").replace("{d}", r.date).replace("{v}", r.version || "?")) + (r.by_hand ? t("hand") : "") + t("safe") + ' <a href="' + esc(r.proof) + '" target="_blank" rel="noopener">' + t("proof") + "</a></p>" +
+      '<p class="sub">' + (r.library ? esc(t("lib").replace("{l}", r.library)) + " " : "") + esc(t("on").replace("{d}", r.date).replace("{v}", r.version || "?")) + (r.by_hand ? t("hand") : "") + t("safe") + ' <a href="' + esc(r.proof) + '" target="_blank" rel="noopener">' + t("proof") + "</a></p>" +
       '<div class="acts"><button type="button" data-x>' + t("close") + "</button>" + (r.listed ? '<a class="main" href="/#' + esc(r.id) + '">' + t("open") + "</a>" : "") + "</div>";
     $("d").showModal();
   }
