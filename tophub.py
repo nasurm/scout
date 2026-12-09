@@ -3696,7 +3696,7 @@ def _site_tokens():
 
 
 LABS = {
-    "prompts": ("Prompt lab", "Learn to ask AI for what you want: the five parts of a clear request, side-by-side examples, and a "
+    "prompts": ("Prompt lab", "Learn to ask AI for what you want: the result, context, a real example, a quick look at what works, and room for its questions, side-by-side examples, and a "
                 "live check for your own prompt. Free, in English and Arabic."),
     "tokens": ("Token lab", "Same results, fewer tokens: five habits for chat apps, coding agents and paid APIs, "
                "and a rough token count for anything you paste. Free, in English and Arabic."),
@@ -3747,7 +3747,7 @@ a { color: inherit; } button, textarea { font: inherit; color: inherit; } button
 [tabindex="-1"]:focus, [tabindex="-1"]:focus-visible { outline: none; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
 /* the five parts: each has a colour AND its name everywhere, so colour is never the only cue */
-:root { --p-goal: var(--accent); --p-context: var(--biz); --p-limits: var(--tech); --p-format: var(--new); --p-example: var(--maybe); }
+:root { --p-goal: var(--accent); --p-context: var(--biz); --p-research: var(--tech); --p-ask: var(--new); --p-example: var(--maybe); }
 .pg { max-width: 1040px; margin: 0 auto; padding: 14px 16px 32px; }
 .top { display: flex; align-items: center; gap: 6px; margin-bottom: 18px; }
 .logo { flex: 1; display: flex; text-decoration: none; }
@@ -3896,6 +3896,10 @@ textarea::placeholder { color: var(--muted); }
 @media (max-width: 520px) { .labs a { height: 36px; padding: 0 10px; } .logo img { height: 22px; } }
 /* a typed message keeps its line breaks */
 .tx { white-space: pre-line; }
+.prev { display: inline-block; padding: 1px 9px; border: 1px dashed var(--line2); border-radius: 8px; color: var(--muted); font-size: 12.5px; font-weight: 650; }
+/* phones: one step fits one screen, Next included (titles a size down, tighter gaps, the faded choice you didn't pick hidden) */
+@media (max-width: 520px) { #stage h2 { font-size: 24px; } #stage .lbl { margin-top: 14px; } .quiz.pq .opt.dim { display: none; }
+  #stage textarea#mine { min-height: 64px; } #stage .row { margin-top: 12px; } }
 /* token lab: the count under each option, shown once you pick */
 .tk { display: inline-block; margin-top: 8px; padding: 2px 9px; border-radius: 99px; background: var(--soft); color: var(--ink2); font: 600 12px/1.6 var(--mono); }
 .opt.right .tk { background: var(--worth); color: var(--app); } .opt.wrong .tk { background: var(--not); color: var(--app); }
@@ -3942,7 +3946,7 @@ textarea::placeholder { color: var(--muted); }
 # shared by both labs: helpers, the words both pages use, and the language and theme buttons
 LAB_COMMON_JS = r"""
   var root = document.documentElement, $ = function (id) { return document.getElementById(id); };
-  var PARTS = ["goal", "context", "limits", "format", "example"];  // the five colours, by position
+  var PARTS = ["goal", "context", "example", "research", "ask"];  // the five colours, by position
   var C = {
     en: { lab_p: "Prompts", lab_t: "Tokens", home: "Nextfit", skills: "Top 10 skills for Claude", source: "Source code (MIT)",
           copied: "Copied", none: "Write something first", back: "Back", next: "Next", score: "{n} right", t_prompts: "Prompt lab", t_tokens: "Token lab" },
@@ -3995,17 +3999,17 @@ PROMPT_LAB_JS = r"""
       step: "{n}/5", spot: "Which one would you send?", right: "Right.", wrong: "The other one gets the better answer.",
       yours: "Now write yours", use: "Use the example", finish: "See my prompt",
       ok: "{part} ✓", keys: "Ctrl + Enter for the next step",
-      goal: "Goal", context: "Context", limits: "Limits", format: "Format", example: "Example",
-      goal_t: "Say what you want done", goal_l: "Start with the job: write, fix, plan, compare.",
+      goal: "Result", context: "Context", example: "Example", research: "Research", ask: "Ask me",
+      goal_t: "Say the result you want, not the steps", goal_l: "Describe what done looks like: what it's for, how long, what shape. Let the AI work out how to get there.",
       context_t: "Say who you are and who it's for", context_l: "It knows nothing about you or your readers unless you tell it.",
-      limits_t: "Say how long, and what to leave out", limits_l: "A word count and a tone help. So does a list of things you don't want.",
-      format_t: "Say how you want it laid out", format_l: "A table, numbered steps, an email you can paste as is.",
-      example_t: "Show it one line you like", example_l: "A real sample tells it more than \"catchy\" or \"professional\" ever will.",
-      goal_y: "It knows which job to do now.", context_y: "Now it can write for your actual readers.", limits_y: "It'll stay short and skip what you ruled out.",
-      format_y: "You can paste the result straight in.", example_y: "It can copy your style instead of guessing it.",
-      goal_g: "What do you actually want?", context_g: "Who's this for?", limits_g: "How long? What tone?", format_g: "Laid out how?", example_g: "What does good look like to you?",
-      goal_h: "Start with what you want: write, plan, fix…", context_h: "Try \"I run…\" or \"it's for…\"", limits_h: "Try \"under 100 words\"",
-      format_h: "Try \"as a table\"", example_h: "Try \"something like: …\"",
+      example_t: "Show it one real example you like", example_l: "A real sample tells it more than \"catchy\" or \"professional\" ever will.",
+      research_t: "For bigger jobs, let it look first", research_l: "Ask it to check how good ones are usually done first. Best for big jobs, in a chat that can search the web.",
+      so_far: "your prompt so far", ask_t: "Let it ask you", ask_l: "End by inviting questions. It'll catch what you forgot to say instead of guessing.",
+      goal_y: "It knows what a good result looks like.", context_y: "Now it can write for your actual readers.", example_y: "It can match your style instead of guessing it.",
+      research_y: "It'll build on what already works, not on a guess.", ask_y: "Anything you left out comes back as a question, not a guess.",
+      goal_g: "What should the result do?", context_g: "Who's this for?", example_g: "What does good look like to you?", research_g: "How is this usually done well?", ask_g: "What did you forget to mention?",
+      goal_h: "Try \"I want … that …\"", context_h: "Try \"I run…\" or \"it's for…\"", example_h: "Try \"something like: …\"",
+      research_h: "Try \"first check how good … are usually done\"", ask_h: "Try \"ask me up to 3 questions first\"",
       built: "Your prompt", clarity: "parts in", guessing: "What the AI would have to guess", guessed: "Nothing left to guess.",
       ghost: "+ {part}", empty: "Your answers show up here.",
       done_h: "Here's your prompt", done_p: "You picked the better ask {n} times out of 5. Send it, then try the one-liner and compare.",
@@ -4025,17 +4029,17 @@ PROMPT_LAB_JS = r"""
       step: "{n}/5", spot: "أيهم بترسل؟", right: "صح.", wrong: "الثاني يجيب إجابة أفضل.",
       yours: "الحين اكتب طلبك", use: "استخدم المثال", finish: "شوف طلبي",
       ok: "{part} ✓", keys: "Ctrl + Enter للخطوة التالية",
-      goal: "الهدف", context: "السياق", limits: "الحدود", format: "الشكل", example: "المثال",
-      goal_t: "قل وش تبي ينسوّى", goal_l: "ابدأ بالمهمة: اكتب، صلّح، خطّط، قارن.",
+      goal: "النتيجة", context: "السياق", example: "المثال", research: "البحث", ask: "اسألني",
+      goal_t: "قل النتيجة اللي تبيها، مو الخطوات", goal_l: "وصّف شكل الشي لما يخلص: لأي غرض، كم طوله، وبأي شكل. وخله هو يعرف كيف يوصل لها.",
       context_t: "قل مين أنت ولمين الكلام", context_l: "ما يعرف عنك ولا عن جمهورك شي إلا إذا قلت له.",
-      limits_t: "حدد الطول، ووش ما تبيه", limits_l: "عدد كلمات ونبرة يساعدون، وكذلك قائمة باللي ما تبيه.",
-      format_t: "قل كيف تبي الشكل", format_l: "جدول، خطوات مرقمة، إيميل تنسخه زي ما هو.",
-      example_t: "وره سطر واحد يعجبك", example_l: "مثال حقيقي يوصل له أكثر من كلمة «جذاب» أو «احترافي».",
-      goal_y: "الحين عرف وش المهمة.", context_y: "الحين يقدر يكتب لجمهورك الحقيقي.", limits_y: "بيختصر ويترك اللي استبعدته.",
-      format_y: "تقدر تنسخ النتيجة على طول.", example_y: "بيمشي على أسلوبك بدل ما يخمّنه.",
-      goal_g: "وش تبي بالضبط؟", context_g: "لمين هذا؟", limits_g: "كم الطول؟ وأي نبرة؟", format_g: "بأي شكل؟", example_g: "وش الزين عندك؟",
-      goal_h: "ابدأ باللي تبيه: اكتب، خطّط، صلّح…", context_h: "جرّب «عندي…» أو «لـ…»", limits_h: "جرّب «أقل من 100 كلمة»",
-      format_h: "جرّب «في جدول»", example_h: "جرّب «مثل: …»",
+      example_t: "وره مثال حقيقي يعجبك", example_l: "مثال حقيقي يوصل له أكثر من كلمة «جذاب» أو «احترافي».",
+      research_t: "للمهام الكبيرة، خله يدوّر أول", research_l: "اطلب منه يشوف كيف تنسوّى الأشياء الزينة عادةً قبل ما يبدأ. يفيد للمهام الكبيرة لما يكون البحث في الويب شغال.",
+      so_far: "طلبك لين الحين", ask_t: "خله يسألك", ask_l: "اختم بدعوة إنه يسألك. بيلقط اللي نسيت تقوله بدل ما يخمّن.",
+      goal_y: "الحين يعرف وش شكل النتيجة الزينة.", context_y: "الحين يقدر يكتب لجمهورك الحقيقي.", example_y: "بيمشي على أسلوبك بدل ما يخمّنه.",
+      research_y: "بيبني على اللي ينجح فعلًا، مو على تخمين.", ask_y: "أي شي ناقص بيرجع لك سؤال، مو تخمين.",
+      goal_g: "وش لازم تسوي النتيجة؟", context_g: "لمين هذا؟", example_g: "وش الزين عندك؟", research_g: "كيف ينسوّى هذا عادةً بشكل زين؟", ask_g: "وش نسيت تقوله؟",
+      goal_h: "جرّب «ابغى … يخلي …»", context_h: "جرّب «عندي…» أو «لـ…»", example_h: "جرّب «مثل: …»",
+      research_h: "جرّب «دوّر أول كيف تنسوّى …»", ask_h: "جرّب «اسألني 3 أسئلة قبل ما تبدأ»",
       built: "طلبك", clarity: "أجزاء", guessing: "اللي بيضطر يخمّنه", guessed: "ما بقى شي يخمّنه.",
       ghost: "+ {part}", empty: "إجاباتك تطلع هنا.",
       done_h: "هذا طلبك", done_p: "اخترت الطلب الأفضل {n} من 5. أرسله، وبعدين جرّب الطلب القصير وقارن.",
@@ -4050,64 +4054,64 @@ PROMPT_LAB_JS = r"""
   var EX = {
     en: {
       founder: { weak: "write me a marketing email", p: [
-        "can you write a launch email for our new invoicing app",
+        "I want a launch email for our invoicing app that gets shop owners to book a 10 minute demo. short, with one button",
         "we're a 5 person startup in riyadh. it's going to small shop owners who still do their invoices on paper",
-        "keep it under 120 words, friendly but not salesy, and don't mention discounts",
-        "I need a subject line, 3 short paragraphs and the text for one button",
-        "something with this vibe: \"your invoices, done before your coffee gets cold\""] },
+        "something with this vibe: \"your invoices, done before your coffee gets cold\"",
+        "before you write, look at what launch emails for small business apps usually do well",
+        "if anything's unclear, ask me up to 3 questions before you start"] },
       dev: { weak: "fix my code", p: [
-        "this python function returns None when the list is empty, can you find out why and fix it",
+        "I need this python function to return the right total, even when the list is empty. just the fixed code and one line per change",
         "I'm on python 3.12, it adds up rows from our billing export. code is below",
-        "don't rename the function or change the arguments, and no new libraries",
-        "just give me the fixed code, then one line per change saying why",
-        "for example an empty list should give back {\"total\": 0}"] },
+        "for example an empty list should give back {\"total\": 0}",
+        "first check how this kind of bug is usually handled in python before you change anything",
+        "if you need to see more of the code, ask me first"] },
       vibe: { weak: "make me a website", p: [
-        "I want a simple one page website for my coffee cart",
+        "I want a one page website for my coffee cart that gets people to order ahead. one html file that works on phones",
         "I sell from a cart in jeddah, mostly to uni students. I've never written code before",
-        "only html and css in one file. it must work on phones, in arabic and english",
-        "send the whole file, then 3 steps to get it online for free",
-        "menu items written like \"Spanish latte - 14 SAR\""] },
+        "menu items written like \"Spanish latte - 14 SAR\"",
+        "look up what good small cafe websites usually include before you start",
+        "ask me anything you need to know first, like my opening hours"] },
       student: { weak: "help me study", p: [
-        "can you make me a study plan for my biology final",
+        "I want a 5 day study plan that gets me ready for my biology final, as a table with 10 practice questions at the end",
         "I'm a first year student at king saud uni. the exam covers 6 chapters and I'm weakest on genetics",
-        "I only have 5 days, about 3 hours a day, and don't give me long readings",
-        "put it in a table, one row per day, then 10 practice questions at the end",
-        "questions like \"what's the difference between a gene and an allele?\""] }
+        "questions like \"what's the difference between a gene and an allele?\"",
+        "first check how good study plans for science exams are usually built",
+        "ask me a few questions about my schedule before you make it"] }
     },
     ar: {
       founder: { weak: "اكتب لي إيميل تسويقي", p: [
-        "ابغى إيميل إطلاق لتطبيق الفواتير الجديد حقنا",
+        "ابغى إيميل إطلاق لتطبيق الفواتير حقنا يخلي أصحاب المحلات يحجزون عرض 10 دقايق. قصير وفيه زر واحد",
         "احنا شركة ناشئة 5 أشخاص في الرياض، والإيميل رايح لأصحاب محلات صغيرة لسا يكتبون فواتيرهم على ورق",
-        "خله أقل من 120 كلمة، ودّي بدون مبالغة، ولا تذكر أي خصومات",
-        "ابغى سطر عنوان و3 فقرات قصيرة ونص لزر واحد",
-        "شي بهالروح: «فواتيرك جاهزة قبل ما تبرد قهوتك»"] },
+        "شي بهالروح: «فواتيرك جاهزة قبل ما تبرد قهوتك»",
+        "قبل ما تكتب، شوف وش تسوي إيميلات الإطلاق الناجحة لتطبيقات المشاريع الصغيرة",
+        "إذا فيه شي مو واضح، اسألني لين 3 أسئلة قبل ما تبدأ"] },
       dev: { weak: "صلّح الكود", p: [
-        "صلّح لي دالة البايثون هذي، ترجع None لما تكون القائمة فاضية وما أدري ليش",
+        "أبي الدالة هذي ترجع المجموع الصح حتى لو القائمة فاضية. عطني الكود المصلّح وسطر لكل تغيير",
         "أنا على Python 3.12، والدالة تجمع صفوف ملف الفوترة حقنا. الكود تحت",
-        "لا تغيّر اسم الدالة ولا المعاملات، وبدون مكتبات جديدة",
-        "عطني الكود بعد التصليح، وسطر لكل تغيير يقول ليش",
-        "مثلًا القائمة الفاضية لازم ترجع {\"total\": 0}"] },
+        "مثلًا القائمة الفاضية لازم ترجع {\"total\": 0}",
+        "أول شي شوف كيف ينحل هالنوع من الأخطاء عادةً في بايثون قبل ما تغيّر شي",
+        "إذا تحتاج تشوف باقي الكود، اسألني أول"] },
       vibe: { weak: "سوّ لي موقع", p: [
-        "ابغى موقع بسيط صفحة وحدة لعربة القهوة حقتي",
+        "ابغى موقع صفحة وحدة لعربة القهوة حقتي يخلي الناس يطلبون قبل ما يوصلون. ملف HTML واحد يشتغل على الجوال",
         "أبيع من عربة في جدة، أغلب زبايني طلاب جامعة. وعمري ما كتبت كود",
-        "HTML و CSS فقط في ملف واحد، ولازم يشتغل على الجوال بالعربي والإنجليزي",
-        "أرسل الملف كامل، وبعدين 3 خطوات أنشره فيها مجانًا",
-        "المنيو مكتوب مثل: «سبانش لاتيه - 14 ريال»"] },
+        "المنيو مكتوب مثل: «سبانش لاتيه - 14 ريال»",
+        "دوّر أول وش تحط مواقع المقاهي الصغيرة الناجحة",
+        "اسألني أي شي تحتاجه قبل، مثل أوقات الدوام"] },
       student: { weak: "ساعدني أذاكر", p: [
-        "ممكن تسوي لي خطة مذاكرة لاختبار الأحياء النهائي",
+        "ابغى خطة مذاكرة 5 أيام تجهزني لاختبار الأحياء النهائي، في جدول ومعها 10 أسئلة تدريب",
         "أنا طالب سنة أولى في جامعة الملك سعود، الاختبار 6 فصول وأضعف شي عندي الوراثة",
-        "عندي 5 أيام بس، حوالي 3 ساعات في اليوم، وبدون قراءات طويلة",
-        "حطها في جدول، كل يوم صف، وبعدها 10 أسئلة تدريب",
-        "أسئلة مثل: «وش الفرق بين الجين والأليل؟»"] }
+        "أسئلة مثل: «وش الفرق بين الجين والأليل؟»",
+        "أول شي شوف كيف تنبني خطط المذاكرة الزينة لاختبارات العلوم",
+        "اسألني كم سؤال عن جدولي قبل ما تسويها"] }
     }
   };
   // what each part looks like in a prompt: a light check in the browser, in English and Arabic
   var CHECK = {
     goal: /(^|[\s:،,.])(write|draft|create|make|build|plan|summari[sz]e|explain|compare|list|review|fix|find|translate|suggest|design|analy[sz]e|rewrite|improve|give me|help me|i want|i need|can you|could you|اكتب|صغ|أنشئ|انشئ|سوّ|سو|ابنِ|ابن|خطّط|خطط|لخّص|لخص|اشرح|قارن|راجع|صحّح|صحح|صلّح|صلح|اعرف|ترجم|اقترح|صمّم|صمم|حلّل|حلل|أعد|حسّن|حسن|ساعدني|أبغى|ابغى|أبي|ابي|أريد|اريد|أحتاج|احتاج|ممكن|تقدر)(?=[\s:،,.]|$)/i,
     context: /(\b(i am|i'm|i run|i work|i sell|we are|we're|our|my|for (a|an|my|our|new|small)|audience|readers|customers|users|students|because|currently|background|context)\b|أنا|انا|نحن|احنا|إحنا|عندي|لدي|أبيع|ابيع|شركتي|مشروعي|متجري|عملائي|زبائني|زبايني|جمهور|القرّاء|القراء|لأن|لان|حاليًا|حاليا|السياق)/i,
-    limits: /(\b(under|at most|max(imum)?|no more than|less than|fewer than|within|avoid|don'?t|do not|never|no|only|must|keep|tone|budget|deadline|words?|sentences?|minutes?)\b|\d+\s*(words?|lines?|sentences?|chars?|characters|sar|usd|\$)|أقل من|اقل من|لا يتجاوز|لا تتجاوز|بحد أقصى|كلمة|كلمات|جمل|تجنّب|تجنب|بدون|حافظ|لا ت|فقط|يجب|لازم|نبرة|ميزانية|الميزانية|حدود)/i,
-    format: /(\b(table|bullet|bullets|list|steps?|json|csv|markdown|headings?|email|e-mail|outline|code|paragraphs?|one line|subject line|checklist|format|file)\b|\bin \d+ (points|steps|parts)|جدول|نقاط|قائمة|خطوات|إيميل|ايميل|بريد|عناوين|فقرات|كود|سطر|الملف|الشكل)/i,
-    example: /(\b(for example|e\.g\.|example|like this|such as|sample|like:)\b|```|[“"«].{3,}[”"»]|مثال|مثلًا|مثلا|مثل:|على سبيل المثال|نموذج)/i
+    example: /(\b(for example|e\.g\.|example|like this|such as|sample|like:)\b|```|[“"«].{3,}[”"»]|مثال|مثلًا|مثلا|مثل:|على سبيل المثال|نموذج)/i,
+    research: /(\b(research|look up|look at|look into|check how|find out how|best practices?|what works|usually|search (the web|online))\b|ابحث|دوّر|دور على|شوف كيف|شوف وش|أفضل الممارسات|عادةً|عادة)/i,
+    ask: /(\b(ask me|any questions|questions? (first|before)|check with me|clarify)\b|اسألني|اسالني|أسئلة قبل)/i
   };
   // S.s: 0 the start, 1-5 one part each, 6 the finished prompt and free practice; S.a: what the person wrote for each part
   var KEY = "nextfit-lab", S = { w: "founder", s: 0, a: {} }, seen = {}, shown = {};
@@ -4160,13 +4164,14 @@ PROMPT_LAB_JS = r"""
   function part(k) {
     var p = PARTS[k - 1], e = ex(), q = seen[k];
     // which would you send: the one-liner (or what came before) against the same plus this part (marked), the better one not always second
-    var plain = k === 1 ? esc(e.weak) : esc(e.p.slice(0, k - 1).join("\n")),
+    // after step 1 the lines already written collapse to one chip (the full prompt is in the side card), so the quiz stays one screen tall
+    var plain = k === 1 ? esc(e.weak) : '<span class="prev">' + esc(t("so_far")) + "</span>",
         plus = k === 1 ? "<mark>" + esc(e.p[0]) + "</mark>" : plain + "\n<mark>" + esc(e.p[k - 1]) + "</mark>",
         gd = good(k), opts = { a: gd === "a" ? plus : plain, b: gd === "b" ? plus : plain };
     return '<div class="enter" ' + pc(p) + '><span class="tag">' + esc(t("step", { n: k })) + " · " + esc(t(p)) + "</span>" +
       (right() ? '<span class="score" id="score">' + esc(t("score", { n: right() })) + "</span>" : "") +
       '<h2 id="st-h" tabindex="-1">' + esc(t(p + "_t")) + '</h2><p class="lede">' + esc(t(p + "_l")) + "</p>" +
-      '<p class="lbl">' + esc(t("spot")) + '</p><div class="quiz">' + ["a", "b"].map(function (o) {
+      '<p class="lbl">' + esc(t("spot")) + '</p><div class="quiz pq">' + ["a", "b"].map(function (o) {
         var cls = q ? (o === gd ? "right" : (q === o ? "wrong" : "dim")) : "";
         return '<button type="button" class="opt ' + cls + '" data-o="' + o + '" data-good="' + gd + '"' + (q ? " disabled" : "") + '><span class="ab">' + o.toUpperCase() + '</span><span class="tx">' + opts[o] + "</span></button>";
       }).join("") + "</div>" +
@@ -4193,7 +4198,7 @@ PROMPT_LAB_JS = r"""
     var p = PARTS[S.s - 1], v = $("mine").value, h = $("hint");
     S.a[p] = v; save(); side(); steps();
     var ok = v.trim() && CHECK[p].test(v);
-    h.className = "hint" + (ok ? " ok" : ""); h.textContent = !v.trim() ? t("keys") : ok ? "✓ " + t("ok", { part: t(p) }) : t(p + "_h");
+    h.className = "hint" + (ok ? " ok" : ""); h.textContent = !v.trim() ? (matchMedia("(pointer: coarse)").matches ? t(p + "_h") : t("keys")) : ok ? "✓ " + t("ok", { part: t(p) }) : t(p + "_h");
   }
   function fcheck() {
     var v = $("free").value;

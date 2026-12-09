@@ -147,10 +147,11 @@ key is in `.env.local` (not in Git).
 
 ## The labs: Prompt lab and Token lab
 
-`/prompts` teaches the five parts of a clear prompt (goal, context, limits, format, example) in a 2-minute build:
-pick a world (founder, developer, vibecoder, everyday), then for each part tap the better of two prompts and write
-your own. The examples are written the way people type, lowercase and all. Your prompt grows beside it while the
-AI's questions ("Who's this for?", "How long?") drop away.
+`/prompts` teaches five parts of a clear prompt in a 2-minute build: the result you want (not the steps), context,
+one real example, a quick look at how it's usually done well (for bigger jobs), and an invitation for the AI to ask
+you questions. Pick a world (founder, developer, vibecoder, student), then for each part tap the better of two
+prompts and write your own. The examples are written the way people type, lowercase and all. Your prompt grows
+beside it while the AI's questions ("Who's this for?", "What did you forget to mention?") drop away.
 
 `/tokens` teaches five habits that spend fewer tokens for the same answer, for three kinds of use: chat apps, coding
 agents and paid APIs. Each step shows a costly ask and a lean one with rough token counts. It ends with a prompt
