@@ -2861,11 +2861,18 @@ def ld(obj):
 
 def ld_project(it):
     """What the page is about, for search engines and AI assistants: the project, and Nextfit's review of it."""
+    # Google shows review snippets only when the reviewed thing is one of its listed types, and SoftwareSourceCode
+    # isn't one ("Invalid object type for field <parent_node>" in Search Console). So every project is a
+    # SoftwareApplication, which also needs offers.price (0: everything here is free to download), and a GitHub repo
+    # keeps SoftwareSourceCode as a second type for codeRepository and programmingLanguage.
     gh = it["source"] == "github"
-    thing = {"@type": "SoftwareSourceCode" if gh else "SoftwareApplication", "name": it["name"], "description": it["what"],
-             "url": it["url"], **({"codeRepository": it["url"], "programmingLanguage": it["lang"]} if gh and it.get("lang") else {}),
+    thing = {"@type": ["SoftwareApplication", "SoftwareSourceCode"] if gh else "SoftwareApplication", "name": it["name"],
+             "description": it["what"], "url": it["url"],
+             **({"codeRepository": it["url"], "programmingLanguage": it["lang"]} if gh and it.get("lang") else {}),
              **({"license": it["licence"]} if it.get("licence") else {}),
-             **({} if gh else {"applicationCategory": "AI model" if it["sort"] == "model" else "Dataset" if it["sort"] == "dataset" else "AI app"})}
+             "applicationCategory": "DeveloperApplication",
+             "applicationSubCategory": "Code repository" if gh else "AI model" if it["sort"] == "model" else "Dataset" if it["sort"] == "dataset" else "AI app",
+             "offers": {"@type": "Offer", "price": 0, "priceCurrency": "USD"}}
     review = {"@type": "Review", "author": {"@type": "Organization", "name": "Nextfit", "url": SITE}, "name": VERDICT_EN[it["verdict"]],
               "reviewBody": " ".join(x for x in (it["what"], it["reason"], it.get("business"), it.get("technical")) if x),
               "reviewRating": {"@type": "Rating", "ratingValue": VERDICT_STARS[it["verdict"]], "bestRating": 5, "worstRating": 1}}
