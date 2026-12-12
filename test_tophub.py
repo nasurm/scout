@@ -978,4 +978,28 @@ if old:
     tophub.db().execute("UPDATE items SET worded_at=? WHERE id=?", (tophub.iso(tophub.now() - tophub.timedelta(days=40)), old[0]))
     assert old[0] in [i["id"] for i in tophub.to_do(500, 500, refresh=True)[0]]
     assert old[0] not in [i["id"] for i in tophub.to_do(0, 5)[0][:tophub.to_do(0, 5)[1]]]
+# project pages: a known id answers 200, the same id in other case moves there (301), a dropped one is Gone (410)
+import http.client, threading as _th
+_srv = tophub.ThreadingHTTPServer(("127.0.0.1", 0), tophub.Handler)
+_th.Thread(target=_srv.serve_forever, daemon=True).start()
+def _get(path):
+    c = http.client.HTTPConnection("127.0.0.1", _srv.server_address[1], timeout=20)
+    c.request("GET", path, headers={"User-Agent": "Mozilla/5.0 (compatible; Googlebot/2.1)"})
+    r = c.getresponse()
+    out = (r.status, r.getheader("Location"), r.read().decode("utf-8", "replace"))
+    c.close()
+    return out
+_pid = tophub.db().execute("SELECT id FROM items WHERE id LIKE 'gh:%' ORDER BY id LIMIT 1").fetchone()[0]
+assert _get("/p/" + _pid)[0] == 200
+_st, _loc, _ = _get("/p/" + _pid.upper().replace("GH:", "gh:"))
+assert _pid.upper().replace("GH:", "gh:") == _pid or (_st == 301 and _loc == f"{tophub.SITE}/p/{_pid}"), (_st, _loc)
+_st, _loc, _ = _get("/p/" + _pid + "/")
+assert _st == 301 and _loc == f"{tophub.SITE}/p/{_pid}", (_st, _loc)
+_st, _, _body = _get("/p/gh:nobody/never-was")
+assert _st == 404 and "noindex" in _body and "/search?q=nobody%20never-was" in _body
+tophub.drop(_pid); tophub.db().commit()
+_st, _, _body = _get("/p/" + _pid)
+assert _st == 410 and "no longer on Nextfit" in _body
+assert tophub.was_dropped(_pid) and not tophub.was_dropped("gh:nobody/never-was")
+_srv.shutdown()
 print("ok")

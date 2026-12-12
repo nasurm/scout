@@ -253,6 +253,7 @@ CREATE INDEX IF NOT EXISTS items_topic ON items(topic, score DESC);
 CREATE INDEX IF NOT EXISTS items_worded ON items(worded_at, score DESC);
 CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT);
 CREATE TABLE IF NOT EXISTS vecs (id TEXT PRIMARY KEY, v BLOB);  -- meaning: 256 float32, unit length (see embed_missing)
+CREATE TABLE IF NOT EXISTS gone (id TEXT PRIMARY KEY, at TEXT);  -- projects taken off the catalog: their old pages say 410 Gone
 CREATE VIRTUAL TABLE IF NOT EXISTS search USING fts5(id UNINDEXED, name, body, tokenize='unicode61 remove_diacritics 2');
 """
 
@@ -541,8 +542,13 @@ def upsert(row, seen_at):
 
 def drop(item_id):
     with lock:
-        db().execute("DELETE FROM items WHERE id=?", (item_id,))
+        if db().execute("DELETE FROM items WHERE id=?", (item_id,)).rowcount:  # had a page: remember it, so the page says Gone
+            db().execute("INSERT OR REPLACE INTO gone (id, at) VALUES (?, ?)", (item_id, iso(now())))
         db().execute("DELETE FROM search WHERE id=?", (item_id,))
+
+
+def was_dropped(item_id):
+    return bool(db().execute("SELECT 1 FROM gone WHERE id=?", (item_id,)).fetchone())
 
 
 def gh_gone(full):
@@ -2653,6 +2659,24 @@ def office_shelf():
 def item(item_id):
     r = db().execute("SELECT * FROM items WHERE id=?", (item_id,)).fetchone()
     return out_item(r) if r else None
+
+
+def missing_page(item_id, dropped):
+    """/p/<id> for a project Nextfit no longer lists (410) or never had (404): a small page, kept out of search, that
+    sends people on to a search for it instead of a bare error."""
+    e = html.escape
+    name = item_id.split(":", 1)[-1]
+    head = "This project is no longer on Nextfit" if dropped else "Nextfit has no page for this project"
+    why = ("Its repo was removed from GitHub or Hugging Face, so its review was taken down." if dropped else
+           "The address may be mistyped, or the project hasn't been reviewed yet.")
+    return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{head} · Nextfit</title><meta name="robots" content="noindex">
+<style>body{{font:15px/1.65 Manrope,system-ui,sans-serif;max-width:760px;margin:0 auto;padding:28px 18px 48px;color:#C3CAD6;background:#0F141D}}
+h1{{color:#F5F7FA;font-size:26px;line-height:1.2;margin:18px 0 8px}}a{{color:#9DBEFF}}</style></head><body>
+<p><a href="{SITE}/"><img src="/brand/logo-dark.png" alt="Nextfit" height="24"></a></p>
+<h1>{head}</h1><p>{why}</p>
+<p><a href="{SITE}/search?q={e(urllib.parse.quote(name.replace("/", " ")))}">Search Nextfit for {e(name)}</a> · <a href="{SITE}/">See what's new</a></p>
+</body></html>"""
 
 
 def item_nocase(item_id):
@@ -5117,6 +5141,14 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
+    def redirect(self, url):
+        """A permanent move: search engines index the address it points to."""
+        self.send_response(301)
+        self.send_header("Location", url)
+        self.send_header("Cache-Control", "public, max-age=3600")
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
     def do_GET(self):
         path, _, qs = self.path.partition("?")
         params = {k: v[0] for k, v in urllib.parse.parse_qs(qs).items()}
@@ -5163,8 +5195,15 @@ class Handler(BaseHTTPRequestHandler):
             if path in ("/tophub.json", "/scout.json"):  # /scout.json: the office's address for it from when it was called Scout
                 return self.send(200, office_shelf())
             if path.startswith("/p/"):
-                it = item(urllib.parse.unquote(path[3:]))
-                return self.send(200, project_page(it), "text/html; charset=utf-8", "public, max-age=3600") if it else self.send(404, {"error": "not found"})
+                pid = urllib.parse.unquote(path[3:])
+                it = item(pid)
+                if it:
+                    return self.send(200, project_page(it), "text/html; charset=utf-8", "public, max-age=3600")
+                same = item_nocase(pid.rstrip("/"))  # GitHub and Hugging Face names ignore case, and links to them vary
+                if same:
+                    return self.redirect(f"{SITE}/p/{urllib.parse.quote(same['id'], safe=':/')}")
+                dropped = was_dropped(pid.rstrip("/"))
+                return self.send(410 if dropped else 404, missing_page(pid.rstrip("/"), dropped), "text/html; charset=utf-8", "public, max-age=3600")
             if path == "/sitemap.xml":
                 return self.send(200, sitemap(), "application/xml; charset=utf-8", "public, max-age=3600")
             if path == "/feed.xml":
