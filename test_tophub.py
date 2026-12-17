@@ -8,7 +8,7 @@ import tophub
 def repo(name="tool", owner="someone", desc="A small tool", lang="Python", lic="MIT", topics=(), size=500, **kw):
     return {"name": name, "full_name": f"{owner}/{name}", "html_url": f"https://github.com/{owner}/{name}", "owner": {"login": owner},
             "description": desc, "language": lang, "license": {"spdx_id": lic} if lic else None, "topics": list(topics), "size": size,
-            "created_at": "2026-11-01T00:00:00Z", "pushed_at": tophub.iso(tophub.now()), "stargazers_count": 100, **kw}
+            "created_at": tophub.iso(tophub.now() - __import__("datetime").timedelta(days=20)), "pushed_at": tophub.iso(tophub.now()), "stargazers_count": 100, **kw}
 
 
 # lures: paid software "for free", and brand names in a stranger's repo
@@ -1031,5 +1031,17 @@ tophub.drop(_pid); tophub.db().commit()
 _st, _, _body = _get("/p/" + _pid)
 assert _st == 410 and "no longer on Nextfit" in _body
 assert tophub.was_dropped(_pid) and not tophub.was_dropped("gh:nobody/never-was")
+# Google's other fetchers (AdSense, Ads, Search Console's live test) get the real page, not the AI-assistant one
+for _ua in ("Mediapartners-Google", "AdsBot-Google (+http://www.google.com/adsbot.html)",
+            "Mozilla/5.0 (compatible; Google-InspectionTool/1.0;)", "Mozilla/5.0 (compatible; GoogleOther)"):
+    assert not tophub.is_agent(_ua), _ua
+# /mcp: a page for people and crawlers (200), 405 only for an MCP client asking for an event stream
+_st, _, _body = _get("/mcp")
+assert _st == 200 and "Nextfit MCP server" in _body and f"{tophub.SITE}/mcp" in _body and "noindex" not in _body
+_c = http.client.HTTPConnection("127.0.0.1", _srv.server_address[1], timeout=20)
+_c.request("GET", "/mcp", headers={"Accept": "text/event-stream"})
+_r = _c.getresponse(); _r.read(); _c.close()
+assert _r.status == 405 and _r.getheader("Allow") == "POST"
 _srv.shutdown()
 print("ok")
+

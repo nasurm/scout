@@ -3419,7 +3419,10 @@ a{{color:#9DBEFF;text-decoration:none}}small{{color:#8C96A8}}ol,ul{{padding-left
 AGENT_UA = re.compile(r"claude-user|claudebot|claude-searchbot|claude-web|anthropic-ai|chatgpt-user|gptbot|oai-searchbot|"
                       r"perplexitybot|perplexity-user|cohere-ai|mistralai-user|duckassistbot|youbot|meta-externalagent|"
                       r"amazonbot|bytespider|ccbot|diffbot|headless|\bbot\b|crawler|spider", re.I)
-SEARCH_BOTS = re.compile(r"googlebot|bingbot|duckduckbot|yandex|baiduspider|applebot|slurp", re.I)
+# Google's other fetchers get the real page too: AdSense's crawler (Mediapartners-Google), the ads checker (AdsBot-Google),
+# Search Console's live test (Google-InspectionTool) and GoogleOther send no browser name, so they used to get the AI page.
+SEARCH_BOTS = re.compile(r"googlebot|mediapartners-google|adsbot-google|google-inspectiontool|googleother|storebot-google|"
+                         r"bingbot|duckduckbot|yandex|baiduspider|applebot|slurp", re.I)
 BROWSER_UA = re.compile(r"\b(?:Chrome|Firefox|Safari|Edg|OPR|Version)/\d")
 
 
@@ -4350,6 +4353,25 @@ def badge_svg(it, test=False):
             f'<text x="{lw + vw / 2}" y="14" fill="{"#0F141D" if colour != "#8C96A8" else "#fff"}" font-weight="bold">{html.escape(value)}</text></g></svg>')
 
 
+def mcp_page():
+    """/mcp opened in a browser or by a crawler: what the MCP server is and how to add it, instead of a bare 405 error."""
+    return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nextfit MCP server: search reviewed open-source projects from your AI assistant</title>
+<meta name="description" content="Add Nextfit to Claude, Cursor or any MCP client to search reviewed open-source projects and AI models, Worth it first.">
+<link rel="canonical" href="{SITE}/mcp">{brand_tags(SITE + "/mcp")}
+<style>body{{font:15px/1.65 Manrope,system-ui,sans-serif;max-width:760px;margin:0 auto;padding:28px 18px 48px;color:#C3CAD6;background:#0F141D}}
+h1{{color:#F5F7FA;font-size:26px;line-height:1.2;margin:18px 0 8px}}a{{color:#9DBEFF}}code,pre{{background:#141A25;border:1px solid #232B3A;border-radius:8px}}
+code{{padding:1px 5px}}pre{{padding:12px 14px;overflow-x:auto}}</style></head><body>
+<p><a href="{SITE}/"><img src="/brand/logo-dark.png" alt="Nextfit" height="24"></a></p>
+<h1>Nextfit MCP server</h1>
+<p>Nextfit's catalog of reviewed open-source projects and AI models, inside your AI assistant. It is read-only and needs no key.</p>
+<p>Server address (Streamable HTTP):</p><pre>{SITE}/mcp</pre>
+<p>In Claude or ChatGPT, add it as a custom connector. In Cursor, VS Code or another MCP client, add a server of type <code>http</code> with that address.</p>
+<p>Your assistant can then search projects for a job, read a project's review and verdict, list the topics, and see what was spotted early.</p>
+<p><a href="{SITE}/">Browse Nextfit</a> · <a href="{SITE}/llms.txt">Guide for AI assistants</a></p>
+</body></html>"""
+
+
 def tested_page():
     css = SKILLS_HTML.split("<style>", 1)[1].split("</style>", 1)[0].replace("%%TOKENS%%", _site_tokens())
     return tested.page(SITE, css, {i: it for i in tested.RESULTS if (it := item(i))})
@@ -4516,7 +4538,9 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(200, early_page(), "text/html; charset=utf-8", "public, max-age=1800")
             if path == "/privacy":
                 return self.send(200, privacy_page(), "text/html; charset=utf-8", "public, max-age=3600")
-            if path in ("/mcp", "/mcp/"):  # no event stream here: the MCP server answers POSTs only
+            if path in ("/mcp", "/mcp/") and "text/event-stream" not in (self.headers.get("Accept") or ""):
+                return self.send(200, mcp_page(), "text/html; charset=utf-8", "public, max-age=3600")  # people and crawlers: how to connect
+            if path in ("/mcp", "/mcp/"):  # an MCP client asking for an event stream: none here, the MCP server answers POSTs only
                 self.send_response(405)
                 self.send_header("Allow", "POST")
                 self.send_header("Access-Control-Allow-Origin", "*")
