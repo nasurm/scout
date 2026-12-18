@@ -8,8 +8,7 @@ A project is first stored as a quick card from its own metadata. Then, most popu
 the files that say how it runs) and a model writes the full card in plain English: what it does and who it is for,
 its business fit and technical fit (Nextfit's two kinds of fit), how hard it is to set up, a verdict (worth it / maybe / not worth it) with
 its reason, and a command to try it locally, copied from its README or built from its files, never made up. At most
-WORDS_PER_DAY cards are written a day (1,000), spread over the hours, so the shared Gemini key stays free for the
-owner's other projects.
+WORDS_PER_DAY cards are written a day (1,000), spread over the hours. Every model call goes through the AI hub.
 
 Search covers the whole catalog; when it finds little, Nextfit asks GitHub and Hugging Face directly, adds what they
 return, and writes those cards first. Each cycle it also adds the GitHub repos people are showing on Hacker News (Show
@@ -18,8 +17,8 @@ Scorecard, the package built from it (deps.dev) with its weekly downloads, and i
 
 Standard library only. `python3 tophub.py serve` runs it (page at /, data under /api/, tophub.json for the office);
 `python3 tophub.py once` runs one cycle and prints a summary.
-Settings: TOPHUB_GITHUB_TOKEN (GitHub search 30 a minute instead of 10), GEMINI_API_KEY / GEMINI_MODEL, or the shared
-gateway TOPHUB_LLM_KEY / TOPHUB_LLM_URL / TOPHUB_LLM_MODEL, OLLAMA_URL; STATE_DIRECTORY for the database.
+Settings: TOPHUB_GITHUB_TOKEN (GitHub search 30 a minute instead of 10), the AI hub TOPHUB_LLM_KEY / TOPHUB_LLM_URL /
+TOPHUB_LLM_MODEL (every model call goes through it); STATE_DIRECTORY for the database.
 """
 import base64, glob, hashlib, hmac, html, json, math, os, re, secrets, sqlite3, struct, sys, threading, time, unicodedata, urllib.error, urllib.parse, urllib.request, zlib
 from concurrent.futures import ThreadPoolExecutor
@@ -1094,9 +1093,9 @@ def read_item(it):
 
 # ---------- the model ----------
 
-# ---------- the admin's own AI provider, its key sealed at rest ----------
-
-# What the admin can pick. Each model with its price per million tokens (input / output), so the choice is an informed one.
+# ---------- the model shortlist BenchLM's advice starts from, and the admin's daily review limit ----------
+# Model calls go only through the AI hub, which picks the provider from Scout's order there. This list is no longer a
+# choice on Nextfit's admin page; it stays as the starting point for BenchLM's model advice (prices, ranks, best value).
 PROVIDERS = {
     "claude": {"label": "Claude (Anthropic)", "models": [
         ("claude-opus-5-5", "Claude Opus 5.5 · $4 / $20"), ("claude-sonnet-5-5", "Claude Sonnet 5.5 · $2 / $10"),
@@ -1108,81 +1107,19 @@ PROVIDERS = {
 AI_DAY_MAX = 5000
 
 
-def _key_secret():
-    """The secret that seals the admin's API key: NEXTFIT_KEY_SECRET, or a random one kept in its own file beside the
-    database (never inside it), so a copy of the database alone does not reveal the key."""
-    env = os.environ.get("NEXTFIT_KEY_SECRET")
-    if env:
-        return hashlib.sha256(env.encode()).digest()
-    path = os.path.join(STATE, "ai-key.secret")
-    try:
-        with open(path, "rb") as f:
-            k = f.read()
-        if len(k) == 32:
-            return k
-    except FileNotFoundError:
-        pass
-    k = secrets.token_bytes(32)
-    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(fd, "wb") as f:
-        f.write(k)
-    return k
-
-
-def _stream(key, nonce, n):
-    out, i = b"", 0
-    while len(out) < n:
-        out += hmac.new(key, nonce + i.to_bytes(8, "big"), hashlib.sha256).digest()
-        i += 1
-    return out[:n]
-
-
-def seal(text):
-    """Encrypts text (an API key) for storage: an HMAC-SHA256 keystream, then an HMAC tag over nonce and ciphertext."""
-    root = _key_secret()
-    ke, km = hmac.new(root, b"enc", hashlib.sha256).digest(), hmac.new(root, b"mac", hashlib.sha256).digest()
-    nonce, raw = secrets.token_bytes(16), text.encode()
-    ct = bytes(a ^ b for a, b in zip(raw, _stream(ke, nonce, len(raw))))
-    tag = hmac.new(km, nonce + ct, hashlib.sha256).digest()
-    return "v1." + ".".join(base64.urlsafe_b64encode(x).decode() for x in (nonce, ct, tag))
-
-
-def unseal(token):
-    """The text seal() stored, or None when it is missing, altered or sealed with another secret."""
-    try:
-        v, n, c, t = (token or "").split(".")
-        nonce, ct, tag = (base64.urlsafe_b64decode(x) for x in (n, c, t))
-        root = _key_secret()
-        ke, km = hmac.new(root, b"enc", hashlib.sha256).digest(), hmac.new(root, b"mac", hashlib.sha256).digest()
-        if v != "v1" or not hmac.compare_digest(tag, hmac.new(km, nonce + ct, hashlib.sha256).digest()):
-            return None
-        return bytes(a ^ b for a, b in zip(ct, _stream(ke, nonce, len(ct)))).decode()
-    except Exception:
-        return None
-
-
 def ai_settings():
-    """The admin's choice: {"provider", "model", "per_day", "key" (sealed), "hint"}; empty means the server's own setup."""
+    """The admin's choice: {"per_day"}; empty means the server's default. Older keys (provider, model, key) are ignored."""
     try:
         return json.loads(meta("ai_settings") or "{}")
     except Exception:
         return {}
 
 
-def set_ai_settings(provider=None, model=None, per_day=None, key=None, clear_key=False):
-    """Saves the admin's choice. A new key is sealed and only its last four characters are kept readable."""
-    cur = ai_settings()
-    if provider is not None:
-        cur["provider"] = provider if provider in PROVIDERS else ""
-    if model is not None:
-        models = [c["id"] for c in provider_models(cur["provider"], ai_settings().get("model"))] if cur.get("provider") in PROVIDERS else []
-        cur["model"] = model if model in models else (models[0] if models else "")
+def set_ai_settings(per_day=None):
+    """Saves the admin's daily review limit."""
+    cur = {k: v for k, v in ai_settings().items() if k == "per_day"}
     if per_day is not None:
         cur["per_day"] = max(0, min(AI_DAY_MAX, int(per_day)))
-    if clear_key:
-        cur.pop("key", None), cur.pop("hint", None)
-    if key:
-        cur["key"], cur["hint"] = seal(key.strip()), key.strip()[-4:]
     meta("ai_settings", json.dumps(cur))
     return cur
 
@@ -1197,18 +1134,6 @@ def words_per_hour():
     return max(1, -(-words_per_day() // 22))  # spread over the day, a little ahead
 
 
-def admin_endpoint():
-    """The admin's provider as an endpoint, or None when none is chosen or its key cannot be opened."""
-    st = ai_settings()
-    kind, key = st.get("provider"), unseal(st.get("key")) if st.get("key") else None
-    if kind not in PROVIDERS or not key:
-        return None
-    model = st.get("model") or PROVIDERS[kind]["models"][0][0]
-    if kind == "openai":
-        return ("openai", "https://api.openai.com/v1", key, model, "admin")
-    return (kind, None, key, model, "admin")
-
-
 _qwen = {"t": 0.0, "on": False}
 
 
@@ -1220,7 +1145,7 @@ def qwen_live():
         return _qwen["on"] and bool(key)
     _qwen["t"] = time.time()
     try:
-        url = (os.environ.get("TOPHUB_LLM_URL") or "http://127.0.0.1:8087/v1").rstrip("/") + "/models"
+        url = (os.environ.get("TOPHUB_LLM_URL") or "https://qwen.nassirmajed.sa/v1").rstrip("/") + "/models"
         first = (get_json(url, headers={"Authorization": "Bearer " + key}, timeout=10).get("data") or [{}])[0]
         _qwen["on"] = first.get("id") == "qwen" and first.get("owned_by") == "kaggle"
     except Exception:
@@ -1229,29 +1154,20 @@ def qwen_live():
 
 
 def server_endpoint():
-    """("openai", url, key, model) | ("gemini", None, key, model) | ("ollama", url, None, model) | None."""
+    """("openai", hub url, key, model) for the AI hub, or None without Scout's hub key. Every model call goes through the
+    hub: it picks the provider from Scout's order there and falls back between them."""
     key = os.environ.get("TOPHUB_LLM_KEY", "")
-    if key:  # the gateway only counts with its key: without one it would just refuse
-        url = os.environ.get("TOPHUB_LLM_URL") or "http://127.0.0.1:8087/v1"
-        model = "qwen" if qwen_live() else os.environ.get("TOPHUB_LLM_MODEL", "gpt-oss-120b")  # our own Qwen while it runs
-        return ("openai", url.rstrip("/"), key, model)
-    if os.environ.get("GEMINI_API_KEY"):
-        return ("gemini", None, os.environ["GEMINI_API_KEY"], os.environ.get("GEMINI_MODEL", "gemini-flash-lite-latest"))
-    base = os.environ.get("OLLAMA_URL", "http://127.0.0.1:11434").rstrip("/")
-    try:
-        models = [m["name"] for m in get_json(base + "/api/tags", timeout=3).get("models", [])]
-    except Exception:
+    if not key:
         return None
-    want = os.environ.get("OLLAMA_MODEL")
-    model = want if want in models else next((m for m in models if "embed" not in m), None)
-    return ("ollama", base, None, model) if model else None
+    url = os.environ.get("TOPHUB_LLM_URL") or "https://qwen.nassirmajed.sa/v1"
+    model = "qwen" if qwen_live() else os.environ.get("TOPHUB_LLM_MODEL", "auto")  # the hub's own Qwen while it runs
+    return ("openai", url.rstrip("/"), key, model)
 
 
 def llm_endpoint():
-    """The endpoints to try, in order: the server's own (the shared AI hub, free) first, then the admin's paid provider
-    as the last fallback, so an outage never stops the reviews. None when neither exists."""
-    eps = [e for e in (server_endpoint(), admin_endpoint()) if e]
-    return eps or None
+    """The endpoints to try, in order: only the AI hub now. None without its key."""
+    ep = server_endpoint()
+    return [ep] if ep else None
 
 
 # ---------- BenchLM: model ranks, prices, retirements and self-host sizes (internal use only) ----------
@@ -1261,7 +1177,7 @@ def llm_endpoint():
 # (about 6), so about 55 a month. Without BENCHLM_API_KEY nothing is read and everything works as before.
 
 BENCHLM = "https://data.benchlm.ai"
-BENCHLM_CREATOR = {"Anthropic": "claude", "OpenAI": "openai", "Google": "gemini"}  # labs whose API the admin can pick
+BENCHLM_CREATOR = {"Anthropic": "claude", "OpenAI": "openai", "Google": "gemini"}  # labs on the model shortlist
 BENCHLM_OPEN_EVERY = 7          # days between reads of the open-weight catalog
 BENCHLM_OPEN_PAGES = 8          # 100 models a page, at most
 REVIEW_TOKENS = (1000, 200)     # about what one review costs in tokens (in, out): batches of a few, readme included
@@ -1510,72 +1426,14 @@ def self_host_facts(it):
     return f or None
 
 
-def claude(key, model, prompt, effort=None):
-    """Anthropic's Messages API over plain HTTP (the container carries no packages). JSON comes back as text; a
-    refusal or an empty answer raises, so the next endpoint takes over."""
-    if isinstance(prompt, tuple):  # (the same instructions every call, this call's projects): the first part is cached
-        content = [{"type": "text", "text": prompt[0], "cache_control": {"type": "ephemeral"}}, {"type": "text", "text": prompt[1]}]
-    else:
-        content = prompt
-    body = {"model": model, "max_tokens": 16000, "messages": [{"role": "user", "content": content}]}
-    h = {"Content-Type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01"}
-    if model in ("claude-opus-5-5", "claude-sonnet-5-5"):  # a declined request is re-run on another model, server side
-        body["fallbacks"] = "default"
-        h["anthropic-beta"] = "server-side-fallback-2026-07-01"
-    if effort:
-        body["output_config"] = {"effort": effort}
-    out = get_json("https://api.anthropic.com/v1/messages", h, json.dumps(body).encode(), 240)
-    count_tokens(out.get("usage") or {})
-    if out.get("stop_reason") == "refusal":
-        raise ValueError("refused")
-    text = "".join(b.get("text", "") for b in out.get("content") or [] if b.get("type") == "text")
-    if not text:
-        raise ValueError(f"no text ({out.get('stop_reason')})")
-    return text
-
-
-def count_tokens(u):
-    """This month's Claude tokens (input, cache writes, cache reads, output), for the admin page: what caching saves."""
-    k = "claude_tokens:" + now().strftime("%Y-%m")
-    t = json.loads(meta(k) or "{}")
-    for f in ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens", "output_tokens"):
-        t[f] = t.get(f, 0) + int(u.get(f) or 0)
-    t["calls"] = t.get("calls", 0) + 1
-    meta(k, json.dumps(t))
-
-
-def claude_tokens():
-    return json.loads(meta("claude_tokens:" + now().strftime("%Y-%m")) or "{}")
-
-
 def note_ai(ep, ok, err=None):
     """Today's calls per provider, and the last error, for the admin page."""
     day = now().strftime("%Y-%m-%d")
-    who = ("admin:" if len(ep) > 4 else "server:") + ep[0]
+    who = "server:hub"
     k = f"ai_calls:{day}:{who}:{'ok' if ok else 'fail'}"
     meta(k, int(meta(k) or 0) + 1)
     if not ok:
         meta("ai_last_error", json.dumps({"at": iso(now()), "who": who, "error": str(err)[:200]}))
-
-
-def gemini(key, model, prompt):
-    """Gemini's own API: the key in a header (never the URL, which servers log). The lite model is quick and plenty;
-    the full one is tried when it is busy, over quota or slow."""
-    body = json.dumps({"contents": [{"role": "user", "parts": [{"text": prompt}]}],
-                       "generationConfig": {"temperature": 0.2, "responseMimeType": "application/json"}}).encode()
-    last = None
-    for m in dict.fromkeys([model, "gemini-flash-lite-latest", "gemini-flash-latest"]):
-        try:
-            out = get_json(f"https://generativelanguage.googleapis.com/v1beta/models/{urllib.parse.quote(m)}:generateContent",
-                           {"Content-Type": "application/json", "x-goog-api-key": key}, body, 60)
-            return "".join(p.get("text", "") for p in out["candidates"][0]["content"]["parts"])
-        except urllib.error.HTTPError as e:
-            if e.code not in (429, 500, 503):  # anything but busy or over the free quota is ours to fix
-                raise
-            last = e
-        except TimeoutError as e:
-            last = e
-    raise last
 
 
 def ask(ep, prompt, effort=None):
@@ -1591,17 +1449,10 @@ def ask(ep, prompt, effort=None):
                 note_ai(e, False, f"{type(ex).__name__}: {getattr(ex, 'code', '') or ex}")
                 last = ex
         raise last or ValueError("no endpoint")
-    kind, url, key, model = ep[:4]
-    if kind == "claude":
-        return claude(key, model, prompt, effort)
-    if isinstance(prompt, tuple):  # OpenAI and Gemini cache a repeated start on their own: same order, one text
+    _kind, url, key, model = ep[:4]
+    if isinstance(prompt, tuple):  # providers cache a repeated start on their own: same order, one text
         prompt = "".join(prompt)
     msgs = [{"role": "user", "content": prompt}]
-    if kind == "gemini":
-        return gemini(key, model, prompt)
-    if kind == "ollama":
-        return get_json(url + "/api/chat", {"Content-Type": "application/json"},
-                        json.dumps({"model": model, "messages": msgs, "stream": False, "format": "json", "options": {"temperature": 0.2}}).encode(), 180)["message"]["content"]
     h = {"Content-Type": "application/json", **({"Authorization": "Bearer " + key} if key else {})}
     return get_json(url + "/chat/completions", h, json.dumps({"model": model, "messages": msgs, "temperature": 0.2,
                                                                "response_format": {"type": "json_object"}}).encode(), 120)["choices"][0]["message"]["content"]
@@ -1855,7 +1706,7 @@ def to_do(read_limit, words, refresh=False):
     manual = list(manual_cards())
     skip = f" AND id NOT IN ({','.join('?' * len(manual))})" if manual else ""
     first = [dict(r) for r in db().execute(
-        f"SELECT * FROM items WHERE worded_at IS NULL AND (priority > 0 OR first_seen >= ?){skip} ORDER BY priority DESC, score DESC LIMIT ?",
+        f"SELECT * FROM items WHERE ((worded_at IS NULL AND (priority > 0 OR first_seen >= ?)) OR priority > 1){skip} ORDER BY priority DESC, score DESC LIMIT ?",
         (iso(now() - timedelta(days=AI_NEW_DAYS)), *manual, words)).fetchall()] if words else []
     if refresh and len(first) < words:  # free model time: rewrite the oldest cards too
         old = [dict(r) for r in db().execute(
@@ -1934,74 +1785,20 @@ def save_cards(todo, looked, words):
         db().commit()
 
 
-# ---------- re-reviews through Claude's Message Batches API: half the price, results within the hour as a rule ----------
+# ---------- re-reviews: queued, then written through the AI hub within the daily limit ----------
 # For a set of projects whose reviews should be written again (cards/rereview.txt, one id a line, run by the Ops
-# workflow's "rereview" task). Each request is a normal review of five projects; the next cycle collects the answers.
-
-def claude_ep():
-    return next((e for e in (llm_endpoint() or []) if e[0] == "claude"), None)
-
-
-def anthropic(key, path, body=None):
-    h = {"x-api-key": key, "anthropic-version": "2023-06-01", **({"Content-Type": "application/json"} if body is not None else {})}
-    return fetch("https://api.anthropic.com" + path, h, json.dumps(body).encode() if body is not None else None, 60)
-
+# workflow's "rereview" task). They go to the front of the model's queue; the hourly cycles rewrite them.
 
 def rereview(ids):
-    """Sends these projects' reviews to Claude as one Message Batch. Hand-written cards are left alone."""
-    ep = claude_ep()
-    if not ep:
-        return {"error": "a re-review batch needs Claude as the admin's AI provider"}
-    if meta("review_batch"):
-        return {"error": "a re-review batch is already running", "batch": json.loads(meta("review_batch"))["id"]}
+    """Puts these projects first in the model's queue. Hand-written cards and unknown ids are left alone."""
     manual = set(manual_cards())
-    rows = [dict(r) for r in (db().execute("SELECT * FROM items WHERE id=?", (i,)).fetchone() for i in dict.fromkeys(ids)) if r and r["id"] not in manual]
-    reqs, groups = [], {}
-    for n in range(0, len(rows), 5):
-        chunk = rows[n:n + 5]
-        looked = read_all(chunk)
-        head, tail = review_prompt(*word_parts([(it, text, files, readme_commands(text)) for it, (text, files, _p, _h) in zip(chunk, looked)]))
-        cid = f"r{n // 5}"
-        reqs.append({"custom_id": cid, "params": {"model": ep[3], "max_tokens": 16000, "messages": [{"role": "user", "content": [
-            {"type": "text", "text": head, "cache_control": {"type": "ephemeral"}}, {"type": "text", "text": tail}]}]}})
-        groups[cid] = [it["id"] for it in chunk]
-    if not reqs:
+    want = [i for i in dict.fromkeys(ids) if i not in manual]
+    with lock:
+        n = sum(db().execute("UPDATE items SET priority=2 WHERE id=?", (i,)).rowcount for i in want)
+        db().commit()
+    if not n:
         return {"error": "none of those projects is in the catalog (or each has a hand-written card)"}
-    out = json.loads(anthropic(ep[2], "/v1/messages/batches", {"requests": reqs}))
-    meta("review_batch", json.dumps({"id": out["id"], "at": iso(now()), "groups": groups}))
-    return {"batch": out["id"], "requests": len(reqs), "projects": sum(len(g) for g in groups.values())}
-
-
-def collect_batch():
-    """Saves a finished re-review batch's cards (each project read again first). Returns how many were rewritten."""
-    b = json.loads(meta("review_batch") or "null")
-    ep = claude_ep() if b else None
-    if not ep:
-        return 0
-    st = json.loads(anthropic(ep[2], f"/v1/messages/batches/{b['id']}"))
-    if st.get("processing_status") != "ended":
-        return 0
-    done = 0
-    for line in fetch(st["results_url"], {"x-api-key": ep[2], "anthropic-version": "2023-06-01"}, None, 60).decode().splitlines():
-        r = json.loads(line) if line.strip() else {}
-        ids = b["groups"].get(r.get("custom_id"))
-        if not ids or (r.get("result") or {}).get("type") != "succeeded":
-            continue
-        msg = r["result"]["message"]
-        count_tokens(msg.get("usage") or {})
-        todo = [dict(x) for x in (db().execute("SELECT * FROM items WHERE id=?", (i,)).fetchone() for i in ids) if x]
-        looked = read_all(todo)
-        try:
-            words = parse_words("".join(c.get("text", "") for c in msg.get("content") or [] if c.get("type") == "text"),
-                                [(it, text, files, readme_commands(text)) for it, (text, files, _p, _h) in zip(todo, looked)])
-        except Exception as e:
-            print(f"tophub: re-review answer unreadable ({type(e).__name__})", flush=True)
-            continue
-        save_cards(todo, looked, words)
-        done += len(words)
-    meta("review_batch", "")
-    print(f"tophub: re-review batch {b['id']} saved {done} cards", flush=True)
-    return done
+    return {"queued": n, "per_hour": words_per_hour()}
 
 
 def cycle():
@@ -2017,10 +1814,6 @@ def cycle():
         benchlm_refresh()
     except Exception as e:
         errors.append(f"benchlm: {e}")
-    try:
-        collect_batch()  # a re-review batch that has finished: its cards first
-    except Exception as e:
-        errors.append(f"re-review batch: {e}")
     read, worded = work(READS_PER_HOUR, words_per_hour())
     try:
         apply_manual_cards()  # after the re-read, so a hand-written card always reads exactly as written
@@ -4590,7 +4383,7 @@ if __name__ == "__main__":
         print(json.dumps(newsletter().first_briefing(), indent=1))
     elif sys.argv[1:] == ["preview-briefing"]:  # the admins get a preview of their next edition (not recorded)
         newsletter().preview_briefing()
-    elif sys.argv[1:] == ["rereview"]:  # the projects in cards/rereview.txt, re-reviewed through a Claude batch (the Ops workflow)
+    elif sys.argv[1:] == ["rereview"]:  # the projects in cards/rereview.txt, queued for new reviews through the AI hub (the Ops workflow)
         with open(os.path.join(CARDS, "rereview.txt"), encoding="utf-8") as f:
             want = [x.split("#")[0].strip() for x in f if x.split("#")[0].strip()]
         if "all-worth" in want:  # every "Worth it" review the model wrote: the ones people see first

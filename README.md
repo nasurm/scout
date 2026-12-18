@@ -36,8 +36,8 @@ Every hour Nextfit gathers, without ever dropping anything:
 - **Hugging Face**: the trending models, datasets and Spaces, and those most liked this week.
 
 New projects get a **quick card** from their own metadata at once. Then, hottest first, Nextfit reads them (README and
-the files that say how they run) and Gemini writes the **full review**: at most **1,000 a day**, spread over the
-hours, so the shared Gemini key stays free for the owner's other projects. To save that budget, the model only
+the files that say how they run) and the model, through the AI hub, writes the **full review**: at most **1,000 a
+day**, spread over the hours. To save that budget, the model only
 reviews projects first seen in the last 7 days (or asked for by name); older ones keep their quick card. Every project
 is re-read after a week (stars, health, commands) without the model, and a review is never rewritten.
 
@@ -52,10 +52,11 @@ packages; no repeating a project's own claims; run commands that install *and* s
 "Maybe": a README that calls itself a preview or warns of breaking changes, and a non-commercial licence. A skill whose
 README gives no commands gets none, instead of a guessed `npm install`.
 
-**Cost**: on Claude, the review instructions (the same on every call) are sent first and cached, so they are billed at a
-tenth after the first call of the hour; the admin AI page shows this month's tokens and the cached share. **Re-reviews**
-go through Claude's Message Batches API at half price: list ids in `cards/rereview.txt` (or `all-worth`), run the Ops
-workflow's `rereview` task, and the next hourly cycle saves the new cards.
+**Model**: every review goes through the AI hub (nasurm/ai-hub) with Scout's own key and model `auto`; the hub picks the
+provider from Scout's order there and falls back between them. The review instructions (the same on every call) are
+sent first, so providers that cache a repeated start bill them lower. **Re-reviews**: list ids in `cards/rereview.txt`
+(or `all-worth`) and run the Ops workflow's `rereview` task; those projects go to the front of the queue and the hourly
+cycles rewrite them within the daily review limit.
 
 **Search** covers the whole catalog (SQLite full-text search). When it finds fewer than five, Nextfit asks GitHub and
 Hugging Face directly, adds what they return and reviews those first (a few lookups a minute per visitor).
@@ -138,13 +139,12 @@ and due briefings are written to `outbox/` in the data volume and recorded as *h
 | Address | [nextfit.dev](https://nextfit.dev), through Caddy in oci-edge, which asks the showcase service first (`/api/pass?tool=scout`); nextfit.nassirmajed.sa, www.nextfit.dev, scout. and tophub. redirect there. DNS: [docs/cloudflare-nextfit-dev.md](docs/cloudflare-nextfit-dev.md) |
 | Read by | the office's showcase service (`oci-edge/ops/showcase.py`, `/server/api/scout`), which applies the shelf's public / private / hidden setting from the black box |
 | Data | the `tophub_data` volume: `tophub.db`, the catalog (SQLite with full-text search) and the subscriber tables; `outbox/` when no email sender is set |
-| Model | Gemini (`GEMINI_API_KEY`), or the AI hub `https://qwen.nassirmajed.sa/v1` once `LLM_GATEWAY_KEY` holds Scout's hub key |
+| Model | only the AI hub `https://qwen.nassirmajed.sa/v1`, with Scout's own hub key in the `HUB_KEY` secret (or the older `LLM_GATEWAY_KEY`) |
 | Meaning | `embed`: Qwen3-Embedding-0.6B on the CPU (llama.cpp, `ghcr.io/ggml-org/llama.cpp:server`). Each project has a 256-number vector in `vecs`; search blends the closest projects into the word matches, and `/api/similar?id=` lists a project's nearest. The first 4,170 came from a Kaggle batch (`kaggle-batch/jobs/scout-embed`), new ones each hour |
 
 Standard library only, no build step. Pushes to `main` deploy it (`.github/workflows/deploy.yml`), using the same
-`OCI_SSH_KEY`, `OCI_HOST` and `OCI_USER` secrets as the other projects, plus `GEMINI_API_KEY` (Kalemat's second
-Gemini key, its own Google project and so its own free quota), `SCOUT_GITHUB_TOKEN` (the secret keeps its old name; a token with no permissions:
-GitHub search 30 a minute instead of 10) and optional `LLM_GATEWAY_KEY`. For local runs the
+`OCI_SSH_KEY`, `OCI_HOST` and `OCI_USER` secrets as the other projects, plus `SCOUT_GITHUB_TOKEN` (the secret keeps its old name; a token with no permissions:
+GitHub search 30 a minute instead of 10) and `HUB_KEY` (Scout's AI hub key). For local runs the
 key is in `.env.local` (not in Git).
 
 ## The labs: Prompt lab and Token lab

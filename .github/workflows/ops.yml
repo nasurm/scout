@@ -5,8 +5,8 @@ name: Ops
 #   first-briefing: the admins' own first briefing now (NEXTFIT_ADMIN_EMAILS), through the normal delivery path
 #   briefings:      one pass of the delivery path for everyone due, now
 #   preview-briefing: each admin gets a preview of their next edition, marked [Preview], not recorded as delivered
-#   rereview:       the projects in cards/rereview.txt reviewed again through a Claude Message Batch (half price);
-#                   the next hourly cycle saves the new cards
+#   rereview:       the projects in cards/rereview.txt go to the front of the model's queue; the hourly cycles
+#                   rewrite them through the AI hub, within the daily review limit
 on:
   workflow_dispatch:
     inputs:
@@ -23,7 +23,7 @@ concurrency:
 jobs:
   run:
     runs-on: ubuntu-latest
-    timeout-minutes: 60  # a large re-review reads every project before sending the batch
+    timeout-minutes: 15
     environment: production
     steps:
       - name: SSH key

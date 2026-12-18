@@ -1295,23 +1295,19 @@ def admin_change(admin, sid, action, value=None):
 
 
 def ai_view():
-    """The AI settings for the admin page: never the key, only whether one is saved and its last four characters."""
+    """The AI settings for the admin page: every model call goes through the AI hub; only the daily limit is set here."""
     st, day = hub.ai_settings(), hub.now().strftime("%Y-%m-%d")
     calls = {}
     for r in hub.db().execute("SELECT k, v FROM meta WHERE k LIKE ?", (f"ai_calls:{day}:%",)):
-        _, _, side, kind, ok = r["k"].split(":")  # ai_calls:<day>:<admin|server>:<provider>:<ok|fail>
+        _, _, side, kind, ok = r["k"].split(":")  # ai_calls:<day>:<side>:<provider>:<ok|fail>
         calls.setdefault(f"{side}:{kind}", {"ok": 0, "fail": 0})[ok] = int(r["v"] or 0)
     srv = hub.server_endpoint()
     try:
         last = json.loads(hub.meta("ai_last_error") or "null")
     except Exception:
         last = None
-    return {"provider": st.get("provider") or "", "model": st.get("model") or "", "per_day": st.get("per_day"),
-            "key_set": bool(st.get("key")), "key_ok": bool(st.get("key")) and hub.unseal(st.get("key")) is not None, "hint": st.get("hint") or "",
-            "providers": {k: {"label": v["label"], "models": hub.provider_models(k, st.get("model") if k == st.get("provider") else None), "value": hub.value_pick(k)} for k, v in hub.PROVIDERS.items()},
-            "benchlm": hub.benchlm_view(),
-        "tokens": hub.claude_tokens(),
-            "server": {"kind": srv[0], "model": srv[3]} if srv else None, "server_per_day": hub.WORDS_PER_DAY,
+    return {"per_day": st.get("per_day"), "benchlm": hub.benchlm_view(),
+            "hub": {"url": srv[1], "model": srv[3]} if srv else None, "server_per_day": hub.WORDS_PER_DAY,
             "per_day_now": hub.words_per_day(), "reviews_today": hub.words_today(), "calls_today": calls, "last_error": last,
             "day_max": hub.AI_DAY_MAX}
 
@@ -1658,33 +1654,28 @@ def post(h, path, params, addr):
             return admit("sign_in") if ok else rep.send(400, {"error": "code"})
         if st != "ok":
             return rep.send(403, {"error": "forbidden"})
-        if path == "/api/admin/ai":  # the AI provider, its key (sealed, never sent back) and the daily review limit
-            key = str(data.get("key") or "").strip()
-            if key and (len(key) < 20 or len(key) > 300 or not re.fullmatch(r"[!-~]+", key)):
-                return rep.send(400, {"error": "key"})
+        if path == "/api/admin/ai":  # the daily review limit (the model itself is picked on the AI hub)
             try:
                 per_day = int(data["per_day"]) if data.get("per_day") not in (None, "") else None
             except (TypeError, ValueError):
                 return rep.send(400, {"error": "per_day"})
             with hub.lock:
-                hub.set_ai_settings(provider=data.get("provider"), model=data.get("model"), per_day=per_day,
-                                    key=key or None, clear_key=bool(data.get("clear_key")))
-                what = ["provider", "model", "per_day"] + (["new key"] if key else []) + (["key removed"] if data.get("clear_key") else [])
-                db().execute("INSERT INTO admin_log(at, admin, action, detail) VALUES(?,?,?,?)", (now_iso(), s["email"], "ai_settings", ", ".join(what)))
+                hub.set_ai_settings(per_day=per_day)
+                db().execute("INSERT INTO admin_log(at, admin, action, detail) VALUES(?,?,?,?)", (now_iso(), s["email"], "ai_settings", "per_day"))
                 db().commit()
             return rep.send(200, {"ok": True, **ai_view()})
-        if path == "/api/admin/ai/test":  # one tiny call with the admin's own key, no fallback, so a bad key shows
+        if path == "/api/admin/ai/test":  # one tiny call through the AI hub, so a missing or wrong hub key shows
             if limited("aitest:" + s["email"], 10, 600):
                 return rep.send(429, {"error": "slow_down"})
-            ep = hub.admin_endpoint()
+            ep = hub.server_endpoint()
             if not ep:
-                return rep.send(400, {"ok": False, "error": "No provider or key saved yet."})
+                return rep.send(400, {"ok": False, "error": "No AI hub key on the server (the HUB_KEY secret)."})
             try:
-                text = hub.ask(ep, 'Reply with only this JSON: {"ok": true}', effort="low")
+                text = hub.ask(ep, 'Reply with only this JSON: {"ok": true}')
                 return rep.send(200, {"ok": '"ok"' in text, "model": ep[3]})
             except urllib.error.HTTPError as e:
-                return rep.send(200, {"ok": False, "error": f"The provider answered {e.code}" + (": check the key" if e.code in (401, 403) else
-                                      ": out of credit or rate-limited" if e.code in (402, 429) else "")})
+                return rep.send(200, {"ok": False, "error": f"The AI hub answered {e.code}" + (": check Scout's hub key" if e.code in (401, 403) else
+                                      ": every provider in Scout's order failed or is resting" if e.code in (429, 502, 503) else "")})
             except Exception as e:
                 return rep.send(200, {"ok": False, "error": type(e).__name__})
         if path == "/api/admin/subscriber":

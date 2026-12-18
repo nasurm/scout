@@ -502,7 +502,9 @@ assert tophub.gh_repo_of("http://www.github.com/a-b/c.js.git#readme") == "a-b/c.
 assert tophub.gh_repo_of("https://github.com/topics/llm") is None and tophub.gh_repo_of("https://gitlab.com/a/b") is None
 assert tophub.gh_repo_of("https://github.com/someone") is None and tophub.gh_repo_of(None) is None
 def gh_api(name, **kw):
-    return repo(name, owner="show", desc=kw.pop("desc", "A neat tool for teams"), stargazers_count=kw.pop("stars", 80), **kw)
+    # created ten days ago so "good" stays rising whatever day the test runs (a fixed date aged past 45 days)
+    return repo(name, owner="show", desc=kw.pop("desc", "A neat tool for teams"), stargazers_count=kw.pop("stars", 80),
+                created_at=tophub.iso(tophub.now() - timedelta(days=10)), **kw)
 stub({"search_by_date": {"hits": [{"url": "https://github.com/show/good"}, {"url": "https://example.com/x"}, {"url": "https://github.com/show/forked"},
                                   {"url": "https://github.com/show/good/tree/main"}, {"url": "https://github.com/show/gone"},
                                   {"url": "https://github.com/show/naughty"}, {"url": "https://github.com/show/tiny"}]},
@@ -576,45 +578,37 @@ assert tophub.lookup_named("gh", "show/missing", tophub.iso(tophub.now())) == 0 
 calls.clear()
 stub({})
 assert tophub.feed({"q": "ci/cd", "per": "1"})["items"] == [] and not calls
-# ---------- the admin's AI provider: the key sealed, the server's setup as the fallback ----------
-tok = tophub.seal("sk-ant-test-1234567890abcd")
-assert tok.startswith("v1.") and "1234567890" not in tok and tophub.unseal(tok) == "sk-ant-test-1234567890abcd"
-assert tophub.unseal(tok[:-4] + "AAAA") is None and tophub.unseal("junk") is None  # altered or not ours: nothing
-os.environ.pop("GEMINI_API_KEY", None); os.environ.pop("TOPHUB_LLM_KEY", None)
-os.environ["OLLAMA_URL"] = "http://127.0.0.1:9"  # no local model either
-assert tophub.llm_endpoint() is None
-tophub.set_ai_settings(provider="claude", model="claude-haiku-5-5", per_day=200, key="sk-ant-test-1234567890abcd")
-st = tophub.ai_settings()
-assert st["hint"] == "abcd" and "sk-ant" not in json.dumps(st) and tophub.words_per_day() == 200 and tophub.words_per_hour() == 10
-os.environ["GEMINI_API_KEY"] = "g-key"
+# ---------- the model: only the AI hub, with Scout's own key; the admin sets the daily limit ----------
+os.environ.pop("TOPHUB_LLM_KEY", None)
+os.environ["OLLAMA_URL"], os.environ["GEMINI_API_KEY"] = "http://127.0.0.1:9", "g-key"  # old settings: never used now
+assert tophub.llm_endpoint() is None and tophub.server_endpoint() is None
+tophub.set_ai_settings(per_day=200)
+assert tophub.ai_settings() == {"per_day": 200} and tophub.words_per_day() == 200 and tophub.words_per_hour() == 10
+os.environ["TOPHUB_LLM_KEY"] = "hub-test-key"
+tophub._qwen["t"] = tophub.time.time()  # the Qwen check counts as fresh: not live
 eps = tophub.llm_endpoint()
-assert [e[0] for e in eps] == ["gemini", "claude"] and eps[1][3] == "claude-haiku-5-5"
-eps = eps[::-1]  # Claude first below, to test its request and the fallback after it
+assert eps == [("openai", "https://qwen.nassirmajed.sa/v1", "hub-test-key", os.environ.get("TOPHUB_LLM_MODEL", "auto"))]
 sent = []
-def _claude_ok(url, headers=None, data=None, timeout=20, method=None):
+def _hub_ok(url, headers=None, data=None, timeout=20, method=None):
     sent.append((url, headers, json.loads(data) if data else None))
-    if "anthropic" in url:
-        return json.dumps({"content": [{"type": "text", "text": '{"ok": true}'}], "stop_reason": "end_turn"}).encode()
-    raise AssertionError(url)
-tophub.fetch = _claude_ok
-assert tophub.ask(eps, "hi") == '{"ok": true}' and len(sent) == 1
+    return json.dumps({"choices": [{"message": {"content": '{"ok": true}'}}]}).encode()
+tophub.fetch = _hub_ok
+assert tophub.ask(eps, ("fixed start ", "this call")) == '{"ok": true}' and len(sent) == 1
 u, h, body = sent[0]
-assert u == "https://api.anthropic.com/v1/messages" and h["x-api-key"].startswith("sk-ant") and h["anthropic-version"] == "2023-06-01"
-assert body["model"] == "claude-haiku-5-5" and "fallbacks" not in body and "temperature" not in body
-def _claude_down(url, headers=None, data=None, timeout=20, method=None):
-    if "anthropic" in url:
-        raise http_error(url, 401)
-    return json.dumps({"candidates": [{"content": {"parts": [{"text": '{"from": "gemini"}'}]}}]}).encode()
-tophub.fetch = _claude_down
-assert tophub.ask(eps, "hi") == '{"from": "gemini"}'  # a bad key: the server's setup answers instead
-assert json.loads(tophub.meta("ai_last_error"))["who"] == "admin:claude"
-tophub.set_ai_settings(model="claude-opus-5-5")
-tophub.fetch = _claude_ok; sent.clear()
-tophub.ask([tophub.admin_endpoint()], "hi")
-assert sent[0][2]["fallbacks"] == "default" and sent[0][1]["anthropic-beta"] == "server-side-fallback-2026-07-01"
-tophub.set_ai_settings(provider="", clear_key=True, per_day=1000)
-assert tophub.admin_endpoint() is None and "key" not in tophub.ai_settings()
-os.environ.pop("GEMINI_API_KEY", None)
+assert u == "https://qwen.nassirmajed.sa/v1/chat/completions" and h["Authorization"] == "Bearer hub-test-key"
+assert body["messages"] == [{"role": "user", "content": "fixed start this call"}]
+def _hub_down(url, headers=None, data=None, timeout=20, method=None):
+    sent.append(url)
+    raise http_error(url, 503)
+tophub.fetch, sent[:] = _hub_down, []
+try:
+    tophub.ask(eps, "hi"); raise AssertionError("no answer expected")
+except urllib.error.HTTPError:
+    pass
+assert sent == ["https://qwen.nassirmajed.sa/v1/chat/completions"]  # nothing goes around the hub
+assert json.loads(tophub.meta("ai_last_error"))["who"] == "server:hub"
+tophub.set_ai_settings(per_day=1000)
+os.environ.pop("TOPHUB_LLM_KEY"); os.environ.pop("GEMINI_API_KEY"); os.environ.pop("OLLAMA_URL")
 tophub.fetch = _real_fetch
 
 # ---------- use cases: tagged from words, filtered, and their own pages ----------
@@ -763,16 +757,8 @@ old = tophub._choice("openai", "gpt-5", "GPT-5", tophub.lab_models("openai")["gp
 assert old["stage"] == "deprecated" and old["on"] == "2026-12-11" and old["replacement"] == "gpt-6.2-sol" and old["replacement_name"] == "GPT-6.2 Sol"  # 6.1 Sol was replaced too
 v = tophub.value_pick("openai")  # the cheapest within 80% of the lab's best (92.9): Terra (80.2 >= 74.3)
 assert v["id"] == "gpt-6.1-terra" and v["best_id"] == "gpt-6.2-astra" and v["cost_day"] < v["best_cost_day"]
-tophub.set_ai_settings(provider="openai", model="gpt-6.2-astra")
-assert tophub.ai_settings()["model"] == "gpt-6.2-astra"  # a model from BenchLM's list may be picked
-tophub.set_ai_settings(model="gpt-5")
-assert tophub.ai_settings()["model"] == "gpt-6.1-terra"  # a retiring one is not offered, so it falls back to the first
-st = tophub.ai_settings(); st["model"] = "gpt-5"; tophub.meta("ai_settings", json.dumps(st))  # saved before it was retiring
 kept = [m for m in tophub.provider_models("openai", "gpt-5") if m["id"] == "gpt-5"]
 assert kept and kept[0]["stage"] == "deprecated" and "retiring 2026-12-11" in kept[0]["label"]
-tophub.set_ai_settings(per_day=900)
-assert tophub.ai_settings()["model"] == "gpt-5"  # saving something else never swaps the model behind the admin's back
-tophub.set_ai_settings(provider="", per_day=1000)
 # the reviewer hears about retiring models a project names; a newer version is not a match
 n = tophub.model_notices("Built on GPT-5.2 Codex for code review. Also works with gpt-5.")
 assert [x["model"] for x in n] == ["GPT-5", "GPT-5.2 Codex"] or [x["model"] for x in n] == ["GPT-5.2 Codex", "GPT-5"]
@@ -931,51 +917,19 @@ assert tophub.apply_manual_cards() == 1 and tophub.item("gh:hand/made")["what"] 
 shutil.rmtree(_cards)
 tophub.CARDS = os.path.join(os.path.dirname(os.path.abspath(tophub.__file__)), "cards")
 assert "gh:nasurm/scout" in tophub.manual_cards()  # the repo's own card is valid
-# ---------- review prompt caching: fixed instructions first and cached, the projects after; tokens counted ----------
-sent = []
-def _claude_fetch(url, headers=None, data=None, timeout=20, method=None):
-    sent.append(json.loads(data))
-    return json.dumps({"content": [{"type": "text", "text": "{}"}], "stop_reason": "end_turn",
-                       "usage": {"input_tokens": 300, "cache_read_input_tokens": 950, "cache_creation_input_tokens": 0, "output_tokens": 120}}).encode()
-tophub.fetch = _claude_fetch
+# ---------- review prompt: fixed instructions first, the projects after, so providers can cache the start ----------
 h1, r1 = tophub.review_prompt("A (x)", '{"id": "gh:a/b"}')
 h2, _ = tophub.review_prompt("A (x)", '{"id": "gh:c/d"}')
 assert h1 == h2 and "{repos}" not in h1 and "- model: size" in h1 and h1.rstrip().endswith("Projects:")
-tophub.ask(("claude", None, "k", "claude-sonnet-5-5"), (h1, r1))
-c = sent[-1]["messages"][0]["content"]
-assert c[0]["cache_control"] == {"type": "ephemeral"} and c[0]["text"] == h1 and c[1]["text"] == r1 and "cache_control" not in c[1]
-t = tophub.claude_tokens()
-assert t["cache_read_input_tokens"] >= 950 and t["calls"] >= 1
-tophub.fetch = _real_fetch
-# ---------- re-reviews through a Claude batch: sent once, collected when ended, hand-written cards left alone ----------
-_real_read, _real_ep = tophub.read_item, tophub.claude_ep
-tophub.read_item = lambda it: ("A README.", {"package.json"}, None, {})
-tophub.claude_ep = lambda: ("claude", None, "k", "claude-sonnet-5-5")
-calls = []
-def _batch_fetch(url, headers=None, data=None, timeout=20, method=None):
-    calls.append((url, json.loads(data) if data else None))
-    if url.endswith("/v1/messages/batches"):
-        return json.dumps({"id": "msgbatch_1", "processing_status": "in_progress"}).encode()
-    if url.endswith("/v1/messages/batches/msgbatch_1"):
-        return json.dumps({"id": "msgbatch_1", "processing_status": "ended", "results_url": "https://api.anthropic.com/r/1"}).encode()
-    if url == "https://api.anthropic.com/r/1":
-        ans = {"items": [{"id": "gh:fresh/one", "what": "Rewritten in a batch.", "verdict": "maybe", "reason": "Young.", "effort": "medium"}]}
-        return (json.dumps({"custom_id": "r0", "result": {"type": "succeeded", "message": {"content": [{"type": "text", "text": json.dumps(ans)}],
-                "usage": {"input_tokens": 10, "output_tokens": 5}}}}) + "\n").encode()
-    raise AssertionError(url)
-tophub.fetch = _batch_fetch
+# ---------- re-reviews: queued first for the model, hand-written cards and unknown ids left alone ----------
 tophub.CARDS = _cards = tempfile.mkdtemp()
 json.dump({"id": "gh:old/one", "what": "Mine.", "verdict": "maybe"}, open(os.path.join(_cards, "o.json"), "w"))
 r = tophub.rereview(["gh:fresh/one", "gh:old/one", "gh:nope/none"])
-assert r == {"batch": "msgbatch_1", "requests": 1, "projects": 1}  # the hand-written and the unknown ones are not sent
-req = calls[0][1]["requests"][0]
-assert req["custom_id"] == "r0" and req["params"]["messages"][0]["content"][0]["cache_control"] == {"type": "ephemeral"} and "fallbacks" not in req["params"]
-assert "error" in tophub.rereview(["gh:fresh/one"])  # one batch at a time
-assert tophub.collect_batch() == 1 and tophub.item("gh:fresh/one")["what"] == "Rewritten in a batch."
-assert not tophub.meta("review_batch") and tophub.collect_batch() == 0
+assert r["queued"] == 1 and r["per_hour"] >= 1
+assert "gh:fresh/one" in [i["id"] for i in tophub.to_do(0, 500)[0][:tophub.to_do(0, 500)[1]]]  # first, even with a card already
+assert "error" in tophub.rereview(["gh:old/one", "gh:nope/none"])
 shutil.rmtree(_cards)
 tophub.CARDS = os.path.join(os.path.dirname(os.path.abspath(tophub.__file__)), "cards")
-tophub.read_item, tophub.claude_ep, tophub.fetch = _real_read, _real_ep, _real_fetch
 # ---------- rules from the December 2026 audit ----------
 _g = {"source": "github", "sort": "repo", "pushed": tophub.now().strftime("%Y-%m-%d"), "created": "2025-01-01", "stars": 9000, "downloads": 0,
       "licence_kind": "open", "licence": "MIT", "lang": "Python", "readme_len": 5000, "health": "{}"}
@@ -985,7 +939,7 @@ assert tophub.EARLY.search("A developer preview: expect breaking changes.") and 
 assert tophub.run_from_files({"name": "a/skill", "source": "github", "topic": "skills", "lang": "JavaScript", "tags": ""}, {"package.json"})[0] == []
 assert "Facts before impressions" in tophub.review_prompt("x", "y")[0]
 tophub.reguard()  # the start-up re-check runs the rules on database rows, not dicts
-# While the hub's Qwen serves from Kaggle, Scout asks for "qwen"; otherwise its own model. Errors mean "not live".
+# While the hub's Qwen serves from Kaggle, Scout asks for "qwen"; otherwise "auto", so the hub picks. Errors mean "not live".
 os.environ["TOPHUB_LLM_KEY"], os.environ["TOPHUB_LLM_URL"] = "hub-test", "https://hub.test/v1"
 _real_fetch = tophub.fetch
 def _models(owner):
@@ -996,7 +950,7 @@ def _models(owner):
 tophub.fetch, tophub._qwen["t"] = _models("kaggle"), 0
 assert tophub.qwen_live() and tophub.server_endpoint()[3] == "qwen"
 tophub.fetch, tophub._qwen["t"] = _models("freellm"), 0
-assert not tophub.qwen_live() and tophub.server_endpoint()[3] == os.environ.get("TOPHUB_LLM_MODEL", "gpt-oss-120b")
+assert not tophub.qwen_live() and tophub.server_endpoint()[3] == os.environ.get("TOPHUB_LLM_MODEL", "auto")
 def _down(*a, **k): raise OSError("down")
 tophub.fetch, tophub._qwen["t"] = _down, 0
 assert not tophub.qwen_live()
